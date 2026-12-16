@@ -95,8 +95,8 @@ pushes to `main` are refused.
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 0.1 | Scaffold electron-vite (React + TS), exact versions (`save-exact`) | Empty 3red window opens | `npm run dev` shows a window titled 3red; `npm run build` passes | — | verification | 25 | todo |
-| 0.2 | Biome lint and format | `lint` and `format` scripts | `npm run lint` exits 0 | 0.1 | — | 15 | todo |
+| 0.1 | Scaffold electron-vite (React + TS), exact versions (`save-exact`) | Empty 3red window opens | `npm run dev` shows a window titled 3red; `npm run build` passes | — | verification | 25 | done (#4) |
+| 0.2 | Biome lint and format | `lint` and `format` scripts | `npm run lint` exits 0 | 0.1 | — | 15 | in progress |
 | 0.3 | Vitest and an aggregate `check` script (lint + types + tests) | First passing test | `npm run check` shows 1 passed | 0.2 | TDD | 20 | todo |
 | 0.4 | CI on pull requests (ubuntu, Node 26, npm cache), Dependabot alerts, `npm audit` | Checks run on PRs only | A PR shows a green check in under 10 minutes | 0.3 | — | 20 | todo |
 | 0.5 | PR and issue templates (English, acceptance-criteria checklist) | `.github/` templates | A new issue shows the template | — | — | 15 | todo |
