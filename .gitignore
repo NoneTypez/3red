@@ -1,0 +1,24 @@
+# Local-only project memory — never pushed
+CLAUDE.md
+.claude/
+vault/
+.byte
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Dependencies and builds (extend in Stage 0)
+node_modules/
+dist/
+build/
+out/
+release/
+coverage/
