@@ -9,13 +9,16 @@
     "dev": "electron-vite dev",
     "build": "tsc --noEmit -p tsconfig.json && electron-vite build",
     "preview": "electron-vite preview",
-    "postinstall": "install-electron"
+    "postinstall": "install-electron",
+    "lint": "biome check .",
+    "format": "biome check --write ."
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
