@@ -1,13 +1,9 @@
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
+import { mainWindowOptions } from './window-options'
 
 function createWindow(): void {
-  const window = new BrowserWindow({
-    title: '3red',
-    width: 1280,
-    height: 800,
-    show: false
-  })
+  const window = new BrowserWindow(mainWindowOptions())
 
   window.once('ready-to-show', () => window.show())
 
