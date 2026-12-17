@@ -100,8 +100,8 @@ pushes to `main` are refused.
 | 0.3 | Vitest and an aggregate `check` script (lint + types + tests) | First passing test | `npm run check` shows 1 passed | 0.2 | TDD | 20 | done (#8) |
 | 0.4 | CI on pull requests (ubuntu, Node 26, npm cache), Dependabot alerts, `npm audit` | Checks run on PRs only | A PR shows a green check in under 10 minutes | 0.3 | — | 20 | done (#10) |
 | 0.5 | PR and issue templates (English, acceptance-criteria checklist) | `.github/` templates | A new issue shows the template | — | — | 15 | done (#12) |
-| 0.6 | Protect `main` (API; on the free plan a pre-push hook) | Direct pushes to `main` refused | `gh api …/protection` shows rules, or `git push origin HEAD:main` is refused | 0.4 | — | 10 | in progress |
-| 0.7 | Electron isolation baseline: `contextIsolation`, `sandbox`, no `nodeIntegration`, CSP | Renderer isolated from Node | Unit test asserts `webPreferences` | 0.3 | TDD | 20 | todo |
+| 0.6 | Protect `main` (API; on the free plan a pre-push hook) | Direct pushes to `main` refused | `gh api …/protection` shows rules, or `git push origin HEAD:main` is refused | 0.4 | — | 10 | done (#16) |
+| 0.7 | Electron isolation baseline: `contextIsolation`, `sandbox`, no `nodeIntegration`, CSP | Renderer isolated from Node | Unit test asserts `webPreferences` | 0.3 | TDD | 20 | in progress |
 | 0.8 | `.env.example` and env loading for development flags | Documented dev variables | App starts with `.env` copied from the example; `.env` is ignored | 0.1 | — | 10 | todo |
 
 ### Stage 1 — End-to-end slice and spikes (real agent, real scene)
