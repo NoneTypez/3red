@@ -1,0 +1,89 @@
+import { validateBytes } from 'gltf-validator'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { SceneDocument } from '../../../shared/scene'
+import { exportGlb } from './export'
+
+// GLTFExporter reads blobs with FileReader, which the renderer (Chromium) has and Node does not.
+class BlobReader {
+  result: ArrayBuffer | null = null
+  onloadend: (() => void) | null = null
+  readAsArrayBuffer(blob: Blob): void {
+    void blob.arrayBuffer().then((buffer) => {
+      this.result = buffer
+      this.onloadend?.()
+    })
+  }
+}
+
+const doc: SceneDocument = {
+  objects: [
+    {
+      id: 'a',
+      name: 'Tower',
+      geometry: { kind: 'box', width: 1, height: 3, depth: 1 },
+      position: [0, 1.5, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      color: '#ff0000'
+    },
+    {
+      id: 'b',
+      name: 'Wall',
+      geometry: { kind: 'box', width: 4, height: 1, depth: 0.5 },
+      position: [2, 0.5, -1],
+      rotation: [0, Math.PI / 2, 0],
+      scale: [1, 2, 1],
+      color: '#00ff00'
+    }
+  ]
+}
+
+/** The JSON chunk of a GLB: 12-byte header, then chunk length, chunk type and the JSON text. */
+function glbJson(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const length = view.getUint32(12, true)
+  return JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length)))
+}
+
+describe('exportGlb', () => {
+  const original = globalThis.FileReader
+  beforeAll(() => {
+    globalThis.FileReader = BlobReader as unknown as typeof FileReader
+  })
+  afterAll(() => {
+    globalThis.FileReader = original
+  })
+
+  it('produces a GLB that gltf-validator accepts with no errors', async () => {
+    const bytes = await exportGlb(doc)
+    const report = await validateBytes(bytes)
+
+    expect(report.issues.messages.filter((m) => m.severity === 0)).toEqual([])
+    expect(report.issues.numErrors).toBe(0)
+    expect(report.info?.totalVertexCount).toBeGreaterThan(0)
+  })
+
+  it('keeps node names, transforms and colours', async () => {
+    const json = glbJson(await exportGlb(doc))
+
+    expect(json.nodes.map((n: { name: string }) => n.name)).toEqual(['Tower', 'Wall'])
+    expect(json.nodes[0].translation).toEqual([0, 1.5, 0])
+    const [, y, , w] = json.nodes[1].rotation
+    expect(y).toBeCloseTo(Math.SQRT1_2)
+    expect(w).toBeCloseTo(Math.SQRT1_2)
+    expect(json.nodes[1].scale).toEqual([1, 2, 1])
+    const colours = json.materials.map(
+      (m: { pbrMetallicRoughness: { baseColorFactor: number[] } }) =>
+        m.pbrMetallicRoughness.baseColorFactor
+    )
+    expect(colours).toEqual([
+      [1, 0, 0, 1],
+      [0, 1, 0, 1]
+    ])
+  })
+
+  it('exports an empty scene as a valid GLB', async () => {
+    const report = await validateBytes(await exportGlb({ objects: [] }))
+    expect(report.issues.numErrors).toBe(0)
+  })
+})
