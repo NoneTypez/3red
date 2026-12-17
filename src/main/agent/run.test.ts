@@ -196,6 +196,82 @@ describe('createAgentRunner', () => {
       expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
     })
 
+    it('closes the run when interrupt does not finish in time', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn(() => new Promise<never>(() => {}))
+      const close = query.close
+      const events: AgentEvent[] = []
+      const runner = createAgentRunner({
+        start: () => query,
+        emit: (e) => events.push(e),
+        stopTimeoutMs: 10
+      })
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('closes the run when it does not end in time after interrupt', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn().mockResolvedValue(undefined)
+      const close = query.close
+      const events: AgentEvent[] = []
+      const runner = createAgentRunner({
+        start: () => query,
+        emit: (e) => events.push(e),
+        stopTimeoutMs: 10
+      })
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('closes the run on a second stop while the first is still interrupting', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn(() => new Promise<never>(() => {}))
+      const close = query.close
+      const { runner, events } = setup(() => query)
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      void runner.stop()
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('ignores a stop that comes after the result: the run stays done', async () => {
+      let release = () => {}
+      const query = controlled(
+        (async function* () {
+          yield result({ subtype: 'success', is_error: false, result: 'Done.' })
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+        })()
+      )
+      const { runner, events } = setup(() => query)
+      const run = runner.run('x')
+      // Let the runner take the result and wait on the still-open stream.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await runner.stop()
+      release()
+      await run
+
+      expect(query.interrupt).not.toHaveBeenCalled()
+      expect(query.close).not.toHaveBeenCalled()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'done' })
+    })
+
     it('does nothing without a run', async () => {
       const { runner, events } = setup(fakeStart([]))
       await runner.stop()
