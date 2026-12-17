@@ -1,8 +1,19 @@
 import { join } from 'node:path'
+import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
+import type { AgentEvent } from '../shared/ipc'
+import { createSceneTools } from './agent/add-box'
+import { agentOptions } from './agent/options'
+import { createAgentRunner } from './agent/run'
 import { shouldOpenDevTools } from './dev-flags'
 import { registerAgentIpc, sendAgentEvent } from './ipc'
 import { mainWindowOptions } from './window-options'
+
+function broadcast(event: AgentEvent): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) sendAgentEvent(window.webContents, event)
+  }
+}
 
 function createWindow(): void {
   const window = new BrowserWindow(
@@ -31,16 +42,18 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  const scene = createSceneTools({ emit: broadcast })
+  const runner = createAgentRunner({
+    start: (prompt, options) => query({ prompt, options }),
+    emit: broadcast,
+    options: agentOptions({ sceneServer: scene.server })
+  })
   registerAgentIpc(ipcMain, {
-    // Placeholder until task 1.7 connects the real agent.
-    sendPrompt() {
-      for (const window of BrowserWindow.getAllWindows()) {
-        sendAgentEvent(window.webContents, {
-          type: 'error',
-          message: 'The agent is not connected yet.'
-        })
-      }
+    // The run reports itself through events; the invoke returns as soon as it starts.
+    sendPrompt(text) {
+      void runner.run(text)
     },
+    // Stop (interrupt) comes with task 1.8.
     stop() {}
   })
   createWindow()

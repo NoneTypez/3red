@@ -6,10 +6,29 @@ import { SCENE_SERVER, sceneToolsOnly } from './permissions'
 
 export interface AgentOptionsDeps {
   sceneServer: McpSdkServerConfigWithInstance
+  /** Environment of the SDK subprocess; default: this process's env without owner overrides. */
+  env?: Record<string, string>
 }
 
-export function agentOptions({ sceneServer }: AgentOptionsDeps): Options {
+/**
+ * The subprocess environment without CLAUDE* / ANTHROPIC* variables, so the owner's config dir,
+ * endpoint or API key cannot change the agent (it uses the subscription login, ADR-004).
+ */
+export function agentEnv(source: Record<string, string | undefined>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(source).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !/^(CLAUDE|ANTHROPIC)/.test(entry[0])
+    )
+  )
+}
+
+export function agentOptions({
+  sceneServer,
+  env = agentEnv(process.env)
+}: AgentOptionsDeps): Options {
   return {
+    env,
     // No built-in tools (Bash, Read, Write, Agent, Skill...); scene tools come from the MCP server.
     tools: [],
     mcpServers: { [SCENE_SERVER]: sceneServer },
