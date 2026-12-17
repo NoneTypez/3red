@@ -14,7 +14,12 @@ function App({ store, t }: { store: AgentStore; t: TFunction }) {
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         <SceneView document={scene} />
       </div>
-      <ChatPanel store={store} t={t} sendPrompt={(text) => window.threeRed.sendPrompt(text)} />
+      <ChatPanel
+        store={store}
+        t={t}
+        sendPrompt={(text) => window.threeRed.sendPrompt(text)}
+        stopRun={async () => window.threeRed.stop()}
+      />
     </div>
   )
 }

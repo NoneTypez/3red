@@ -1,7 +1,8 @@
 {
   "chat": {
     "placeholder": "Describe what to add…",
-    "send": "Send"
+    "send": "Send",
+    "stop": "Stop"
   },
   "status": {
     "running": "Running",
