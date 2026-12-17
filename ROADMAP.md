@@ -118,9 +118,10 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 | 1.4 | Scene core: `SceneDocument` and an action reducer (add, remove) | Plain data plus reducer, no rendering | Unit tests for each action | 0.3 | TDD | 25 | done (#31) |
 | 1.5 | 3D view: three.js renders `SceneDocument` (camera, light, orbit, grid) | Empty scene with a grid, updates on document change | Test: document with an object → a mesh in the three.js scene; grid visible live | 1.4 | threejs-skills | 25 | done (#33) |
 | 1.6 | Agent tool `add_box` (`createSdkMcpServer`); `canUseTool` denies everything else | An agent call changes the scene and emits an event | Unit test of the handler; test: Bash and Write are denied | 1.1, 1.3a, 1.4 | claude-api, TDD | 25 | done (#35) |
-| 1.7 | Minimal chat and feed: input → agent run, events as lines, running / done status | End-to-end path on a real agent | Live: "add a cube" → cube in 3D, a feed line, status changes | 1.3b, 1.5, 1.6 | run | 30 | todo |
+| 1.7 | Minimal chat and feed: input → agent run, events as lines, running / done status | End-to-end path on a real agent | Live: "add a cube" → cube in 3D, a feed line, status changes | 1.3b, 1.5, 1.6, 1.10 | run | 30 | in progress |
 | 1.8 | Stop button (`interrupt()` in streaming input mode) | Run halts, status "stopped" | Test with a mocked SDK plus a live check | 1.7 | TDD | 20 | todo |
 | 1.9 | Spike: export the scene to GLB (GLTFExporter) and validate with gltf-validator | Export function and test | Test: validator reports 0 errors; the file opens in Blender | 1.4 | threejs-skills | 25 | todo |
+| 1.10 | Isolate the agent from the owner's Claude Code setup: shared SDK options (no built-in tools, only the scene MCP server, `strictMcpConfig`, no setting sources, plugins, skills or auto memory, default permission mode) | `agentOptions()` used by every agent run | Unit test of the options; live: `init` lists only the scene tool and the scene MCP server | 1.6 | claude-api, TDD | 20 | done (#36) |
 
 ### Stage 2 — Mockup
 **Result:** the owner has chosen one of three mockups of the window; design tokens and UI texts are approved.
