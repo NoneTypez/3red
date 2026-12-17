@@ -20,7 +20,8 @@ describe('IPC contract', () => {
       { type: 'status', status: 'running' },
       { type: 'text', text: 'Added a cube.' },
       { type: 'error', message: 'Login expired' },
-      { type: 'scene', scene: { objects: [] } }
+      { type: 'scene', scene: { objects: [] } },
+      { type: 'tool', name: 'mcp__scene__add_box' }
     ]) {
       expect(agentEventSchema.parse(event)).toEqual(event)
     }
@@ -33,6 +34,7 @@ describe('IPC contract', () => {
       { type: 'text' },
       { type: 'text', text: 'hi', html: '<img onerror=alert(1)>' },
       { type: 'scene', scene: { objects: [{ id: 'a' }] } },
+      { type: 'tool', name: '' },
       null
     ]) {
       expect(agentEventSchema.safeParse(event).success).toBe(false)

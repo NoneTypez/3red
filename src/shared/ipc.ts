@@ -22,6 +22,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('status'), status: agentStatusSchema }),
   z.strictObject({ type: z.literal('text'), text: z.string() }),
   z.strictObject({ type: z.literal('error'), message: z.string().min(1) }),
+  /** The agent called a tool (full SDK name, e.g. mcp__scene__add_box). */
+  z.strictObject({ type: z.literal('tool'), name: z.string().min(1) }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema })
 ])

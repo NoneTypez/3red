@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createSceneTools } from './add-box'
-import { agentOptions } from './options'
+import { agentEnv, agentOptions } from './options'
 import { SCENE_SERVER, sceneToolsOnly } from './permissions'
 
 const { server } = createSceneTools({ emit: () => {} })
@@ -27,5 +27,26 @@ describe('agentOptions', () => {
     expect(options.permissionMode).toBe('default')
     expect(options.canUseTool).toBe(sceneToolsOnly)
     expect(options.allowDangerouslySkipPermissions).toBeUndefined()
+  })
+})
+
+describe('agentEnv', () => {
+  it("drops the owner's Claude Code and Anthropic overrides and keeps the rest", () => {
+    const env = agentEnv({
+      PATH: '/usr/bin',
+      HOME: '/Users/owner',
+      CLAUDE_CONFIG_DIR: '/tmp/x',
+      CLAUDECODE: '1',
+      ANTHROPIC_BASE_URL: 'https://proxy.example',
+      ANTHROPIC_API_KEY: 'sk-test',
+      EMPTY: undefined
+    })
+    expect(env).toEqual({ PATH: '/usr/bin', HOME: '/Users/owner' })
+  })
+
+  it('is passed to the SDK subprocess', () => {
+    expect(agentOptions({ sceneServer: server, env: { PATH: '/bin' } }).env).toEqual({
+      PATH: '/bin'
+    })
   })
 })
