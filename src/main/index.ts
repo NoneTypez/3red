@@ -1,11 +1,22 @@
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
+import { shouldOpenDevTools } from './dev-flags'
 import { mainWindowOptions } from './window-options'
 
 function createWindow(): void {
   const window = new BrowserWindow(mainWindowOptions())
 
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    window.show()
+    if (
+      shouldOpenDevTools({
+        isPackaged: app.isPackaged,
+        flag: import.meta.env.MAIN_VITE_OPEN_DEVTOOLS
+      })
+    ) {
+      window.webContents.openDevTools({ mode: 'detach' })
+    }
+  })
 
   // electron-vite sets ELECTRON_RENDERER_URL to the dev server in `npm run dev`.
   const devUrl = process.env.ELECTRON_RENDERER_URL
