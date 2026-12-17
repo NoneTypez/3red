@@ -1,6 +1,13 @@
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
 import { z } from 'zod'
-import { type AgentEvent, agentEventSchema, IPC, promptSchema } from '../shared/ipc'
+import {
+  type AgentEvent,
+  type AgentStatus,
+  agentEventSchema,
+  IPC,
+  promptSchema
+} from '../shared/ipc'
+import type { SceneDocument } from '../shared/scene'
 
 /** What the IPC layer asks of the agent; the real agent is wired in task 1.7. */
 export interface AgentControls {
@@ -90,4 +97,17 @@ function showsAppPage(window: AgentEventTarget, appUrl: string): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * Brings one window up to date with main (task 1.7d): a reloaded or new window starts from an
+ * empty scene and `idle`, so it gets the current scene and run status.
+ */
+export function syncAgentState(
+  window: AgentEventTarget,
+  appUrl: string,
+  state: { scene: SceneDocument; status: AgentStatus }
+): void {
+  broadcastAgentEvent([window], appUrl, { type: 'scene', scene: state.scene })
+  broadcastAgentEvent([window], appUrl, { type: 'status', status: state.status })
 }

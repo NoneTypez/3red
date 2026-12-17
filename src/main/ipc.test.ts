@@ -1,7 +1,14 @@
 import type { IpcMain } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
-import { broadcastAgentEvent, isAppFrame, isAppUrl, registerAgentIpc, sendAgentEvent } from './ipc'
+import {
+  broadcastAgentEvent,
+  isAppFrame,
+  isAppUrl,
+  registerAgentIpc,
+  sendAgentEvent,
+  syncAgentState
+} from './ipc'
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>
 
@@ -163,5 +170,27 @@ describe('broadcastAgentEvent', () => {
     const app = fakeWindow(APP_URL)
     const invalid = { type: 'status', status: 'flying' } as never
     expect(() => broadcastAgentEvent([app], APP_URL, invalid)).toThrow()
+  })
+})
+
+describe('syncAgentState', () => {
+  const scene = { objects: [] }
+
+  it('sends the current scene and status to a window showing the app page', () => {
+    const send = vi.fn()
+    const window = { isDestroyed: () => false, webContents: { mainFrame: appFrame, send } }
+    syncAgentState(window, APP_URL, { scene, status: 'running' })
+    expect(send.mock.calls).toEqual([
+      [IPC.agentEvent, { type: 'scene', scene }],
+      [IPC.agentEvent, { type: 'status', status: 'running' }]
+    ])
+  })
+
+  it('sends nothing to another page', () => {
+    const send = vi.fn()
+    const frame = { url: 'https://example.com/', parent: null }
+    const window = { isDestroyed: () => false, webContents: { mainFrame: frame, send } }
+    syncAgentState(window, APP_URL, { scene, status: 'done' })
+    expect(send).not.toHaveBeenCalled()
   })
 })

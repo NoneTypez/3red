@@ -8,7 +8,7 @@ import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { shouldOpenDevTools } from './dev-flags'
-import { broadcastAgentEvent, registerAgentIpc } from './ipc'
+import { broadcastAgentEvent, registerAgentIpc, syncAgentState } from './ipc'
 import { guardNavigation } from './navigation'
 import { mainWindowOptions } from './window-options'
 
@@ -24,7 +24,8 @@ function broadcast(event: AgentEvent): void {
   broadcastAgentEvent(BrowserWindow.getAllWindows(), appUrl, event)
 }
 
-function createWindow(): void {
+/** `onLoad` runs after every page load, including reloads, to bring the window up to date. */
+function createWindow(onLoad: (window: BrowserWindow) => void): void {
   const window = new BrowserWindow(
     mainWindowOptions(join(import.meta.dirname, '../preload/index.cjs'))
   )
@@ -42,6 +43,7 @@ function createWindow(): void {
   })
 
   guardNavigation(window.webContents, appUrl)
+  window.webContents.on('did-finish-load', () => onLoad(window))
   void window.loadURL(appUrl)
 }
 
@@ -74,9 +76,11 @@ app.whenReady().then(() => {
     },
     appUrl
   )
-  createWindow()
+  const syncWindow = (window: BrowserWindow) =>
+    syncAgentState(window, appUrl, { scene, status: runner.status() })
+  createWindow(syncWindow)
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(syncWindow)
   })
 })
 
