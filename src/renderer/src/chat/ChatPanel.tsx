@@ -14,15 +14,17 @@ const statusKeys = {
   stopped: 'status.stopped'
 } as const
 
-/** Right-hand chat column: run status, feed lines, prompt input. */
+/** Right-hand chat column: run status, feed lines, prompt input; Stop replaces Send during a run. */
 export function ChatPanel({
   store,
   t,
-  sendPrompt
+  sendPrompt,
+  stopRun
 }: {
   store: AgentStore
   t: TFunction
   sendPrompt: (text: string) => Promise<void>
+  stopRun: () => Promise<void>
 }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
@@ -42,6 +44,14 @@ export function ChatPanel({
     if (!text || running) return
     setDraft('')
     void store.getState().send(text, sendPrompt)
+  }
+  const buttonStyle = {
+    background: colors.border,
+    color: colors.text,
+    border: 'none',
+    borderRadius: 6,
+    padding: '6px 12px',
+    font: 'inherit'
   }
 
   return (
@@ -95,20 +105,19 @@ export function ChatPanel({
             font: 'inherit'
           }}
         />
-        <button
-          type="submit"
-          disabled={running || !draft.trim()}
-          style={{
-            background: colors.border,
-            color: colors.text,
-            border: 'none',
-            borderRadius: 6,
-            padding: '6px 12px',
-            font: 'inherit'
-          }}
-        >
-          {t('chat.send')}
-        </button>
+        {running ? (
+          <button
+            type="button"
+            onClick={() => void store.getState().stop(stopRun)}
+            style={buttonStyle}
+          >
+            {t('chat.stop')}
+          </button>
+        ) : (
+          <button type="submit" disabled={!draft.trim()} style={buttonStyle}>
+            {t('chat.send')}
+          </button>
+        )}
       </form>
     </aside>
   )

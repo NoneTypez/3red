@@ -66,4 +66,19 @@ describe('agent store', () => {
       ['error', 'Untrusted IPC sender']
     ])
   })
+
+  it('stops the run and adds an error line when stopping fails', async () => {
+    const ok = vi.fn().mockResolvedValue(undefined)
+    const okStore = createAgentStore()
+    await okStore.getState().stop(ok)
+    expect(ok).toHaveBeenCalledOnce()
+    expect(okStore.getState().lines).toEqual([])
+
+    const failing = vi.fn().mockRejectedValue(new Error('Untrusted IPC sender'))
+    const store = createAgentStore()
+    await store.getState().stop(failing)
+    expect(store.getState().lines.map(({ kind, text }) => [kind, text])).toEqual([
+      ['error', 'Untrusted IPC sender']
+    ])
+  })
 })

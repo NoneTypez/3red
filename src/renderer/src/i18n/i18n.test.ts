@@ -32,9 +32,11 @@ describe('dictionaries', () => {
     const english = await createI18n('en')
     expect(english.t('chat.send')).toBe('Send')
     expect(english.t('status.running')).toBe('Running')
+    expect(english.t('chat.stop')).toBe('Stop')
     const russian = await createI18n('ru')
     expect(russian.t('chat.send')).toBe(ru.chat.send)
     expect(russian.t('status.stopped')).toBe(ru.status.stopped)
+    expect(russian.t('chat.stop')).toBe(ru.chat.stop)
   })
 })
 
