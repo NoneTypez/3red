@@ -1,0 +1,42 @@
+// The IPC contract between the main process and the renderer (task 1.3).
+// Every payload crossing the boundary is checked with these zod schemas on the receiving side.
+
+import { z } from 'zod'
+
+export const IPC = {
+  /** renderer → main (invoke): start an agent run with the owner's prompt */
+  sendPrompt: '3red:agent:send-prompt',
+  /** renderer → main (invoke): stop the current run */
+  stop: '3red:agent:stop',
+  /** main → renderer (send): one agent event */
+  agentEvent: '3red:agent:event'
+} as const
+
+// Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
+export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(20_000) })
+
+export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', 'error'])
+
+export const agentEventSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('status'), status: agentStatusSchema }),
+  z.strictObject({ type: z.literal('text'), text: z.string() }),
+  z.strictObject({ type: z.literal('error'), message: z.string().min(1) })
+])
+
+export type PromptRequest = z.infer<typeof promptSchema>
+export type AgentStatus = z.infer<typeof agentStatusSchema>
+export type AgentEvent = z.infer<typeof agentEventSchema>
+
+/** What the preload script exposes to the renderer as `window.threeRed`. */
+export interface ThreeRedApi {
+  sendPrompt(text: string): Promise<void>
+  stop(): Promise<void>
+  /** Subscribes to agent events; returns a function that unsubscribes. */
+  onAgentEvent(listener: (event: AgentEvent) => void): () => void
+}
+
+declare global {
+  interface Window {
+    threeRed: ThreeRedApi
+  }
+}
