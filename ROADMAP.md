@@ -102,7 +102,7 @@ pushes to `main` are refused.
 | 0.5 | PR and issue templates (English, acceptance-criteria checklist) | `.github/` templates | A new issue shows the template | — | — | 15 | done (#12) |
 | 0.6 | Protect `main` (API; on the free plan a pre-push hook) | Direct pushes to `main` refused | `gh api …/protection` shows rules, or `git push origin HEAD:main` is refused | 0.4 | — | 10 | done (#16) |
 | 0.7 | Electron isolation baseline: `contextIsolation`, `sandbox`, no `nodeIntegration`, CSP | Renderer isolated from Node | Unit test asserts `webPreferences` | 0.3 | TDD | 20 | done (#18) |
-| 0.8 | `.env.example` and env loading for development flags | Documented dev variables | App starts with `.env` copied from the example; `.env` is ignored | 0.1 | — | 10 | in progress |
+| 0.8 | `.env.example` and env loading for development flags | Documented dev variables | App starts with `.env` copied from the example; `.env` is ignored | 0.1 | — | 10 | done (#20) |
 
 ### Stage 1 — End-to-end slice and spikes (real agent, real scene)
 **Result:** the owner types "add a cube"; a real agent (Claude Code subscription) calls a tool; the cube
@@ -111,7 +111,7 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 1.1 | Spike: Agent SDK in the main process via the subscription login | Script logs every SDK message; vault note on `apiKeySource`, `rate_limit_event`, session state, `interrupt()`; ADR-004 confirmed or switched to API key | Log shows the agent's reply and the limit fields are documented | 0.7 | claude-api | 25 | todo |
+| 1.1 | Spike: Agent SDK in the main process via the subscription login | Script logs every SDK message; vault note on `apiKeySource`, `rate_limit_event`, session state, `interrupt()`; ADR-004 confirmed or switched to API key | Log shows the agent's reply and the limit fields are documented | 0.7 | claude-api | 25 | in progress |
 | 1.2 | Spike: `byte-prompt` inside the SDK | Note on invoking the skill and how its questions reach `canUseTool` | Log shows a formatted prompt or the skill's question | 1.1 | claude-api | 20 | todo |
 | 1.3 | Typed IPC bridge (main ↔ renderer) via preload, zod schemas | Channels: send prompt, stop, agent events | Unit test: an invalid event is rejected | 0.7 | TDD | 25 | todo |
 | 1.4 | Scene core: `SceneDocument` and an action reducer (add, remove) | Plain data plus reducer, no rendering | Unit tests for each action | 0.3 | TDD | 25 | todo |
