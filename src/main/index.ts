@@ -1,10 +1,13 @@
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { shouldOpenDevTools } from './dev-flags'
+import { registerAgentIpc, sendAgentEvent } from './ipc'
 import { mainWindowOptions } from './window-options'
 
 function createWindow(): void {
-  const window = new BrowserWindow(mainWindowOptions())
+  const window = new BrowserWindow(
+    mainWindowOptions(join(import.meta.dirname, '../preload/index.cjs'))
+  )
 
   window.once('ready-to-show', () => {
     window.show()
@@ -28,6 +31,18 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  registerAgentIpc(ipcMain, {
+    // Placeholder until task 1.7 connects the real agent.
+    sendPrompt() {
+      for (const window of BrowserWindow.getAllWindows()) {
+        sendAgentEvent(window.webContents, {
+          type: 'error',
+          message: 'The agent is not connected yet.'
+        })
+      }
+    },
+    stop() {}
+  })
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

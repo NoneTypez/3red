@@ -14,6 +14,13 @@ const devServerCsp: Plugin = {
 
 export default defineConfig({
   main: {},
+  // A sandboxed preload cannot load ES modules or node_modules: build one self-contained CJS file.
+  preload: {
+    build: {
+      externalizeDeps: false,
+      rolldownOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } }
+    }
+  },
   renderer: {
     plugins: [react(), devServerCsp]
   }
