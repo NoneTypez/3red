@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuse direct pushes to main. Branch protection is not available for this
+# private repo on the free GitHub plan, so this hook stands in for it (task 0.6).
+# Changes reach main only through a pull request merged on GitHub.
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: Direct pushes to main are refused. Open a pull request instead." >&2
+    exit 1
+  fi
+done
+
+exit 0

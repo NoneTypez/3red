@@ -13,5 +13,5 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["electron.vite.config.ts", "src/**/*"]
+  "include": ["electron.vite.config.ts", "src/**/*", "scripts/**/*"]
 }
