@@ -1,11 +1,12 @@
 // Runs the real agent (task 1.7a): one Agent SDK query per prompt, its messages turned into agent
-// events for the renderer. Stop (interrupt) comes with task 1.8.
+// events for the renderer. Stop (task 1.8a) interrupts the run; it then ends as `stopped`.
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, AgentStatus } from '../../shared/ipc'
+import type { RunQuery } from './stream'
 
-/** Starts one SDK run; in the app it builds fresh options and calls `query`. */
-export type StartRun = (prompt: string) => AsyncIterable<SDKMessage>
+/** Starts one SDK run; in the app it builds fresh options and opens a streaming query. */
+export type StartRun = (prompt: string) => RunQuery
 
 export interface AgentRunnerDeps {
   start: StartRun
@@ -38,6 +39,8 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
 export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) {
   let running = false
   let lastStatus: AgentStatus = 'idle'
+  let current: RunQuery | undefined
+  let stopping = false
 
   // A window that cannot take an event must neither end the run nor leave the runner locked.
   function emit(event: AgentEvent): void {
@@ -56,20 +59,40 @@ export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) 
       return
     }
     running = true
+    stopping = false
     emit({ type: 'status', status: 'running' })
     let status: AgentStatus = 'done'
     try {
-      for await (const message of start(prompt)) {
+      current = start(prompt)
+      for await (const message of current) {
         const { events, failed } = toEvents(message)
-        for (const event of events) emit(event)
+        // An interrupted run ends with an error result; that is the stop, not a failure.
+        for (const event of events) if (!(stopping && failed)) emit(event)
         if (failed) status = 'error'
       }
     } catch (error) {
-      emit({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+      if (!stopping) {
+        emit({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+      }
       status = 'error'
     } finally {
+      current = undefined
       running = false
-      emit({ type: 'status', status })
+      emit({ type: 'status', status: stopping ? 'stopped' : status })
+      stopping = false
+    }
+  }
+
+  /** Interrupts the current run; if interrupting fails, closes it. Does nothing without a run. */
+  async function stop(): Promise<void> {
+    const run = current
+    if (!run || stopping) return
+    stopping = true
+    try {
+      await run.interrupt()
+    } catch (error) {
+      console.error('3red: interrupt failed, closing the run', error)
+      run.close()
     }
   }
 
@@ -78,5 +101,5 @@ export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) 
     return lastStatus
   }
 
-  return { run, status }
+  return { run, stop, status }
 }

@@ -7,6 +7,7 @@ import { emptyScene } from '../shared/scene'
 import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
+import { streamingRun } from './agent/stream'
 import { shouldOpenDevTools } from './dev-flags'
 import { broadcastAgentEvent, registerAgentIpc, syncAgentState } from './ipc'
 import { guardNavigation } from './navigation'
@@ -60,7 +61,8 @@ app.whenReady().then(() => {
           broadcast(event)
         }
       })
-      return query({ prompt, options: agentOptions({ sceneServer: tools.server }) })
+      const options = agentOptions({ sceneServer: tools.server })
+      return streamingRun(prompt, (input) => query({ prompt: input, options }))
     },
     emit: broadcast
   })
@@ -71,8 +73,9 @@ app.whenReady().then(() => {
       sendPrompt(text) {
         void runner.run(text)
       },
-      // Stop (interrupt) comes with task 1.8.
-      stop() {}
+      stop() {
+        return runner.stop()
+      }
     },
     appUrl
   )
