@@ -1,4 +1,4 @@
-import type { IpcMain, WebContents } from 'electron'
+import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
 import { z } from 'zod'
 import { type AgentEvent, agentEventSchema, IPC, promptSchema } from '../shared/ipc'
 
@@ -8,13 +8,46 @@ export interface AgentControls {
   stop(): Promise<void> | void
 }
 
-/** Registers the renderer → main channels. Invalid payloads reject the invoke and never reach the agent. */
-export function registerAgentIpc(ipcMain: Pick<IpcMain, 'handle'>, agent: AgentControls): void {
-  ipcMain.handle(IPC.sendPrompt, async (_event, payload: unknown) => {
+/** The parts of an Electron WebFrameMain the sender check reads. */
+export interface SenderFrame {
+  url: string
+  parent: SenderFrame | null
+}
+
+/**
+ * True when the frame is the top-level app page loaded from `appUrl`: same origin for an
+ * http(s) dev server, the same file for the bundled page. Query and hash are ignored.
+ */
+export function isAppFrame(frame: SenderFrame | null, appUrl: string): boolean {
+  if (!frame || frame.parent !== null) return false
+  if (!URL.canParse(frame.url)) return false
+  const actual = new URL(frame.url)
+  const expected = new URL(appUrl)
+  if (expected.protocol === 'file:') {
+    return actual.protocol === 'file:' && actual.pathname === expected.pathname
+  }
+  return actual.origin === expected.origin
+}
+
+/**
+ * Registers the renderer → main channels. Invokes from any frame but the top-level app page
+ * at `appUrl`, and invalid payloads, are rejected and never reach the agent.
+ */
+export function registerAgentIpc(
+  ipcMain: Pick<IpcMain, 'handle'>,
+  agent: AgentControls,
+  appUrl: string
+): void {
+  const checkSender = (event: Pick<IpcMainInvokeEvent, 'senderFrame'>) => {
+    if (!isAppFrame(event.senderFrame, appUrl)) throw new Error('Untrusted IPC sender')
+  }
+  ipcMain.handle(IPC.sendPrompt, async (event, payload: unknown) => {
+    checkSender(event)
     const { text } = promptSchema.parse(payload)
     await agent.sendPrompt(text)
   })
-  ipcMain.handle(IPC.stop, async (_event, payload: unknown) => {
+  ipcMain.handle(IPC.stop, async (event, payload: unknown) => {
+    checkSender(event)
     z.undefined().parse(payload)
     await agent.stop()
   })

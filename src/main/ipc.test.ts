@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
-import { registerAgentIpc, sendAgentEvent } from './ipc'
+import { isAppFrame, registerAgentIpc, sendAgentEvent } from './ipc'
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>
 
@@ -15,14 +15,17 @@ function fakeIpcMain() {
   return { handlers, ipcMain }
 }
 
-function setup() {
+const APP_URL = 'file:///app/out/renderer/index.html'
+const appFrame = { url: APP_URL, parent: null }
+
+function setup(senderFrame: unknown = appFrame) {
   const { handlers, ipcMain } = fakeIpcMain()
   const agent = { sendPrompt: vi.fn(), stop: vi.fn() }
-  registerAgentIpc(ipcMain, agent)
+  registerAgentIpc(ipcMain, agent, APP_URL)
   const call = (channel: string, payload?: unknown) => {
     const handler = handlers.get(channel)
     if (!handler) throw new Error(`No handler for ${channel}`)
-    return handler({}, payload)
+    return handler({ senderFrame }, payload)
   }
   return { agent, call }
 }
@@ -47,6 +50,45 @@ describe('registerAgentIpc', () => {
     expect(agent.stop).toHaveBeenCalledOnce()
     await expect(call(IPC.stop, { force: true })).rejects.toThrow()
     expect(agent.stop).toHaveBeenCalledOnce()
+  })
+})
+
+describe('registerAgentIpc sender check', () => {
+  it.each([
+    ['a missing frame', null],
+    ['a subframe', { url: APP_URL, parent: appFrame }],
+    ['another page', { url: 'https://example.com/', parent: null }]
+  ])('rejects invokes from %s before they reach the agent', async (_name, frame) => {
+    const { agent, call } = setup(frame)
+    await expect(call(IPC.sendPrompt, { text: 'add a cube' })).rejects.toThrow(/sender/)
+    await expect(call(IPC.stop)).rejects.toThrow(/sender/)
+    expect(agent.sendPrompt).not.toHaveBeenCalled()
+    expect(agent.stop).not.toHaveBeenCalled()
+  })
+})
+
+describe('isAppFrame', () => {
+  const dev = 'http://localhost:5173/'
+
+  it('accepts the bundled page, ignoring query and hash', () => {
+    expect(isAppFrame({ url: APP_URL, parent: null }, APP_URL)).toBe(true)
+    expect(isAppFrame({ url: `${APP_URL}?a=1#top`, parent: null }, APP_URL)).toBe(true)
+  })
+
+  it('rejects another local file', () => {
+    expect(isAppFrame({ url: 'file:///tmp/evil.html', parent: null }, APP_URL)).toBe(false)
+  })
+
+  it('accepts any path on the dev server origin and nothing else', () => {
+    expect(isAppFrame({ url: 'http://localhost:5173/index.html', parent: null }, dev)).toBe(true)
+    expect(isAppFrame({ url: 'http://localhost:5174/', parent: null }, dev)).toBe(false)
+    expect(isAppFrame({ url: 'http://evil.localhost:5173/', parent: null }, dev)).toBe(false)
+  })
+
+  it('rejects a missing frame, a subframe and an unparsable URL', () => {
+    expect(isAppFrame(null, APP_URL)).toBe(false)
+    expect(isAppFrame({ url: APP_URL, parent: appFrame }, APP_URL)).toBe(false)
+    expect(isAppFrame({ url: 'not a url', parent: null }, APP_URL)).toBe(false)
   })
 })
 
