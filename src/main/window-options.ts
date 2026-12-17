@@ -6,6 +6,13 @@ export function mainWindowOptions(): BrowserWindowConstructorOptions {
     title: '3red',
     width: 1280,
     height: 800,
-    show: false
+    show: false,
+    // Security baseline (task 0.7): the renderer gets no Node access.
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true
+    }
   }
 }
