@@ -112,4 +112,19 @@ describe('createAgentRunner', () => {
     expect(seen.filter((e) => e.type === 'tool')).toHaveLength(2)
     error.mockRestore()
   })
+
+  it('reports its current status: idle, running during a run, then the final status', async () => {
+    let seenDuringRun: string | undefined
+    const runner = createAgentRunner({
+      start: async function* () {
+        seenDuringRun = runner.status()
+        yield result({ subtype: 'success', is_error: false, result: 'Done.' })
+      },
+      emit: () => {}
+    })
+    expect(runner.status()).toBe('idle')
+    await runner.run('x')
+    expect(seenDuringRun).toBe('running')
+    expect(runner.status()).toBe('done')
+  })
 })

@@ -37,9 +37,11 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
 
 export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) {
   let running = false
+  let lastStatus: AgentStatus = 'idle'
 
   // A window that cannot take an event must neither end the run nor leave the runner locked.
   function emit(event: AgentEvent): void {
+    if (event.type === 'status') lastStatus = event.status
     try {
       unsafeEmit(event)
     } catch (error) {
@@ -71,5 +73,10 @@ export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) 
     }
   }
 
-  return { run }
+  /** The last status the runner reported; `idle` before the first run. */
+  function status(): AgentStatus {
+    return lastStatus
+  }
+
+  return { run, status }
 }
