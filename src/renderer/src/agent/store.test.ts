@@ -81,4 +81,26 @@ describe('agent store', () => {
       ['error', 'Untrusted IPC sender']
     ])
   })
+
+  it('stops once per run: no second stop until a new status arrives', async () => {
+    const stopRun = vi.fn().mockResolvedValue(undefined)
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    await store.getState().stop(stopRun)
+    expect(store.getState().stopping).toBe(true)
+    await store.getState().stop(stopRun)
+    expect(stopRun).toHaveBeenCalledOnce()
+
+    store.getState().apply({ type: 'status', status: 'stopped' })
+    expect(store.getState().stopping).toBe(false)
+  })
+
+  it('allows another stop after a failed one', async () => {
+    const failing = vi.fn().mockRejectedValue(new Error('Untrusted IPC sender'))
+    const store = createAgentStore()
+    await store.getState().stop(failing)
+    expect(store.getState().stopping).toBe(false)
+    await store.getState().stop(failing)
+    expect(failing).toHaveBeenCalledTimes(2)
+  })
 })

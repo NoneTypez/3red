@@ -28,6 +28,7 @@ export function ChatPanel({
 }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
+  const stopping = useStore(store, (state) => state.stopping)
   const [draft, setDraft] = useState('')
   const feedRef = useRef<HTMLDivElement>(null)
 
@@ -106,15 +107,19 @@ export function ChatPanel({
           }}
         />
         {running ? (
+          // Distinct keys: React must swap the node, or a click on Stop that lands just after the run
+          // ends would hit a reused node that is already the submit button.
           <button
+            key="stop"
             type="button"
+            disabled={stopping}
             onClick={() => void store.getState().stop(stopRun)}
             style={buttonStyle}
           >
             {t('chat.stop')}
           </button>
         ) : (
-          <button type="submit" disabled={!draft.trim()} style={buttonStyle}>
+          <button key="send" type="submit" disabled={!draft.trim()} style={buttonStyle}>
             {t('chat.send')}
           </button>
         )}

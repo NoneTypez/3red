@@ -13,11 +13,16 @@ export interface AgentState {
   status: AgentStatus
   lines: readonly FeedLine[]
   scene: SceneDocument
+  /** A stop was sent and the run has not reported a new status yet. */
+  stopping: boolean
   /** Applies one agent event from the main process. */
   apply(event: AgentEvent): void
   /** Sends a prompt; a failed send becomes an error line (the run reports itself through events). */
   send(text: string, sendPrompt: (text: string) => Promise<void>): Promise<void>
-  /** Stops the current run; a failed stop becomes an error line (the run ends through events). */
+  /**
+   * Stops the current run once: further calls wait for the next status. A failed stop becomes an
+   * error line and allows another try (the run ends through events).
+   */
   stop(stopRun: () => Promise<void>): Promise<void>
 }
 
@@ -42,10 +47,11 @@ export function createAgentStore() {
       status: 'idle',
       lines: [],
       scene: emptyScene,
+      stopping: false,
       apply(event) {
         switch (event.type) {
           case 'status':
-            set({ status: event.status })
+            set({ status: event.status, stopping: false })
             return
           case 'scene':
             set({ scene: event.scene })
@@ -62,7 +68,18 @@ export function createAgentStore() {
         }
       },
       send: (text, sendPrompt) => reportFailure(() => sendPrompt(text)),
-      stop: (stopRun) => reportFailure(stopRun)
+      async stop(stopRun) {
+        if (get().stopping) return
+        set({ stopping: true })
+        await reportFailure(async () => {
+          try {
+            await stopRun()
+          } catch (error) {
+            set({ stopping: false })
+            throw error
+          }
+        })
+      }
     }
   })
 }
