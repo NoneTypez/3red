@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { AgentEvent } from '../shared/ipc'
@@ -15,6 +16,14 @@ function broadcast(event: AgentEvent): void {
     if (!window.isDestroyed()) sendAgentEvent(window.webContents, event)
   }
 }
+
+// electron-vite sets ELECTRON_RENDERER_URL to the dev server in `npm run dev`. The same URL is
+// loaded into the window and trusted as the only IPC sender.
+const devUrl = process.env.ELECTRON_RENDERER_URL
+const appUrl =
+  !app.isPackaged && devUrl
+    ? devUrl
+    : pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href
 
 function createWindow(): void {
   const window = new BrowserWindow(
@@ -33,13 +42,7 @@ function createWindow(): void {
     }
   })
 
-  // electron-vite sets ELECTRON_RENDERER_URL to the dev server in `npm run dev`.
-  const devUrl = process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && devUrl) {
-    void window.loadURL(devUrl)
-  } else {
-    void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
-  }
+  void window.loadURL(appUrl)
 }
 
 app.whenReady().then(() => {
@@ -59,14 +62,18 @@ app.whenReady().then(() => {
     },
     emit: broadcast
   })
-  registerAgentIpc(ipcMain, {
-    // The run reports itself through events; the invoke returns as soon as it starts.
-    sendPrompt(text) {
-      void runner.run(text)
+  registerAgentIpc(
+    ipcMain,
+    {
+      // The run reports itself through events; the invoke returns as soon as it starts.
+      sendPrompt(text) {
+        void runner.run(text)
+      },
+      // Stop (interrupt) comes with task 1.8.
+      stop() {}
     },
-    // Stop (interrupt) comes with task 1.8.
-    stop() {}
-  })
+    appUrl
+  )
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

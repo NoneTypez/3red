@@ -1,4 +1,4 @@
-import type { IpcMain, WebContents } from 'electron'
+import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
 import { z } from 'zod'
 import { type AgentEvent, agentEventSchema, IPC, promptSchema } from '../shared/ipc'
 
@@ -8,13 +8,52 @@ export interface AgentControls {
   stop(): Promise<void> | void
 }
 
-/** Registers the renderer → main channels. Invalid payloads reject the invoke and never reach the agent. */
-export function registerAgentIpc(ipcMain: Pick<IpcMain, 'handle'>, agent: AgentControls): void {
-  ipcMain.handle(IPC.sendPrompt, async (_event, payload: unknown) => {
+/** The parts of an Electron WebFrameMain the sender check reads. */
+export interface SenderFrame {
+  url: string
+  parent: SenderFrame | null
+}
+
+/** The page path with a trailing `index.html` dropped, so `/` and `/index.html` match. */
+function pagePath(url: URL): string {
+  return url.pathname.replace(/\/index\.html$/, '/')
+}
+
+/**
+ * True when the frame is the top-level app page loaded from `appUrl`: same protocol, host and
+ * page path (`/` and `/index.html` are the same page). Query and hash are ignored.
+ */
+export function isAppFrame(frame: SenderFrame | null, appUrl: string): boolean {
+  if (!frame || frame.parent !== null) return false
+  if (!URL.canParse(frame.url)) return false
+  const actual = new URL(frame.url)
+  const expected = new URL(appUrl)
+  return (
+    actual.protocol === expected.protocol &&
+    actual.host === expected.host &&
+    pagePath(actual) === pagePath(expected)
+  )
+}
+
+/**
+ * Registers the renderer → main channels. Invokes from any frame but the top-level app page
+ * at `appUrl`, and invalid payloads, are rejected and never reach the agent.
+ */
+export function registerAgentIpc(
+  ipcMain: Pick<IpcMain, 'handle'>,
+  agent: AgentControls,
+  appUrl: string
+): void {
+  const checkSender = (event: Pick<IpcMainInvokeEvent, 'senderFrame'>) => {
+    if (!isAppFrame(event.senderFrame, appUrl)) throw new Error('Untrusted IPC sender')
+  }
+  ipcMain.handle(IPC.sendPrompt, async (event, payload: unknown) => {
+    checkSender(event)
     const { text } = promptSchema.parse(payload)
     await agent.sendPrompt(text)
   })
-  ipcMain.handle(IPC.stop, async (_event, payload: unknown) => {
+  ipcMain.handle(IPC.stop, async (event, payload: unknown) => {
+    checkSender(event)
     z.undefined().parse(payload)
     await agent.stop()
   })
