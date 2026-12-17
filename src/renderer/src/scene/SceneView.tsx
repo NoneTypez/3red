@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { SceneDocument } from '../../../shared/scene'
 import { createSceneView, type SceneView as View } from './view'
 
-/** Full-window 3D view of a SceneDocument; re-syncs whenever the document changes. */
+/** 3D view filling its positioned parent of a SceneDocument; re-syncs whenever the document changes. */
 export function SceneView({ document }: { document: SceneDocument }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<View | null>(null)
@@ -26,7 +26,7 @@ export function SceneView({ document }: { document: SceneDocument }) {
     <canvas
       ref={canvasRef}
       aria-label="3D scene"
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', display: 'block' }}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
     />
   )
 }
