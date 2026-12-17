@@ -36,6 +36,7 @@
     "i18next": "27.2.13",
     "typescript": "7.0.2",
     "vite": "8.4.4",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zustand": "5.1.0"
   }
 }
