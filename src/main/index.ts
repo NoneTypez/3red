@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { AgentEvent } from '../shared/ipc'
+import { emptyScene } from '../shared/scene'
 import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
@@ -42,11 +43,21 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  const scene = createSceneTools({ emit: broadcast })
+  // The scene document outlives runs; the in-process MCP server is built per run, because an
+  // MCP server instance cannot connect to a second transport while the first one is open.
+  let scene = emptyScene
   const runner = createAgentRunner({
-    start: (prompt, options) => query({ prompt, options }),
-    emit: broadcast,
-    options: agentOptions({ sceneServer: scene.server })
+    start: (prompt) => {
+      const tools = createSceneTools({
+        initial: scene,
+        emit: (event) => {
+          if (event.type === 'scene') scene = event.scene
+          broadcast(event)
+        }
+      })
+      return query({ prompt, options: agentOptions({ sceneServer: tools.server }) })
+    },
+    emit: broadcast
   })
   registerAgentIpc(ipcMain, {
     // The run reports itself through events; the invoke returns as soon as it starts.

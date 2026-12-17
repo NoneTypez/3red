@@ -1,5 +1,5 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '../../shared/ipc'
 import { createAgentRunner, type StartRun } from './run'
 
@@ -16,7 +16,7 @@ function fakeStart(messages: SDKMessage[], failWith?: Error): StartRun {
 
 function setup(start: StartRun) {
   const events: AgentEvent[] = []
-  const runner = createAgentRunner({ start, emit: (e) => events.push(e), options: {} })
+  const runner = createAgentRunner({ start, emit: (e) => events.push(e) })
   return { runner, events }
 }
 
@@ -88,5 +88,28 @@ describe('createAgentRunner', () => {
       { type: 'error', message: 'An agent run is already in progress.' },
       { type: 'status', status: 'done' }
     ])
+  })
+
+  it('keeps running and unlocks when an event cannot be sent', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const seen: AgentEvent[] = []
+    const runner = createAgentRunner({
+      start: fakeStart([assistant([{ type: 'tool_use', name: 'mcp__scene__add_box', input: {} }])]),
+      emit: (e) => {
+        seen.push(e)
+        throw new Error('Object has been destroyed')
+      }
+    })
+    await runner.run('one')
+    await runner.run('two')
+
+    expect(seen.filter((e) => e.type === 'status')).toEqual([
+      { type: 'status', status: 'running' },
+      { type: 'status', status: 'done' },
+      { type: 'status', status: 'running' },
+      { type: 'status', status: 'done' }
+    ])
+    expect(seen.filter((e) => e.type === 'tool')).toHaveLength(2)
+    error.mockRestore()
   })
 })
