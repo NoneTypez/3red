@@ -86,4 +86,10 @@ describe('add_box', () => {
     const json = z.toJSONSchema(z.object(tools.addBox.inputSchema))
     expect(json.required).toEqual(['name', 'width', 'height', 'depth', 'color'])
   })
+
+  it('marks no input field readOnly, so the model may set position and rotation', () => {
+    const { tools } = setup()
+    const json = JSON.stringify(z.toJSONSchema(z.object(tools.addBox.inputSchema)))
+    expect(json).not.toContain('readOnly')
+  })
 })

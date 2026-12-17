@@ -29,10 +29,13 @@ const addBoxShape = {
   width: box.width.describe('Size along X, world units'),
   height: box.height.describe('Size along Y, world units'),
   depth: box.depth.describe('Size along Z, world units'),
+  // unwrap(): the scene's readonly tuples become `readOnly: true` in JSON Schema, which the model
+  // reads as "do not set".
   position: object.position
+    .unwrap()
     .optional()
     .describe('Centre [x, y, z]; default: centred on the origin, resting on the grid'),
-  rotation: object.rotation.optional().describe('Euler XYZ in radians; default [0, 0, 0]'),
+  rotation: object.rotation.unwrap().optional().describe('Euler XYZ in radians; default [0, 0, 0]'),
   color: object.color.describe('sRGB hex colour, e.g. #8a9a5b')
 }
 
