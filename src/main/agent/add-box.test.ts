@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { AgentEvent } from '../../shared/ipc'
 import { createSceneTools } from './add-box'
@@ -58,6 +58,22 @@ describe('add_box', () => {
     ])
     expect(tools.scene().objects).toHaveLength(1)
     expect(events).toHaveLength(1)
+  })
+
+  it('still reports success when the scene event cannot be sent', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const tools = createSceneTools({
+      emit: () => {
+        throw new Error('Object has been destroyed')
+      },
+      newId: () => 'box-1'
+    })
+    const result = await tools.addBox.handler(args, undefined)
+
+    expect(result.isError).toBeUndefined()
+    expect(tools.scene().objects).toHaveLength(1)
+    expect(error).toHaveBeenCalledOnce()
+    error.mockRestore()
   })
 
   it('is served by the in-process scene MCP server', () => {

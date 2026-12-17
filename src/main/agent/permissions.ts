@@ -10,6 +10,11 @@ export const SCENE_TOOL_NAMES: readonly string[] = ['add_box'].map(
   (tool) => `mcp__${SCENE_SERVER}__${tool}`
 )
 
+/**
+ * Not enough on its own: the SDK skips canUseTool for tools already allowed by settings, allowedTools
+ * or a permissive permissionMode. The run must also pass `tools: []`, `settingSources: []` and the
+ * default permissionMode (wired and tested with the agent run, #24 / task 1.7).
+ */
 export const sceneToolsOnly: CanUseTool = async (toolName) => {
   if (SCENE_TOOL_NAMES.includes(toolName)) return { behavior: 'allow' }
   return { behavior: 'deny', message: `Tool ${toolName} is not allowed in 3red.` }

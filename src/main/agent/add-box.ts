@@ -68,7 +68,12 @@ export function createSceneTools({
         if (error instanceof SceneActionError) return { ...text(error.message), isError: true }
         throw error
       }
-      emit({ type: 'scene', scene: doc })
+      try {
+        emit({ type: 'scene', scene: doc })
+      } catch (error) {
+        // The scene did change; a closed window must not make the agent retry and add a duplicate.
+        console.error('3red: could not emit the scene event', error)
+      }
       return text(`Added box "${added.name}" with id "${added.id}".`)
     }
   )
