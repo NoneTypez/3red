@@ -123,7 +123,7 @@ body:has(#idle:target) .conv li.on{background:none;color:var(--grey)}
 
 <aside class="side">
   <div class="brand">3red</div>
-  <button class="btn"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New chat</button>
+  <button type="button" class="btn"><svg aria-hidden="true" class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New chat</button>
   <div class="sec">Conversations</div>
   <ul class="conv">
     <li class="on">Wooden chest</li><li>Stone well</li><li>Market stall</li><li>Barrel set</li>
@@ -158,34 +158,34 @@ body:has(#idle:target) .conv li.on{background:none;color:var(--grey)}
     <div class="ask" data-on="waiting">
       <span class="who">The agent asks</span>
       <span class="q">What kind of lock should the chest have?</span>
-      <button class="opt"><span class="mono">1</span>Simple hasp</button>
-      <button class="opt"><span class="mono">2</span>Padlock</button>
-      <button class="opt"><span class="mono">3</span>No lock</button>
+      <button type="button" class="opt"><span class="mono">1</span>Simple hasp</button>
+      <button type="button" class="opt"><span class="mono">2</span>Padlock</button>
+      <button type="button" class="opt"><span class="mono">3</span>No lock</button>
     </div>
     <div class="asst" data-on="done"><span class="who">Agent</span><p>The chest is ready: 5 objects. A simple hasp holds the lid.</p></div>
-    <div class="sys" data-on="stopped"><svg class="i" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/></svg><span>You stopped the run at <span class="num">0:41</span>. The scene is kept as it is.</span></div>
-    <div class="sys err" data-on="error"><svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11v.01"/></svg><span>The run failed at <span class="num">0:41</span>: a scene tool returned an error. The scene is kept.</span></div>
-    <div class="sys err" data-on="limit"><svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span>The subscription limit is reached. You can write again after <span class="num">18:00</span>.</span></div>
+    <div class="sys" data-on="stopped"><svg aria-hidden="true" class="i" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/></svg><span>You stopped the run at <span class="num">0:41</span>. The scene is kept as it is.</span></div>
+    <div class="sys err" data-on="error"><svg aria-hidden="true" class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11v.01"/></svg><span>The run failed at <span class="num">0:41</span>: a scene tool returned an error. The scene is kept.</span></div>
+    <div class="sys err" data-on="limit"><svg aria-hidden="true" class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span>The subscription limit is reached. You can write again after <span class="num">18:00</span>.</span></div>
   </div>
   <div class="composer" data-on="idle done stopped error">
     <div class="ph">Describe what to add…</div>
-    <div class="crow"><span class="hint">Enter to send</span><button class="act send">Send</button></div>
+    <div class="crow"><span class="hint">Enter to send</span><button type="button" class="act send">Send</button></div>
   </div>
   <div class="composer" data-on="running warning waiting">
     <div class="ph">Reply to the agent…</div>
     <div class="crow"><span class="hint" data-on="running warning">The agent is working. Stop keeps the scene as it is.</span>
       <span class="hint" data-on="waiting">Answer the question above, or stop the run.</span>
-      <button class="act stop"><i></i>Stop</button></div>
+      <button type="button" class="act stop"><i></i>Stop</button></div>
   </div>
   <div class="composer closed" data-on="limit">
     <div class="ph">Input is closed until the limit resets</div>
-    <div class="crow"><span class="hint">Opens at <span class="num">18:00</span></span><button class="act send" disabled>Send</button></div>
+    <div class="crow"><span class="hint">Opens at <span class="num">18:00</span></span><button type="button" class="act send" disabled>Send</button></div>
   </div>
 </main>
 
 <section class="right">
   <div class="view">
-    <svg width="560" height="352" viewBox="0 0 560 352" aria-label="3D view">
+    <svg aria-hidden="true" width="560" height="352" viewBox="0 0 560 352" aria-label="3D view">
       <g stroke="#26282b"><path d="M0 250H560M0 280H560M0 316H560M0 352H560M280 220V352M200 220L120 352M360 220L440 352M120 220L-40 352M440 220L600 352"/></g>
       <g data-on="running waiting done stopped error warning limit">
         <polygon points="190,190 300,215 300,290 190,265" fill="#6b4a36"/>
@@ -260,7 +260,7 @@ body:has(#idle:target) .conv li.on{background:none;color:var(--grey)}
     <div class="lim"><div class="row"><span class="num">100%</span><span class="muted">limit reached</span><span class="r">resets <span class="num">18:00</span></span></div>
       <div class="meter"><span style="width:100%;background:var(--iron)"></span></div>
       <div class="muted">Input opens after the reset. This run <span class="num">~$0.23</span> (estimate)</div></div></div>
-  <div class="note"><svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></svg>Sample data. Texts are drafts.</div>
+  <div class="note"><svg aria-hidden="true" class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5v.01"/></svg>Sample data. Texts are drafts.</div>
 </section>
 </body>
 </html>
