@@ -19,20 +19,21 @@ function pagePath(url: URL): string {
   return url.pathname.replace(/\/index\.html$/, '/')
 }
 
-/**
- * True when the frame is the top-level app page loaded from `appUrl`: same protocol, host and
- * page path (`/` and `/index.html` are the same page). Query and hash are ignored.
- */
-export function isAppFrame(frame: SenderFrame | null, appUrl: string): boolean {
-  if (!frame || frame.parent !== null) return false
-  if (!URL.canParse(frame.url)) return false
-  const actual = new URL(frame.url)
+/** True when `url` is the app page loaded from `appUrl`: same protocol, host and page path. */
+export function isAppUrl(url: string, appUrl: string): boolean {
+  if (!URL.canParse(url)) return false
+  const actual = new URL(url)
   const expected = new URL(appUrl)
   return (
     actual.protocol === expected.protocol &&
     actual.host === expected.host &&
     pagePath(actual) === pagePath(expected)
   )
+}
+
+/** True when the frame is the top-level frame showing the app page (see `isAppUrl`). */
+export function isAppFrame(frame: SenderFrame | null, appUrl: string): boolean {
+  return frame !== null && frame.parent === null && isAppUrl(frame.url, appUrl)
 }
 
 /**
@@ -62,4 +63,22 @@ export function registerAgentIpc(
 /** Sends one agent event to the renderer; an invalid event throws and is not sent. */
 export function sendAgentEvent(target: Pick<WebContents, 'send'>, event: AgentEvent): void {
   target.send(IPC.agentEvent, agentEventSchema.parse(event))
+}
+
+/** The parts of a BrowserWindow that `broadcastAgentEvent` uses. */
+export interface AgentEventTarget {
+  isDestroyed(): boolean
+  webContents: Pick<WebContents, 'send'> & { mainFrame: SenderFrame }
+}
+
+/** Sends one agent event to every live window that shows the app page, and to no other page. */
+export function broadcastAgentEvent(
+  windows: readonly AgentEventTarget[],
+  appUrl: string,
+  event: AgentEvent
+): void {
+  for (const window of windows) {
+    if (window.isDestroyed() || !isAppFrame(window.webContents.mainFrame, appUrl)) continue
+    sendAgentEvent(window.webContents, event)
+  }
 }

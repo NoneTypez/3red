@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
-import { isAppFrame, registerAgentIpc, sendAgentEvent } from './ipc'
+import { broadcastAgentEvent, isAppFrame, isAppUrl, registerAgentIpc, sendAgentEvent } from './ipc'
 
 type Handler = (event: unknown, payload?: unknown) => Promise<unknown>
 
@@ -111,5 +111,35 @@ describe('sendAgentEvent', () => {
     const invalid = { type: 'status', status: 'flying' } as never
     expect(() => sendAgentEvent(target, invalid)).toThrow()
     expect(target.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('isAppUrl', () => {
+  it('matches only the app page', () => {
+    expect(isAppUrl(`${APP_URL}#top`, APP_URL)).toBe(true)
+    expect(isAppUrl('file:///tmp/evil.html', APP_URL)).toBe(false)
+    expect(isAppUrl('not a url', APP_URL)).toBe(false)
+  })
+})
+
+describe('broadcastAgentEvent', () => {
+  function fakeWindow(url: string, destroyed = false) {
+    return {
+      isDestroyed: () => destroyed,
+      webContents: { mainFrame: { url, parent: null }, send: vi.fn() }
+    }
+  }
+
+  it('sends only to live windows showing the app page', () => {
+    const app = fakeWindow(APP_URL)
+    const other = fakeWindow('https://example.com/')
+    const closed = fakeWindow(APP_URL, true)
+    broadcastAgentEvent([app, other, closed], APP_URL, { type: 'status', status: 'running' })
+    expect(app.webContents.send).toHaveBeenCalledWith(IPC.agentEvent, {
+      type: 'status',
+      status: 'running'
+    })
+    expect(other.webContents.send).not.toHaveBeenCalled()
+    expect(closed.webContents.send).not.toHaveBeenCalled()
   })
 })

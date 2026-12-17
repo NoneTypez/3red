@@ -8,14 +8,9 @@ import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { shouldOpenDevTools } from './dev-flags'
-import { registerAgentIpc, sendAgentEvent } from './ipc'
+import { broadcastAgentEvent, registerAgentIpc } from './ipc'
+import { guardNavigation } from './navigation'
 import { mainWindowOptions } from './window-options'
-
-function broadcast(event: AgentEvent): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) sendAgentEvent(window.webContents, event)
-  }
-}
 
 // electron-vite sets ELECTRON_RENDERER_URL to the dev server in `npm run dev`. The same URL is
 // loaded into the window and trusted as the only IPC sender.
@@ -24,6 +19,10 @@ const appUrl =
   !app.isPackaged && devUrl
     ? devUrl
     : pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href
+
+function broadcast(event: AgentEvent): void {
+  broadcastAgentEvent(BrowserWindow.getAllWindows(), appUrl, event)
+}
 
 function createWindow(): void {
   const window = new BrowserWindow(
@@ -42,6 +41,7 @@ function createWindow(): void {
     }
   })
 
+  guardNavigation(window.webContents, appUrl)
   void window.loadURL(appUrl)
 }
 
