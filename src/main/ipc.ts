@@ -78,7 +78,16 @@ export function broadcastAgentEvent(
   event: AgentEvent
 ): void {
   for (const window of windows) {
-    if (window.isDestroyed() || !isAppFrame(window.webContents.mainFrame, appUrl)) continue
+    if (window.isDestroyed() || !showsAppPage(window, appUrl)) continue
     sendAgentEvent(window.webContents, event)
+  }
+}
+
+/** Reading `mainFrame` throws once a crashed renderer's frame is disposed; such a window is skipped. */
+function showsAppPage(window: AgentEventTarget, appUrl: string): boolean {
+  try {
+    return isAppFrame(window.webContents.mainFrame, appUrl)
+  } catch {
+    return false
   }
 }

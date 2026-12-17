@@ -142,4 +142,26 @@ describe('broadcastAgentEvent', () => {
     expect(other.webContents.send).not.toHaveBeenCalled()
     expect(closed.webContents.send).not.toHaveBeenCalled()
   })
+
+  it('skips a window whose disposed frame throws and still reaches the others', () => {
+    const crashed = {
+      isDestroyed: () => false,
+      webContents: {
+        get mainFrame(): never {
+          throw new Error('Render frame was disposed before WebFrameMain could be accessed')
+        },
+        send: vi.fn()
+      }
+    }
+    const app = fakeWindow(APP_URL)
+    broadcastAgentEvent([crashed, app], APP_URL, { type: 'status', status: 'done' })
+    expect(crashed.webContents.send).not.toHaveBeenCalled()
+    expect(app.webContents.send).toHaveBeenCalledOnce()
+  })
+
+  it('still rejects an invalid event', () => {
+    const app = fakeWindow(APP_URL)
+    const invalid = { type: 'status', status: 'flying' } as never
+    expect(() => broadcastAgentEvent([app], APP_URL, invalid)).toThrow()
+  })
 })
