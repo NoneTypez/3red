@@ -2,6 +2,7 @@
 // Every payload crossing the boundary is checked with these zod schemas on the receiving side.
 
 import { z } from 'zod'
+import { sceneDocumentSchema } from './scene'
 
 export const IPC = {
   /** renderer → main (invoke): start an agent run with the owner's prompt */
@@ -20,7 +21,9 @@ export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', '
 export const agentEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('status'), status: agentStatusSchema }),
   z.strictObject({ type: z.literal('text'), text: z.string() }),
-  z.strictObject({ type: z.literal('error'), message: z.string().min(1) })
+  z.strictObject({ type: z.literal('error'), message: z.string().min(1) }),
+  /** The whole scene after an agent tool changed it. */
+  z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema })
 ])
 
 export type PromptRequest = z.infer<typeof promptSchema>

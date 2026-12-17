@@ -19,7 +19,8 @@ describe('IPC contract', () => {
     for (const event of [
       { type: 'status', status: 'running' },
       { type: 'text', text: 'Added a cube.' },
-      { type: 'error', message: 'Login expired' }
+      { type: 'error', message: 'Login expired' },
+      { type: 'scene', scene: { objects: [] } }
     ]) {
       expect(agentEventSchema.parse(event)).toEqual(event)
     }
@@ -31,6 +32,7 @@ describe('IPC contract', () => {
       { type: 'shell', command: 'rm -rf /' },
       { type: 'text' },
       { type: 'text', text: 'hi', html: '<img onerror=alert(1)>' },
+      { type: 'scene', scene: { objects: [{ id: 'a' }] } },
       null
     ]) {
       expect(agentEventSchema.safeParse(event).success).toBe(false)

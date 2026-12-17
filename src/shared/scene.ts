@@ -29,10 +29,12 @@ export const sceneObjectSchema = z.strictObject({
 
 export type SceneObject = z.infer<typeof sceneObjectSchema>
 
-export interface SceneDocument {
+export const sceneDocumentSchema = z.strictObject({
   /** Objects in the order they were added. */
-  readonly objects: readonly SceneObject[]
-}
+  objects: z.array(sceneObjectSchema).readonly()
+})
+
+export type SceneDocument = z.infer<typeof sceneDocumentSchema>
 
 export type SceneAction =
   | { readonly type: 'add'; readonly object: SceneObject }
