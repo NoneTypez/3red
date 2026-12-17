@@ -2,16 +2,28 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '../../shared/ipc'
 import { createAgentRunner, type StartRun } from './run'
+import type { RunQuery } from './stream'
 
 const assistant = (content: unknown[]) =>
   ({ type: 'assistant', message: { content } }) as SDKMessage
 const result = (fields: Record<string, unknown>) => ({ type: 'result', ...fields }) as SDKMessage
 
+/** Gives a message generator the stop controls of a real run. */
+function controlled(messages: AsyncGenerator<SDKMessage>): RunQuery {
+  return Object.assign(messages, {
+    interrupt: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn()
+  })
+}
+
 function fakeStart(messages: SDKMessage[], failWith?: Error): StartRun {
-  return async function* () {
-    for (const m of messages) yield m
-    if (failWith) throw failWith
-  }
+  return () =>
+    controlled(
+      (async function* () {
+        for (const m of messages) yield m
+        if (failWith) throw failWith
+      })()
+    )
 }
 
 function setup(start: StartRun) {
@@ -72,11 +84,14 @@ describe('createAgentRunner', () => {
 
   it('runs one prompt at a time', async () => {
     let release = () => {}
-    const start: StartRun = async function* () {
-      await new Promise<void>((resolve) => {
-        release = resolve
-      })
-    }
+    const start: StartRun = () =>
+      controlled(
+        (async function* () {
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+        })()
+      )
     const { runner, events } = setup(start)
     const first = runner.run('one')
     await runner.run('two')
@@ -116,15 +131,152 @@ describe('createAgentRunner', () => {
   it('reports its current status: idle, running during a run, then the final status', async () => {
     let seenDuringRun: string | undefined
     const runner = createAgentRunner({
-      start: async function* () {
-        seenDuringRun = runner.status()
-        yield result({ subtype: 'success', is_error: false, result: 'Done.' })
-      },
+      start: () =>
+        controlled(
+          (async function* () {
+            seenDuringRun = runner.status()
+            yield result({ subtype: 'success', is_error: false, result: 'Done.' })
+          })()
+        ),
       emit: () => {}
     })
     expect(runner.status()).toBe('idle')
     await runner.run('x')
     expect(seenDuringRun).toBe('running')
     expect(runner.status()).toBe('done')
+  })
+
+  describe('stop', () => {
+    /** A run that waits until interrupted, then ends like the SDK does: an error result. */
+    function interruptible() {
+      let wake = () => {}
+      const query = controlled(
+        (async function* () {
+          yield assistant([{ type: 'text', text: 'Working…' }])
+          await new Promise<void>((resolve) => {
+            wake = resolve
+          })
+          yield result({ subtype: 'error_during_execution', is_error: true, errors: ['aborted'] })
+        })()
+      )
+      query.interrupt = vi.fn(async () => wake())
+      // Closing ends the SDK stream too; the fake resumes and finishes.
+      query.close = vi.fn(() => wake())
+      return query
+    }
+
+    it('interrupts the run and ends it as stopped, without an error line', async () => {
+      const query = interruptible()
+      const { runner, events } = setup(() => query)
+      const run = runner.run('build a castle')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+
+      expect(query.interrupt).toHaveBeenCalledOnce()
+      expect(events).toEqual([
+        { type: 'status', status: 'running' },
+        { type: 'text', text: 'Working…' },
+        { type: 'status', status: 'stopped' }
+      ])
+      expect(runner.status()).toBe('stopped')
+    })
+
+    it('closes the run when interrupt fails', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn().mockRejectedValue(new Error('not streaming'))
+      const close = query.close
+      const { runner, events } = setup(() => query)
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('closes the run when interrupt does not finish in time', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn(() => new Promise<never>(() => {}))
+      const close = query.close
+      const events: AgentEvent[] = []
+      const runner = createAgentRunner({
+        start: () => query,
+        emit: (e) => events.push(e),
+        stopTimeoutMs: 10
+      })
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('closes the run when it does not end in time after interrupt', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn().mockResolvedValue(undefined)
+      const close = query.close
+      const events: AgentEvent[] = []
+      const runner = createAgentRunner({
+        start: () => query,
+        emit: (e) => events.push(e),
+        stopTimeoutMs: 10
+      })
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('closes the run on a second stop while the first is still interrupting', async () => {
+      const query = interruptible()
+      query.interrupt = vi.fn(() => new Promise<never>(() => {}))
+      const close = query.close
+      const { runner, events } = setup(() => query)
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      void runner.stop()
+      await runner.stop()
+      await run
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
+    })
+
+    it('ignores a stop that comes after the result: the run stays done', async () => {
+      let release = () => {}
+      const query = controlled(
+        (async function* () {
+          yield result({ subtype: 'success', is_error: false, result: 'Done.' })
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+        })()
+      )
+      const { runner, events } = setup(() => query)
+      const run = runner.run('x')
+      // Let the runner take the result and wait on the still-open stream.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await runner.stop()
+      release()
+      await run
+
+      expect(query.interrupt).not.toHaveBeenCalled()
+      expect(query.close).not.toHaveBeenCalled()
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'done' })
+    })
+
+    it('does nothing without a run', async () => {
+      const { runner, events } = setup(fakeStart([]))
+      await runner.stop()
+      expect(events).toEqual([])
+      expect(runner.status()).toBe('idle')
+    })
   })
 })

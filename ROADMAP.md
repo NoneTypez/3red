@@ -124,7 +124,8 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 | 1.7b-3 | Minimal chat and feed: zustand event store, input → agent run, events as lines, status, the scene event updates the 3D view | End-to-end path on a real agent | Store unit tests; live: "add a cube" → cube in 3D, a feed line, status changes | 1.5, 1.7a, 1.7b-2 | run, TDD | 30 | done (#47) |
 | 1.7c | Keep agent events inside the app page: block navigation and `window.open`, `broadcast` only to the app frame (from the #42 review, issue #43) | Another page cannot read agent events | Unit tests for the guard and the filter; live prompt still works | 1.7b-1 | TDD | 20 | done (#49) |
 | 1.7d | Send the current scene and run status to a window after it loads (from the #47 review, issue #48) | A reloaded or reopened window shows the real state | Unit tests for runner status and per-window sync; live: add a cube, reload, cube still shown | 1.7b-3 | TDD | 20 | done (#50) |
-| 1.8 | Stop button (`interrupt()` in streaming input mode) | Run halts, status "stopped" | Test with a mocked SDK plus a live check | 1.7b-3 | TDD | 20 | in progress |
+| 1.8a | Stop in main: streaming input so `interrupt()` works, `runner.stop()`, an interrupted run ends as `stopped`, close as fallback | Run halts, status "stopped" | Tests with a mocked query plus a live `window.threeRed.stop()` | 1.7b-3 | TDD | 20 | done (#52) |
+| 1.8b | Stop button in the chat while a run is going (EN + RU texts approved by the owner) | Owner can stop from the UI | Live: long prompt, click Stop → status "Stopped" | 1.8a | run | 15 | in progress |
 | 1.9 | Spike: export the scene to GLB (GLTFExporter) and validate with gltf-validator | Export function and test | Test: validator reports 0 errors; the file opens in Blender | 1.4 | threejs-skills | 25 | todo |
 | 1.10 | Isolate the agent from the owner's Claude Code setup: shared SDK options (no built-in tools, only the scene MCP server, `strictMcpConfig`, no setting sources, plugins, skills or auto memory, default permission mode) | `agentOptions()` used by every agent run | Unit test of the options; live: `init` lists only the scene tool and the scene MCP server | 1.6 | claude-api, TDD | 20 | done (#36) |
 
@@ -183,7 +184,7 @@ questions (answered in the UI), the limit meter and run cost; Stop halts everyth
 | 5.3 | Subagent list: started, short progress, done / failed / stopped | Subagents visible | Test on logs; live with a subagent request | 5.1 | TDD | 25 | todo |
 | 5.4 | Agent questions: `AskUserQuestion` → option card in the UI → answer returned | Agent waits, owner answers | `canUseTool` test; live | 5.2 | claude-api | 30 | todo |
 | 5.5 | Limit meter (utilization, reset time, warning) and run cost marked as an estimate | Usage visible live | Test on logs; live | 5.1 | dataviz | 25 | todo |
-| 5.6 | Stop halts the agent and subagents; UI per mockup | Full stop | e2e plus live: statuses → stopped | 1.8, 5.3 | TDD | 20 | todo |
+| 5.6 | Stop halts the agent and subagents; UI per mockup | Full stop | e2e plus live: statuses → stopped | 1.8a, 1.8b, 5.3 | TDD | 20 | todo |
 
 ### Stage 6 — Prompt preparation (byte-prompt)
 **Result:** every request is formatted by `byte-prompt`; the owner answers its questions, edits or confirms

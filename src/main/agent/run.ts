@@ -1,16 +1,22 @@
 // Runs the real agent (task 1.7a): one Agent SDK query per prompt, its messages turned into agent
-// events for the renderer. Stop (interrupt) comes with task 1.8.
+// events for the renderer. Stop (task 1.8a) interrupts the run; it then ends as `stopped`.
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, AgentStatus } from '../../shared/ipc'
+import type { RunQuery } from './stream'
 
-/** Starts one SDK run; in the app it builds fresh options and calls `query`. */
-export type StartRun = (prompt: string) => AsyncIterable<SDKMessage>
+/** Starts one SDK run; in the app it builds fresh options and opens a streaming query. */
+export type StartRun = (prompt: string) => RunQuery
 
 export interface AgentRunnerDeps {
   start: StartRun
   emit(event: AgentEvent): void
+  /** How long stop waits for interrupt() before closing the run. */
+  stopTimeoutMs?: number
 }
+
+// Assumption (not measured as a limit): live, an interrupt ended a run in under 1 s.
+const STOP_TIMEOUT_MS = 3000
 
 /** Events for one SDK message; `failed` marks a result that ended the run with an error. */
 function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean } {
@@ -35,9 +41,19 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
   return { events: [], failed: false }
 }
 
-export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) {
+export function createAgentRunner({
+  start,
+  emit: unsafeEmit,
+  stopTimeoutMs = STOP_TIMEOUT_MS
+}: AgentRunnerDeps) {
   let running = false
   let lastStatus: AgentStatus = 'idle'
+  let current: RunQuery | undefined
+  let stopping = false
+  // Set once the result arrives: the run has finished, and a late stop must not change that.
+  let finished = false
+  // Resolves when the current run has ended, whatever the outcome.
+  let ended: Promise<void> = Promise.resolve()
 
   // A window that cannot take an event must neither end the run nor leave the runner locked.
   function emit(event: AgentEvent): void {
@@ -56,20 +72,65 @@ export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) 
       return
     }
     running = true
+    stopping = false
+    finished = false
+    let markEnded = () => {}
+    ended = new Promise<void>((resolve) => {
+      markEnded = resolve
+    })
     emit({ type: 'status', status: 'running' })
     let status: AgentStatus = 'done'
     try {
-      for await (const message of start(prompt)) {
+      current = start(prompt)
+      for await (const message of current) {
+        if (message.type === 'result' && !stopping) finished = true
         const { events, failed } = toEvents(message)
-        for (const event of events) emit(event)
+        // An interrupted run ends with an error result; that is the stop, not a failure.
+        for (const event of events) if (!(stopping && failed)) emit(event)
         if (failed) status = 'error'
       }
     } catch (error) {
-      emit({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+      if (!stopping) {
+        emit({ type: 'error', message: error instanceof Error ? error.message : String(error) })
+      }
       status = 'error'
     } finally {
+      current = undefined
       running = false
-      emit({ type: 'status', status })
+      emit({ type: 'status', status: stopping ? 'stopped' : status })
+      stopping = false
+      markEnded()
+    }
+  }
+
+  /**
+   * Interrupts the current run; if interrupting fails, the run does not end within the timeout, or
+   * stop is called again meanwhile, closes it. Does nothing without a run or after its result.
+   */
+  async function stop(): Promise<void> {
+    const run = current
+    if (!run || finished) return
+    if (stopping) {
+      run.close()
+      return
+    }
+    stopping = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), stopTimeoutMs)
+    })
+    try {
+      const runEnded = ended
+      const outcome = await Promise.race([run.interrupt().then(() => runEnded), timedOut])
+      if (outcome === 'timeout' && current === run) {
+        console.error('3red: the run did not stop in time, closing it')
+        run.close()
+      }
+    } catch (error) {
+      console.error('3red: interrupt failed, closing the run', error)
+      if (current === run) run.close()
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -78,5 +139,5 @@ export function createAgentRunner({ start, emit: unsafeEmit }: AgentRunnerDeps) 
     return lastStatus
   }
 
-  return { run, status }
+  return { run, stop, status }
 }
