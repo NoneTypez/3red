@@ -113,7 +113,7 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 |---|---|---|---|---|---|---|---|
 | 1.1 | Spike: Agent SDK in the main process via the subscription login | Script logs every SDK message; vault note on `apiKeySource`, `rate_limit_event`, session state, `interrupt()`; ADR-004 confirmed or switched to API key | Log shows the agent's reply and the limit fields are documented | 0.7 | claude-api | 25 | done (#22) |
 | 1.2 | Spike: `byte-prompt` inside the SDK | Note on invoking the skill and how its questions reach `canUseTool` | Log shows a formatted prompt or the skill's question | 1.1 | claude-api | 20 | in progress |
-| 1.3 | Typed IPC bridge (main ↔ renderer) via preload, zod schemas | Channels: send prompt, stop, agent events | Unit test: an invalid event is rejected | 0.7 | TDD | 25 | todo |
+| 1.3 | Typed IPC bridge (main ↔ renderer) via preload, zod schemas | Channels: send prompt, stop, agent events | Unit test: an invalid event is rejected | 0.7 | TDD | 25 | in progress |
 | 1.4 | Scene core: `SceneDocument` and an action reducer (add, remove) | Plain data plus reducer, no rendering | Unit tests for each action | 0.3 | TDD | 25 | todo |
 | 1.5 | 3D view: three.js renders `SceneDocument` (camera, light, orbit, grid) | Empty scene with a grid, updates on document change | Test: document with an object → a mesh in the three.js scene; grid visible live | 1.4 | threejs-skills | 25 | todo |
 | 1.6 | Agent tool `add_box` (`createSdkMcpServer`); `canUseTool` denies everything else | An agent call changes the scene and emits an event | Unit test of the handler; test: Bash and Write are denied | 1.1, 1.3, 1.4 | claude-api, TDD | 25 | todo |
