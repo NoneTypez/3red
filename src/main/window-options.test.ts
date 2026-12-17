@@ -10,4 +10,13 @@ describe('mainWindowOptions', () => {
     expect(options.width).toBe(1280)
     expect(options.height).toBe(800)
   })
+
+  it('isolates the renderer from Node', () => {
+    const { webPreferences } = mainWindowOptions()
+
+    expect(webPreferences?.contextIsolation).toBe(true)
+    expect(webPreferences?.sandbox).toBe(true)
+    expect(webPreferences?.nodeIntegration).toBe(false)
+    expect(webPreferences?.webSecurity).toBe(true)
+  })
 })

@@ -1,9 +1,20 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
+import type { Plugin } from 'vite'
+
+// The dev server injects an inline React Fast Refresh preamble, which the strict CSP in
+// index.html blocks; its reconnect poller runs in a blob: worker. Allow both on the dev server
+// only; the build keeps the strict CSP.
+const devServerCsp: Plugin = {
+  name: '3red:dev-csp',
+  apply: 'serve',
+  transformIndexHtml: (html) =>
+    html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'; worker-src 'self' blob:")
+}
 
 export default defineConfig({
   main: {},
   renderer: {
-    plugins: [react()]
+    plugins: [react(), devServerCsp]
   }
 })
