@@ -79,8 +79,15 @@ describe('isAppFrame', () => {
     expect(isAppFrame({ url: 'file:///tmp/evil.html', parent: null }, APP_URL)).toBe(false)
   })
 
-  it('accepts any path on the dev server origin and nothing else', () => {
+  it('rejects the same file path on another file host', () => {
+    const url = 'file://otherhost/app/out/renderer/index.html'
+    expect(isAppFrame({ url, parent: null }, APP_URL)).toBe(false)
+  })
+
+  it('accepts only the app page on the dev server origin', () => {
+    expect(isAppFrame({ url: 'http://localhost:5173/', parent: null }, dev)).toBe(true)
     expect(isAppFrame({ url: 'http://localhost:5173/index.html', parent: null }, dev)).toBe(true)
+    expect(isAppFrame({ url: 'http://localhost:5173/other.html', parent: null }, dev)).toBe(false)
     expect(isAppFrame({ url: 'http://localhost:5174/', parent: null }, dev)).toBe(false)
     expect(isAppFrame({ url: 'http://evil.localhost:5173/', parent: null }, dev)).toBe(false)
   })

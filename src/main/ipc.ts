@@ -14,19 +14,25 @@ export interface SenderFrame {
   parent: SenderFrame | null
 }
 
+/** The page path with a trailing `index.html` dropped, so `/` and `/index.html` match. */
+function pagePath(url: URL): string {
+  return url.pathname.replace(/\/index\.html$/, '/')
+}
+
 /**
- * True when the frame is the top-level app page loaded from `appUrl`: same origin for an
- * http(s) dev server, the same file for the bundled page. Query and hash are ignored.
+ * True when the frame is the top-level app page loaded from `appUrl`: same protocol, host and
+ * page path (`/` and `/index.html` are the same page). Query and hash are ignored.
  */
 export function isAppFrame(frame: SenderFrame | null, appUrl: string): boolean {
   if (!frame || frame.parent !== null) return false
   if (!URL.canParse(frame.url)) return false
   const actual = new URL(frame.url)
   const expected = new URL(appUrl)
-  if (expected.protocol === 'file:') {
-    return actual.protocol === 'file:' && actual.pathname === expected.pathname
-  }
-  return actual.origin === expected.origin
+  return (
+    actual.protocol === expected.protocol &&
+    actual.host === expected.host &&
+    pagePath(actual) === pagePath(expected)
+  )
 }
 
 /**
