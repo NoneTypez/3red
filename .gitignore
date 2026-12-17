@@ -23,3 +23,6 @@ build/
 out/
 release/
 coverage/
+
+# impeccable local cache
+.impeccable/hook.cache.json
