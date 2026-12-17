@@ -14,6 +14,7 @@ vault/
 .idea/
 .vscode/
 *.swp
+.serena/
 
 # Dependencies and builds (extend in Stage 0)
 node_modules/
