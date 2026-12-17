@@ -126,7 +126,7 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 | 1.7d | Send the current scene and run status to a window after it loads (from the #47 review, issue #48) | A reloaded or reopened window shows the real state | Unit tests for runner status and per-window sync; live: add a cube, reload, cube still shown | 1.7b-3 | TDD | 20 | done (#50) |
 | 1.8a | Stop in main: streaming input so `interrupt()` works, `runner.stop()`, an interrupted run ends as `stopped`, close as fallback | Run halts, status "stopped" | Tests with a mocked query plus a live `window.threeRed.stop()` | 1.7b-3 | TDD | 20 | done (#52) |
 | 1.8b | Stop button in the chat while a run is going (EN + RU texts approved by the owner) | Owner can stop from the UI | Live: long prompt, click Stop → status "Stopped" | 1.8a | run | 15 | done (#54) |
-| 1.9 | Spike: export the scene to GLB (GLTFExporter) and validate with gltf-validator | Export function and test | Test: validator reports 0 errors; the file opens in Blender | 1.4 | threejs-skills | 25 | in progress |
+| 1.9 | Spike: export the scene to GLB (GLTFExporter) and validate with gltf-validator | Export function and test | Test: validator reports 0 errors; the file opens in Blender | 1.4 | threejs-skills | 25 | done (#56) |
 | 1.10 | Isolate the agent from the owner's Claude Code setup: shared SDK options (no built-in tools, only the scene MCP server, `strictMcpConfig`, no setting sources, plugins, skills or auto memory, default permission mode) | `agentOptions()` used by every agent run | Unit test of the options; live: `init` lists only the scene tool and the scene MCP server | 1.6 | claude-api, TDD | 20 | done (#36) |
 
 ### Stage 2 — Mockup
@@ -134,7 +134,7 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 2.1 | Design brief: claude.ai-style layout, muted palette, the owner's real screen size, right-panel states (running / waiting / stopped / limit) | Vault note | Owner confirms the brief | — | impeccable | 15 | todo |
+| 2.1 | Design brief: claude.ai-style layout, muted palette, the owner's real screen size, right-panel states (running / waiting / stopped / limit) | Vault note | Owner confirms the brief | — | impeccable | 15 | in progress |
 | 2.2 | Mockup variant A (static HTML) | `design/mockup-a.html` | Opens in a browser; all panel states shown | 2.1 | impeccable | 25 | todo |
 | 2.3 | Mockup variant B | `design/mockup-b.html` | Same | 2.1 | impeccable | 25 | todo |
 | 2.4 | Mockup variant C | `design/mockup-c.html` | Same | 2.1 | impeccable | 25 | todo |
