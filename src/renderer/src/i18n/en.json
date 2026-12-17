@@ -1,0 +1,12 @@
+{
+  "chat": {
+    "placeholder": "Describe what to add…",
+    "send": "Send"
+  },
+  "status": {
+    "running": "Running",
+    "done": "Done",
+    "error": "Error",
+    "stopped": "Stopped"
+  }
+}
