@@ -138,7 +138,8 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 | 2.2 | Mockup variant A (static HTML) | `design/mockup-a.html` | Opens in a browser; all panel states shown | 2.1 | impeccable | 25 | done (#58) |
 | 2.3 | Mockup variant B | `design/mockup-b.html` | Same | 2.1 | impeccable | 25 | done (#60) |
 | 2.4 | Mockup variant C | `design/mockup-c.html` | Same | 2.1 | impeccable | 25 | done (#62) |
-| 2.5 | Choice and lock-in: colour, type and spacing tokens in `DESIGN.md`; all UI texts approved by the owner | Approved mockup and `DESIGN.md` | Owner's "yes" in chat; linked from an ADR | 2.2, 2.3, 2.4 | impeccable | 20 | in progress |
+| 2.5a | Choice and lock-in: mockup B chosen; colour, type and spacing tokens in `DESIGN.md` | `DESIGN.md` and `.impeccable/design.json` | Owner's "yes" in chat; linked from an ADR | 2.2, 2.3, 2.4 | impeccable | 20 | in progress |
+| 2.5b | All UI texts (EN + RU) approved by the owner | Text table for the window | Owner's "yes" on every text | 2.5a | impeccable | 20 | todo |
 
 ### Stage 3 — Window built to the mockup
 **Result:** the app looks like the approved mockup: three columns, saved conversations in the sidebar, chat,
@@ -146,7 +147,7 @@ right panel with the 3D view, feed and status area; RU / EN switch; the Stage 1 
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 3.1 | Tailwind 4 with tokens from `DESIGN.md` | Window styles use the tokens | Test or screenshot: colours match the tokens | 2.5 | frontend-design | 20 | todo |
+| 3.1 | Tailwind 4 with tokens from `DESIGN.md` | Window styles use the tokens | Test or screenshot: colours match the tokens | 2.5a | frontend-design | 20 | todo |
 | 3.2 | Three-column layout per mockup (collapsible sidebar) | Layout as in the mockup | Live plus Playwright e2e: three regions present | 3.1 | impeccable | 25 | todo |
 | 3.3 | i18n RU / EN: all strings from dictionaries, switcher | Language changes without restart | Unit test: both dictionaries have the same keys | 3.2 | TDD | 25 | todo |
 | 3.4 | Conversation storage: JSON in `Application Support/3red` | Save, load, list | Unit tests on a temp directory | 1.3 | TDD | 25 | todo |
