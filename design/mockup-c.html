@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1512">
+<title>3red · Mockup C</title>
+<!--
+  Mockup C (ROADMAP 2.4), control centre: static, offline, no JavaScript. Window size 1512x868 CSS px.
+  States switch with the URL hash: #idle #running #waiting #done #stopped #error #warning #limit
+  (no hash = running). Visual world from mockup B. Only the ground colour #1e1f22 is approved; the rest
+  are proposals until 2.5. All data is sample data; texts are drafts.
+-->
+<style>
+:root{--bg:#1e1f22;--sf:#2b2d31;--sf2:#313338;--line:#3a3c42;--vp:#17181a;--tx:#ececec;--tx2:#9a9aa0;
+--acc:#7c8cf8;--amb:#d9a54a;--red:#e07a76;--acc-tx:#a3adfa;--amb-tx:#e6bd6e;--red-tx:#f09c97;--r:12px;
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{width:1512px;height:868px;overflow:hidden;background:var(--bg);color:var(--tx);font:14px/1.45 var(--font);display:flex;position:relative;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(124,140,248,.35)}
+.num{font-variant-numeric:tabular-nums}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.anchor{position:absolute;width:0;height:0;overflow:hidden}
+/* state switching: an element with data-on shows only in the listed states */
+body:not(:has(.anchor:target)) [data-on]:not([data-on~="running"]){display:none!important}
+body:has(#idle:target) [data-on]:not([data-on~="idle"]),body:has(#running:target) [data-on]:not([data-on~="running"]),
+body:has(#waiting:target) [data-on]:not([data-on~="waiting"]),body:has(#done:target) [data-on]:not([data-on~="done"]),
+body:has(#stopped:target) [data-on]:not([data-on~="stopped"]),body:has(#error:target) [data-on]:not([data-on~="error"]),
+body:has(#warning:target) [data-on]:not([data-on~="warning"]),body:has(#limit:target) [data-on]:not([data-on~="limit"]){display:none!important}
+/* collapsed sidebar: icon rail */
+.rail{width:56px;flex:none;border-right:1px solid var(--line);padding:14px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.ib{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;background:none;color:var(--tx2)}
+.ib:hover{background:var(--sf);color:var(--tx)}
+.ib.new{background:var(--sf);border-color:var(--line);color:var(--tx)}
+/* chat */
+.chat{width:500px;flex:none;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.head{height:52px;flex:none;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line)}
+.head h1{font-size:15px;font-weight:600}
+.states{margin:10px 24px 0;border:1px dashed var(--line);border-radius:10px;padding:4px 6px;display:flex;justify-content:space-between;align-items:center}
+.states a{color:var(--tx2);text-decoration:none;font-size:12px;padding:1px 6px;border-radius:6px}
+.states a:hover{color:var(--tx);background:var(--sf)}
+body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states a[href="#running"],body:has(#waiting:target) .states a[href="#waiting"],body:has(#done:target) .states a[href="#done"],body:has(#stopped:target) .states a[href="#stopped"],body:has(#error:target) .states a[href="#error"],body:has(#warning:target) .states a[href="#warning"],body:has(#limit:target) .states a[href="#limit"]{color:var(--tx);background:var(--sf2)}
+.msgs{flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:20px;overflow:hidden}
+.user{align-self:flex-end;max-width:75%;background:var(--sf);padding:10px 14px;border-radius:14px}
+.bot{display:flex;gap:12px}
+.bot>div{display:flex;flex-direction:column;gap:10px;min-width:0}
+.av{width:28px;height:28px;border-radius:8px;background:var(--sf2);border:1px solid var(--line);flex:none;display:grid;place-items:center;color:var(--tx2)}
+.plan{list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--tx2)}
+.plan .ok{color:var(--tx)}
+.typing{display:flex;gap:8px;align-items:center;color:var(--tx2);font-size:13px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--acc);flex:none}
+.empty{margin:auto;max-width:340px;text-align:center;display:flex;flex-direction:column;gap:8px;color:var(--tx2)}
+.empty b{color:var(--tx);font-size:17px;font-weight:600}
+.ask{background:rgba(217,165,74,.07);border:1px solid rgba(217,165,74,.55);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
+.ask .q{font-weight:600;margin-bottom:2px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--sf)}
+.opt:hover{border-color:var(--amb)}
+.opt kbd{font:12px var(--font);color:var(--tx2);width:12px}
+.answered{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.answered .k{display:flex;align-items:center;gap:8px}
+.answered .k b{font-weight:500;color:var(--tx)}
+.sys{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--tx2)}
+.sys.err{color:var(--red-tx)}
+.compose{margin:0 32px 24px;background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:14px 14px 10px 16px}
+.compose.closed{background:transparent;border-style:dashed}
+.ph{color:var(--tx2);height:44px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hint{font-size:12px;color:var(--tx2)}
+.act{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:10px;font-weight:500;flex:none}
+.send{background:var(--acc);border:1px solid var(--acc);color:#14162b}
+.send:hover{background:#909efa}
+.send:disabled{background:transparent;border-color:var(--line);color:var(--tx2);cursor:not-allowed;font-weight:400}
+.stop{background:rgba(224,122,118,.12);border:1px solid rgba(224,122,118,.45);color:var(--red-tx)}
+.stop:hover{background:rgba(224,122,118,.2)}
+.stop i{width:10px;height:10px;border-radius:2px;background:var(--red)}
+/* stage: 3D view and the control column */
+.stage{flex:1;padding:12px;display:flex;gap:12px;min-width:0}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:var(--r)}
+.view{flex:1;position:relative;overflow:hidden;background:var(--vp)}
+.view svg.s{position:absolute;inset:0}
+.vlab{position:absolute;left:14px;top:12px;font-size:12px;color:var(--tx2)}
+.vempty{position:absolute;left:40px;right:40px;top:380px;text-align:center;color:var(--tx2);font-size:13px}
+.tag{position:absolute;font-size:11px;background:rgba(43,45,49,.92);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.col{width:320px;flex:none;display:flex;flex-direction:column;gap:12px;min-height:0}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;height:40px;padding:0 14px;font-size:13px;font-weight:600}
+.ch .k{font-weight:400}
+.k{color:var(--tx2)}
+.status{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:13px}
+.status.wait,.lim.wait{background:#33302a;border-color:rgba(217,165,74,.55)}
+.status.bad,.lim.bad{background:#352c2d;border-color:rgba(224,122,118,.5)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:500;background:rgba(124,140,248,.14);color:var(--acc-tx)}
+.pill .d{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.off{background:var(--sf2);color:var(--tx2)}
+.pill.ok{background:var(--sf2);color:var(--tx)}
+.pill.amb{background:rgba(217,165,74,.16);color:var(--amb-tx)}
+.pill.red{background:rgba(224,122,118,.16);color:var(--red-tx)}
+.lim{flex:none;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.lim .row{display:flex;justify-content:space-between}
+.track{height:6px;border-radius:3px;background:var(--sf2);overflow:hidden}
+.track i{display:block;height:100%;border-radius:3px;background:var(--tx2)}
+.subs{flex:none}
+.subs ul{list-style:none;padding:0 6px 6px}
+.subs li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:8px;border-top:1px solid var(--line);font-size:13px}
+.subs .sn{font-weight:500}
+.subs .st{font-size:12px;color:var(--tx2)}
+.subs .st b{font-weight:500;color:var(--tx)}
+.subs .t{font-size:12px;color:var(--tx2);text-align:right}
+.badge{font-size:11px;font-weight:500;background:var(--sf2);color:var(--tx2);border-radius:9px;padding:0 6px;line-height:18px}
+.none{padding:4px 14px 14px;font-size:13px;color:var(--tx2)}
+.fcard{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.fcard .ch{border-bottom:1px solid var(--line)}
+.feed{list-style:none;padding:6px;overflow:hidden}
+.feed li{display:flex;align-items:center;gap:10px;height:27px;padding:0 8px;border-radius:7px;font-size:13px;color:var(--tx2);white-space:nowrap}
+.feed li b{font-weight:500;color:var(--tx)}
+.feed .t{width:30px;flex:none}
+.feed li.cur{background:rgba(124,140,248,.12);color:var(--tx)}
+.feed li.cur .i{color:var(--acc)}
+.feed li.mark{background:var(--sf2);color:var(--tx)}
+.feed li.amb{background:rgba(217,165,74,.1);color:var(--tx)}
+.feed li.amb .i{color:var(--amb)}
+.feed li.red{background:rgba(224,122,118,.1);color:var(--red-tx)}
+.fempty{padding:14px;color:var(--tx2);font-size:13px}
+@media (prefers-reduced-motion:no-preference){.ib,.opt,.act,.states a{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out}}
+</style>
+</head>
+<body>
+<span class="anchor" id="idle"></span><span class="anchor" id="running"></span><span class="anchor" id="waiting"></span><span class="anchor" id="done"></span>
+<span class="anchor" id="stopped"></span><span class="anchor" id="error"></span><span class="anchor" id="warning"></span><span class="anchor" id="limit"></span>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="side" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></symbol>
+  <symbol id="list" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h7"/></symbol>
+  <symbol id="box" viewBox="0 0 16 16"><path d="M8 1.8 14 5v6l-6 3.2L2 11V5zM2 5l6 3.2L14 5M8 8.2v6"/></symbol>
+  <symbol id="paint" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></symbol>
+  <symbol id="move" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M8 2 6.2 3.8M8 2l1.8 1.8M8 14l-1.8-1.8M8 14l1.8-1.8"/></symbol>
+  <symbol id="spark" viewBox="0 0 16 16"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2"/></symbol>
+  <symbol id="ask" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></symbol>
+  <symbol id="square" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></symbol>
+  <symbol id="alert" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11v.01"/></symbol>
+  <symbol id="clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="check" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></symbol>
+</defs></svg>
+
+<nav class="rail" aria-label="Sidebar (collapsed)">
+  <button type="button" class="ib" aria-label="Open the sidebar"><svg aria-hidden="true" class="i"><use href="#side"/></svg></button>
+  <button type="button" class="ib new" aria-label="New chat"><svg aria-hidden="true" class="i"><use href="#plus"/></svg></button>
+  <button type="button" class="ib" aria-label="Conversations"><svg aria-hidden="true" class="i"><use href="#list"/></svg></button>
+</nav>
+
+<main class="chat">
+  <div class="head"><h1 data-on="running waiting done stopped error warning limit">Wooden chest</h1><h1 data-on="idle">New chat</h1></div>
+  <nav class="states" aria-label="Mockup states (not part of the app)">
+    <a href="#idle">idle</a><a href="#running">running</a><a href="#waiting">waiting</a><a href="#done">done</a>
+    <a href="#stopped">stopped</a><a href="#error">error</a><a href="#warning">warning</a><a href="#limit">limit</a>
+  </nav>
+  <div class="msgs">
+    <div class="empty" data-on="idle"><b>What should the agent build?</b>
+      <span>Describe a low-poly asset. The agent builds it in the scene on the right, step by step.</span></div>
+    <div class="user" data-on="running waiting done stopped error warning limit">Make a low-poly wooden chest</div>
+    <div class="bot" data-on="running waiting done stopped error warning limit">
+      <div class="av"><svg aria-hidden="true" class="i"><use href="#spark"/></svg></div>
+      <div>
+        <p>Starting with the base box, then the lid, straps and lock.</p>
+        <ol class="plan">
+          <li class="ok">Chest base</li><li class="ok">Lid</li><li class="ok">Strap L, Strap R</li>
+          <li data-on="running waiting stopped error warning limit">Lock</li><li class="ok" data-on="done">Lock</li>
+        </ol>
+        <div class="typing" data-on="running warning"><span class="dot"></span>Working in the scene</div>
+        <div class="ask" data-on="waiting">
+          <span class="q">What kind of lock should the chest have?</span>
+          <button type="button" class="opt"><kbd>1</kbd>Simple hasp</button>
+          <button type="button" class="opt"><kbd>2</kbd>Padlock</button>
+          <button type="button" class="opt"><kbd>3</kbd>No lock</button>
+        </div>
+        <div class="answered" data-on="done"><span>What kind of lock should the chest have?</span>
+          <span class="k"><svg aria-hidden="true" class="i"><use href="#check"/></svg>You picked <b>Simple hasp</b></span></div>
+        <p data-on="done">The chest is ready: 5 objects. A simple hasp holds the lid.</p>
+      </div>
+    </div>
+    <div class="sys" data-on="stopped"><svg aria-hidden="true" class="i"><use href="#square"/></svg><span>You stopped the run at <span class="num">0:41</span>. The scene is kept as it is.</span></div>
+    <div class="sys err" data-on="error"><svg aria-hidden="true" class="i"><use href="#alert"/></svg><span>The run failed at <span class="num">0:41</span>: a scene tool returned an error. The scene is kept. Send a message to try again.</span></div>
+    <div class="sys err" data-on="limit"><svg aria-hidden="true" class="i"><use href="#clock"/></svg><span>The subscription limit is reached. You can write again after <span class="num">18:00</span>.</span></div>
+  </div>
+  <div class="compose" data-on="idle done stopped error">
+    <div class="ph">Describe what to add…</div>
+    <div class="bar"><span class="hint">Enter to send</span><button type="button" class="act send">Send</button></div>
+  </div>
+  <div class="compose" data-on="running warning waiting">
+    <div class="ph">Reply to the agent…</div>
+    <div class="bar"><span class="hint" data-on="running warning">The agent is working. Stop keeps the scene as it is.</span>
+      <span class="hint" data-on="waiting">Pick an answer above or type one. Enter sends it.</span>
+      <button type="button" class="act stop"><i></i>Stop</button></div>
+  </div>
+  <div class="compose closed" data-on="limit">
+    <div class="ph">Input is closed until the limit resets</div>
+    <div class="bar"><span class="hint">Opens at <span class="num">18:00</span></span><button type="button" class="act send" disabled>Send</button></div>
+  </div>
+</main>
+
+<section class="stage">
+  <div class="card view">
+    <svg aria-hidden="true" class="s" viewBox="0 0 600 844" width="600" height="844">
+      <defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="420" x2="0" y2="844"><stop offset="0" stop-color="#2c2e33" stop-opacity="0"/><stop offset=".45" stop-color="#2c2e33"/></linearGradient>
+        <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+      <g stroke="url(#fade)" stroke-width="1"><path d="M0 420H600M0 456H600M0 492H600M0 528H600M0 564H600M0 600H600M0 636H600M0 672H600M0 708H600M0 744H600M0 780H600M0 816H600"/>
+        <path d="M-1060 844L0 420M-970 844L90 420M-880 844L180 420M-790 844L270 420M-700 844L360 420M-610 844L450 420M-520 844L540 420M-430 844L630 420M-340 844L720 420M-250 844L810 420M-160 844L900 420M-70 844L990 420M20 844L1080 420M110 844L1170 420M200 844L1260 420M290 844L1350 420M380 844L1440 420M470 844L1530 420M560 844L1620 420"/></g>
+      <g transform="translate(-110,200) scale(1.5)" data-on="running waiting done stopped error warning limit">
+        <polygon points="160,246 330,246 398,218 228,212" fill="#000" opacity=".5" filter="url(#soft)"/>
+        <polygon points="168,150 318,150 318,240 168,240" fill="#8a5a36"/>
+        <polygon points="318,150 378,126 378,214 318,240" fill="#6b4529"/>
+        <polygon points="160,150 168,104 318,104 326,150" fill="#9c6840"/>
+        <polygon points="168,104 230,80 378,80 318,104" fill="#b07a4c"/>
+        <polygon points="318,104 378,80 386,126 326,150" fill="#7a4f2f"/>
+        <polygon points="196,104 212,104 212,240 196,240" fill="#4a4d55"/>
+        <polygon points="212,104 196,104 258,80 274,80" fill="#5a5e66"/>
+        <polygon points="274,104 290,104 290,240 274,240" fill="#4a4d55"/>
+        <polygon points="290,104 274,104 336,80 352,80" fill="#5a5e66"/>
+        <g data-on="running warning" fill="none" stroke="#7c8cf8" stroke-width="1"><polygon points="274,104 290,104 290,240 274,240"/><polygon points="290,104 274,104 336,80 352,80"/></g>
+        <polygon data-on="done" points="236,150 252,150 252,172 236,172" fill="#8f9299"/>
+      </g>
+    </svg>
+    <span class="vlab num"><span data-on="idle">Scene · 0 objects</span><span data-on="running waiting stopped error warning limit">Scene · 4 objects</span><span data-on="done">Scene · 5 objects</span></span>
+    <div class="vempty" data-on="idle">The scene is empty. Objects appear here as the agent adds them.</div>
+    <div data-on="running waiting done stopped error warning limit">
+      <span class="tag" style="left:214px;top:520px">Chest base</span>
+      <span class="tag" style="left:232px;top:378px">Lid</span>
+      <span class="tag" data-on="running warning" style="left:300px;top:470px;border-color:var(--acc)">Strap R</span>
+      <span class="tag" data-on="waiting done stopped error limit" style="left:300px;top:470px">Strap R</span>
+      <span class="tag" data-on="done" style="left:236px;top:464px">Lock</span>
+    </div>
+  </div>
+
+  <div class="col num">
+    <div class="card status" data-on="idle running done stopped warning">
+      <span class="pill off" data-on="idle"><span class="d"></span>Ready</span>
+      <span class="pill" data-on="running warning"><span class="d"></span>Running</span>
+      <span class="pill ok" data-on="done"><svg aria-hidden="true" class="i" style="width:12px;height:12px"><use href="#check"/></svg>Done</span>
+      <span class="pill off" data-on="stopped"><span class="d"></span>Stopped</span>
+      <span class="k" data-on="idle">No run yet</span>
+      <span data-on="running warning done stopped"><span class="k">Run time</span> <span data-on="running warning">0:42</span><span data-on="done">1:09</span><span data-on="stopped">0:41</span></span>
+    </div>
+    <div class="card status wait" data-on="waiting"><span class="pill amb"><span class="d"></span>Waiting for your answer</span><span><span class="k">Run time</span> 0:44</span></div>
+    <div class="card status bad" data-on="error limit">
+      <span class="pill red" data-on="error"><span class="d"></span>Error</span><span class="pill red" data-on="limit"><span class="d"></span>Limit reached</span>
+      <span><span class="k">Run time</span> <span data-on="error">0:41</span><span data-on="limit">0:43</span></span>
+    </div>
+
+    <div class="card lim" data-on="idle running waiting done stopped error">
+      <div class="row"><span>Limit</span><span>38% used</span></div><span class="track"><i style="width:38%"></i></span><span class="k">Resets at 18:00</span></div>
+    <div class="card lim wait" data-on="warning">
+      <div class="row"><span>Limit</span><span style="color:var(--amb-tx)">86% used</span></div><span class="track"><i style="width:86%;background:var(--amb)"></i></span><span class="k">Close to the limit. Resets at 18:00</span></div>
+    <div class="card lim bad" data-on="limit">
+      <div class="row"><span>Limit</span><span style="color:var(--red-tx)">100% used</span></div><span class="track"><i style="width:100%;background:var(--red)"></i></span><span class="k">Input opens after the reset at 18:00</span></div>
+
+    <div class="card subs">
+      <div class="ch">Subagents <span class="badge" data-on="idle">0</span><span class="badge" data-on="running waiting done stopped error warning limit">2</span></div>
+      <p class="none" data-on="idle">None yet</p>
+      <ul data-on="running waiting done stopped error warning limit">
+        <li><span class="sn">Strap builder</span>
+          <span class="pill" data-on="running warning"><span class="d"></span>Running</span><span class="pill ok" data-on="waiting done error limit">Done</span><span class="pill off" data-on="stopped">Stopped</span>
+          <span class="st" data-on="running warning">add box <b>Strap R</b></span><span class="st" data-on="waiting done stopped error limit">Strap L, Strap R</span><span class="t" data-on="running warning">0:08</span><span class="t" data-on="waiting done stopped error limit">0:08</span></li>
+        <li><span class="sn">Lock detail</span>
+          <span class="pill off" data-on="running warning">Queued</span><span class="pill amb" data-on="waiting">Waiting</span><span class="pill ok" data-on="done">Done</span><span class="pill off" data-on="stopped error limit">Not started</span>
+          <span class="st" data-on="running warning">Starts after Strap builder</span><span class="st" data-on="waiting">Needs the lock type</span><span class="st" data-on="done">Lock</span><span class="st" data-on="stopped error limit">Not run</span><span class="t" data-on="running warning waiting">–</span><span class="t" data-on="done">0:12</span></li>
+      </ul>
+    </div>
+
+    <div class="card fcard">
+      <div class="ch">Feed <span class="k" data-on="running warning">6 steps</span><span class="k" data-on="waiting stopped error limit">7 steps</span><span class="k" data-on="done">9 steps</span></div>
+      <p class="fempty" data-on="idle">No steps yet. Every action of the agent appears here as a line.</p>
+      <ul class="feed" data-on="running waiting done stopped error warning limit">
+        <li><span class="t">0:05</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Chest base</b></span></li>
+        <li><span class="t">0:12</span><svg aria-hidden="true" class="i"><use href="#paint"/></svg><span>set material <b>Chest base</b>, wood</span></li>
+        <li><span class="t">0:19</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Lid</b></span></li>
+        <li><span class="t">0:27</span><svg aria-hidden="true" class="i"><use href="#move"/></svg><span>transform <b>Lid</b></span></li>
+        <li><span class="t">0:34</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Strap L</b></span></li>
+        <li class="cur" data-on="running warning"><span class="t">0:41</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Strap R</b></span></li>
+        <li data-on="waiting done stopped error limit"><span class="t">0:41</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Strap R</b></span></li>
+        <li class="amb" data-on="waiting"><span class="t">0:44</span><svg aria-hidden="true" class="i"><use href="#ask"/></svg><span>ask, question in the chat</span></li>
+        <li data-on="done"><span class="t">0:44</span><svg aria-hidden="true" class="i"><use href="#ask"/></svg><span>ask, you picked <b>Simple hasp</b></span></li>
+        <li data-on="done"><span class="t">1:02</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Lock</b></span></li>
+        <li class="mark" data-on="done"><span class="t">1:08</span><svg aria-hidden="true" class="i"><use href="#paint"/></svg><span>set material <b>Lock</b>, iron</span></li>
+        <li class="mark" data-on="stopped"><span class="t">0:41</span><svg aria-hidden="true" class="i"><use href="#square"/></svg><span>stopped by you</span></li>
+        <li class="red" data-on="error"><span class="t">0:41</span><svg aria-hidden="true" class="i"><use href="#alert"/></svg><span>run failed, scene tool error</span></li>
+        <li class="red" data-on="limit"><span class="t">0:43</span><svg aria-hidden="true" class="i"><use href="#clock"/></svg><span>limit reached</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</body>
+</html>
