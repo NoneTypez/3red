@@ -136,8 +136,8 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 |---|---|---|---|---|---|---|---|
 | 2.1 | Design brief: claude.ai-style layout, muted palette, the owner's real screen size, right-panel states (running / waiting / stopped / limit) | Vault note | Owner confirms the brief | — | impeccable | 15 | done (#58) |
 | 2.2 | Mockup variant A (static HTML) | `design/mockup-a.html` | Opens in a browser; all panel states shown | 2.1 | impeccable | 25 | done (#58) |
-| 2.3 | Mockup variant B | `design/mockup-b.html` | Same | 2.1 | impeccable | 25 | in progress |
-| 2.4 | Mockup variant C | `design/mockup-c.html` | Same | 2.1 | impeccable | 25 | todo |
+| 2.3 | Mockup variant B | `design/mockup-b.html` | Same | 2.1 | impeccable | 25 | done (#60) |
+| 2.4 | Mockup variant C | `design/mockup-c.html` | Same | 2.1 | impeccable | 25 | in progress |
 | 2.5 | Choice and lock-in: colour, type and spacing tokens in `DESIGN.md`; all UI texts approved by the owner | Approved mockup and `DESIGN.md` | Owner's "yes" in chat; linked from an ADR | 2.2, 2.3, 2.4 | impeccable | 20 | todo |
 
 ### Stage 3 — Window built to the mockup
