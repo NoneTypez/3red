@@ -4,8 +4,13 @@
 import { z } from 'zod'
 import { sceneDocumentSchema } from './scene'
 
-/** Conversation ids are UUIDs; they also name the files, so nothing else is accepted. */
-export const conversationIdSchema = z.uuid()
+/**
+ * Conversation ids are lower-case UUIDs; they also name the files, so nothing else is accepted.
+ * Lower case only: macOS file systems ignore case, so `0B6F…` and `0b6f…` would be one file.
+ */
+export const conversationIdSchema = z
+  .uuid()
+  .refine((id) => id === id.toLowerCase(), 'Conversation ids are lower case.')
 
 const timestamp = z.iso.datetime()
 

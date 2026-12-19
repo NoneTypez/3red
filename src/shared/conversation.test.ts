@@ -20,6 +20,7 @@ describe('conversationSchema', () => {
   it.each([
     ['an unknown format version', { version: 2 }],
     ['an id that is not a UUID', { id: '../x' }],
+    ['an upper-case id', { id: '0B6F4C3E-8F1A-4D2B-9C5E-1A2B3C4D5E6F' }],
     ['a time that is not ISO 8601', { updatedAt: 'yesterday' }],
     ['an unknown message role', { messages: [{ role: 'system', text: 'x', at: valid.createdAt }] }],
     ['an invalid scene', { scene: { objects: [{ id: '' }] } }],

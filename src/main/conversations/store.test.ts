@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -127,7 +127,17 @@ describe('conversation store', () => {
     const store = createConversationStore(root)
     const bad = { ...conversation(), messages: [{ role: 'system', text: 'x', at: 'now' }] }
     await expect(store.save(bad as unknown as Conversation)).rejects.toThrow()
-    expect(await store.list()).toEqual([])
+    // list() skips invalid files, so check the disk itself: the folder was never created.
+    await expect(readdir(join(root, 'conversations'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('removes its temporary file when the final rename fails', async () => {
+    const store = createConversationStore(root)
+    const dir = join(root, 'conversations')
+    // A directory in place of the target file makes the rename fail.
+    await mkdir(join(dir, `${ID_A}.json`), { recursive: true })
+    await expect(store.save(conversation())).rejects.toThrow()
+    expect(await readdir(dir)).toEqual([`${ID_A}.json`])
   })
 
   it('rejects damaged content on load', async () => {
@@ -137,16 +147,21 @@ describe('conversation store', () => {
     await expect(store.load(ID_A)).rejects.toThrow()
   })
 
-  it.each(['../escape', '..', 'a/b', '', 'not-a-uuid'])(
-    'refuses the id %j so nothing leaves the folder',
-    async (id) => {
-      const store = createConversationStore(root)
-      await writeFile(join(root, 'escape.json'), JSON.stringify(conversation()))
-      await expect(store.load(id)).rejects.toThrow(/^Invalid conversation id/)
-      await expect(store.save(conversation({ id }))).rejects.toThrow()
-      expect(await readdir(root)).toEqual(['escape.json'])
-    }
-  )
+  it.each([
+    '../escape',
+    '..',
+    'a/b',
+    '',
+    'not-a-uuid',
+    // Upper case: APFS ignores case, so it would name the same file as the lower-case id.
+    ID_A.toUpperCase()
+  ])('refuses the id %j so nothing leaves the folder', async (id) => {
+    const store = createConversationStore(root)
+    await writeFile(join(root, 'escape.json'), JSON.stringify(conversation()))
+    await expect(store.load(id)).rejects.toThrow(/^Invalid conversation id/)
+    await expect(store.save(conversation({ id }))).rejects.toThrow()
+    expect(await readdir(root)).toEqual(['escape.json'])
+  })
 
   it('stores an empty conversation with an empty scene', async () => {
     const store = createConversationStore(root)

@@ -2,7 +2,7 @@
 // Runs in the main process only; the renderer has no file system access.
 
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type Conversation,
@@ -57,10 +57,17 @@ export function createConversationStore(userDataDir: string): ConversationStore 
       const valid = conversationSchema.parse(conversation)
       const target = fileOf(valid.id)
       await mkdir(dir, { recursive: true })
-      // Write a sibling temp file, then rename: a crash never leaves a half-written conversation.
+      // Write a sibling temp file, flush it to disk, then rename: neither a crash nor a power loss
+      // replaces the stored conversation with a half-written one.
       const temp = join(dir, `.${valid.id}.${randomUUID()}.tmp`)
       try {
-        await writeFile(temp, `${JSON.stringify(valid, null, 2)}\n`, 'utf8')
+        const file = await open(temp, 'w')
+        try {
+          await file.writeFile(`${JSON.stringify(valid, null, 2)}\n`, 'utf8')
+          await file.sync()
+        } finally {
+          await file.close()
+        }
         await rename(temp, target)
       } catch (error) {
         await rm(temp, { force: true })
