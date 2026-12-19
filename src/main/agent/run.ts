@@ -2,7 +2,7 @@
 // events for the renderer. Stop (task 1.8a) interrupts the run; it then ends as `stopped`.
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { AgentEvent, AgentStatus } from '../../shared/ipc'
+import { type AgentEvent, type AgentStatus, TARGET_LENGTH } from '../../shared/ipc'
 import type { RunQuery } from './stream'
 
 /** Starts one SDK run; in the app it builds fresh options and opens a streaming query. */
@@ -18,6 +18,15 @@ export interface AgentRunnerDeps {
 // Assumption (not measured as a limit): live, an interrupt ended a run in under 1 s.
 const STOP_TIMEOUT_MS = 3000
 
+/** The object a tool call works on: its input's `name`, trimmed and cut to TARGET_LENGTH. */
+export function targetOf(input: unknown): string | undefined {
+  if (typeof input !== 'object' || input === null || !('name' in input)) return undefined
+  const { name } = input
+  if (typeof name !== 'string') return undefined
+  const trimmed = name.replace(/\s+/g, ' ').trim()
+  return trimmed ? trimmed.slice(0, TARGET_LENGTH) : undefined
+}
+
 /** Events for one SDK message; `failed` marks a result that ended the run with an error. */
 function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean } {
   if (message.type === 'assistant') {
@@ -25,7 +34,10 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
     for (const block of message.message.content) {
       if (block.type === 'text' && block.text.trim())
         events.push({ type: 'text', text: block.text })
-      if (block.type === 'tool_use') events.push({ type: 'tool', name: block.name })
+      if (block.type === 'tool_use') {
+        const target = targetOf(block.input)
+        events.push({ type: 'tool', name: block.name, ...(target ? { target } : {}) })
+      }
     }
     return { events, failed: false }
   }

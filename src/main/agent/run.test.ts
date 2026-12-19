@@ -1,7 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentEvent } from '../../shared/ipc'
-import { createAgentRunner, type StartRun } from './run'
+import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
+import { createAgentRunner, type StartRun, targetOf } from './run'
 import type { RunQuery } from './stream'
 
 const assistant = (content: unknown[]) =>
@@ -39,7 +39,8 @@ describe('createAgentRunner', () => {
         { type: 'system', subtype: 'init' } as SDKMessage,
         assistant([
           { type: 'text', text: 'Adding a cube.' },
-          { type: 'tool_use', name: 'mcp__scene__add_box', input: {} }
+          { type: 'tool_use', name: 'mcp__scene__add_box', input: {} },
+          { type: 'tool_use', name: 'mcp__scene__add_box', input: { name: ' Chest  base ' } }
         ]),
         result({ subtype: 'success', is_error: false, result: 'Done.' })
       ])
@@ -50,8 +51,20 @@ describe('createAgentRunner', () => {
       { type: 'status', status: 'running' },
       { type: 'text', text: 'Adding a cube.' },
       { type: 'tool', name: 'mcp__scene__add_box' },
+      { type: 'tool', name: 'mcp__scene__add_box', target: 'Chest base' },
       { type: 'status', status: 'done' }
     ])
+  })
+
+  it.each([
+    [undefined, undefined],
+    [{}, undefined],
+    [{ name: 42 }, undefined],
+    [{ name: '   ' }, undefined],
+    [{ name: 'Lid' }, 'Lid'],
+    [{ name: 'x'.repeat(100) }, 'x'.repeat(TARGET_LENGTH)]
+  ])('takes the target of a tool call from its input name: %o', (input, target) => {
+    expect(targetOf(input)).toBe(target)
   })
 
   it('reports a failed result as an error', async () => {

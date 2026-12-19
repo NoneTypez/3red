@@ -17,10 +17,15 @@ export interface SceneView {
   dispose(): void
 }
 
-// Placeholder look until the stage 2 mockup sets the palette: neutral greys.
-const BACKGROUND = '#1e1f22'
-const GRID_CENTER_LINE = '#6b6f76'
-const GRID_LINE = '#3a3d42'
+/**
+ * DESIGN.md tones (tokens.test.ts keeps them equal): the viewport below the ground, grid lines in
+ * surface tone with hairline centre lines, quiet like the mockup B floor.
+ */
+export const sceneColors = {
+  background: '#17181a',
+  gridCenterLine: '#3a3c42',
+  gridLine: '#2b2d31'
+} as const
 
 /** The 3D view (task 1.5): renderer, camera, lights, grid and orbit controls on the given canvas. */
 export function createSceneView(canvas: HTMLCanvasElement): SceneView {
@@ -28,7 +33,7 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
   const scene = new Scene()
-  scene.background = new Color(BACKGROUND)
+  scene.background = new Color(sceneColors.background)
 
   const camera = new PerspectiveCamera(50, 1, 0.1, 1000)
   camera.position.set(6, 5, 8)
@@ -39,7 +44,7 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   sun.position.set(5, 10, 7)
   scene.add(new HemisphereLight(0xffffff, 0x444444, 1.5), sun)
 
-  const grid = new GridHelper(20, 20, GRID_CENTER_LINE, GRID_LINE)
+  const grid = new GridHelper(20, 20, sceneColors.gridCenterLine, sceneColors.gridLine)
   const objects = new Group()
   scene.add(grid, objects)
 

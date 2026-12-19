@@ -1,0 +1,110 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { emptyScene, type SceneDocument } from '../../../shared/scene'
+import { createI18n } from '../i18n'
+import en from '../i18n/en.json'
+import { PanelView, type PanelViewProps } from './RightPanel'
+
+const t = (await createI18n('en')).t
+
+function panel(props: Partial<PanelViewProps> = {}) {
+  return renderToStaticMarkup(
+    <PanelView
+      t={t}
+      status="idle"
+      runMs={null}
+      scene={emptyScene}
+      lines={[]}
+      runFirstLineId={null}
+      {...props}
+    />
+  )
+}
+
+const card = (html: string, name: string) =>
+  html.match(new RegExp(`<div data-card="${name}"[\\s\\S]*?(?=<div data-card=|$)`))?.[0] ?? ''
+
+const box = (id: string) => ({
+  id,
+  name: id,
+  geometry: { kind: 'box' as const, width: 1, height: 1, depth: 1 },
+  position: [0, 0, 0] as [number, number, number],
+  rotation: [0, 0, 0] as [number, number, number],
+  scale: [1, 1, 1] as [number, number, number],
+  color: '#8f9299'
+})
+
+describe('right panel', () => {
+  it('shows the idle state: Ready, no run yet, an empty scene and an empty feed', () => {
+    const html = panel()
+    expect(card(html, 'status')).toContain(en.status.ready)
+    expect(card(html, 'status')).toContain(en.status.noRun)
+    expect(card(html, 'scene')).toContain('Scene · 0 objects')
+    expect(card(html, 'scene')).toContain(en.scene.empty)
+    expect(card(html, 'feed')).toContain(en.feed.empty)
+    expect(card(html, 'feed')).not.toMatch(/\d+ steps?/)
+  })
+
+  it.each([
+    ['running', en.status.running],
+    ['done', en.status.done],
+    ['stopped', en.status.stopped],
+    ['error', en.status.error]
+  ] as const)('shows the %s pill with the run time', (status, text) => {
+    const html = card(panel({ status, runMs: 69_000 }), 'status')
+    expect(html).toContain(`data-status="${status}"`)
+    expect(html).toContain(text)
+    expect(html).toContain(`${en.status.runTime}</span> 1:09`)
+    expect(html.includes('bg-red-card')).toBe(status === 'error')
+  })
+
+  it('counts the scene objects and drops the empty text once there are any', () => {
+    const one: SceneDocument = { objects: [box('a')] }
+    expect(card(panel({ scene: one }), 'scene')).toContain('Scene · 1 object<')
+    const two = card(panel({ scene: { objects: [box('a'), box('b')] } }), 'scene')
+    expect(two).toContain('Scene · 2 objects')
+    expect(two).not.toContain(en.scene.empty)
+  })
+
+  it('lists the steps with time, action, target and the current mark', () => {
+    const html = card(
+      panel({
+        status: 'running',
+        runFirstLineId: 0,
+        lines: [
+          { id: 0, kind: 'tool', text: 'mcp__scene__add_box', runMs: 5_000, target: 'Chest base' },
+          { id: 1, kind: 'text', text: 'Adding.' },
+          { id: 2, kind: 'tool', text: 'Skill', runMs: 41_000 }
+        ]
+      }),
+      'feed'
+    )
+    expect(html).toContain('2 steps')
+    expect(html).toContain('0:05')
+    expect(html).toContain(
+      `${en.feed.tools.addBox} <b class="font-medium text-text">Chest base</b>`
+    )
+    expect(html).toContain('Skill')
+    expect(html).not.toContain('Adding.')
+    expect(html.match(/aria-current="step"/g)).toHaveLength(1)
+    expect(html).toMatch(/aria-current="step"[\s\S]*0:41[\s\S]*current<\/span>/)
+  })
+
+  it('shows the end of a stopped or failed run as its own row', () => {
+    const html = card(
+      panel({
+        lines: [
+          { id: 0, kind: 'stopped', text: '', runMs: 41_000 },
+          { id: 1, kind: 'failed', text: 'Boom', runMs: 2_000 }
+        ]
+      }),
+      'feed'
+    )
+    expect(html).toContain(`data-row="stopped"`)
+    expect(html).toContain(en.feed.stopped)
+    expect(html).toContain(`data-row="failed"`)
+    expect(html).toContain(en.feed.error)
+    expect(html).not.toContain('Boom')
+    expect(html).not.toContain('aria-current')
+  })
+})

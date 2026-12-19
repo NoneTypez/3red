@@ -13,8 +13,13 @@ export interface FeedLine {
    */
   kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed'
   text: string
-  /** `stopped` and `failed`: how long the run took, in milliseconds. */
+  /**
+   * `stopped` and `failed`: how long the run took; `tool`: when in the run the call came. In
+   * milliseconds since the run started.
+   */
   runMs?: number
+  /** `tool`: the object the call works on, when its input names one. */
+  target?: string
 }
 
 export interface AgentState {
@@ -27,6 +32,12 @@ export interface AgentState {
   conversations: readonly ConversationSummary[]
   /** A stop was sent and the run has not reported a new status yet. */
   stopping: boolean
+  /** When this window saw the current run start (`now` clock); null outside a run. */
+  runStartedAt: number | null
+  /** The id the first line of the current run gets or got; null outside a run. */
+  runFirstLineId: number | null
+  /** How long the last finished run took, in milliseconds; null before any run in this chat. */
+  lastRunMs: number | null
   /** Applies one agent event from the main process. */
   apply(event: AgentEvent): void
   /** Switches chats (new or open); a failed switch becomes an error line. */
@@ -46,18 +57,32 @@ export interface AgentState {
  */
 export function createAgentStore({ now = Date.now }: { now?: () => number } = {}) {
   let nextId = 0
-  // The run being shown: when this window saw it start (a reload mid-run restarts the count),
-  // and the errors it reported, which end up in its closing line.
-  let runStartedAt: number | null = null
+  // The errors the shown run reported, which end up in its closing line. Its start time is the
+  // state's runStartedAt: when this window saw it start (a reload mid-run restarts the count).
   let runErrors: string[] = []
   return createStore<AgentState>()((set, get) => {
-    const addLine = (kind: FeedLine['kind'], text: string, runMs?: number) =>
+    const addLine = (
+      kind: FeedLine['kind'],
+      text: string,
+      extra: { runMs?: number; target?: string } = {}
+    ) =>
       set((state) => ({
         lines: [
           ...state.lines,
-          { id: nextId++, kind, text, ...(runMs === undefined ? {} : { runMs }) }
+          {
+            id: nextId++,
+            kind,
+            text,
+            ...(extra.runMs === undefined ? {} : { runMs: extra.runMs }),
+            ...(extra.target === undefined ? {} : { target: extra.target })
+          }
         ]
       }))
+    /** Milliseconds since the shown run started, or undefined outside a run. */
+    const sinceStart = () => {
+      const { runStartedAt } = get()
+      return runStartedAt === null ? undefined : Math.max(0, now() - runStartedAt)
+    }
     const reportFailure = async (action: () => Promise<void>) => {
       try {
         await action()
@@ -67,15 +92,15 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
     }
     /** Closes the shown run with the status it ended in: a stopped or failed line, and its errors. */
     const endRun = (status: AgentStatus) => {
-      if (runStartedAt === null) return
-      const runMs = Math.max(0, now() - runStartedAt)
+      const runMs = sinceStart()
+      if (runMs === undefined) return
       const errors = runErrors
-      runStartedAt = null
       runErrors = []
+      set({ runStartedAt: null, runFirstLineId: null, lastRunMs: runMs })
       const reason = status === 'error' ? errors.pop() : undefined
       for (const message of errors) addLine('error', message)
-      if (status === 'stopped') addLine('stopped', '', runMs)
-      else if (status === 'error') addLine('failed', reason ?? '', runMs)
+      if (status === 'stopped') addLine('stopped', '', { runMs })
+      else if (status === 'error') addLine('failed', reason ?? '', { runMs })
     }
 
     return {
@@ -85,12 +110,15 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       conversationId: null,
       conversations: [],
       stopping: false,
+      runStartedAt: null,
+      runFirstLineId: null,
+      lastRunMs: null,
       apply(event) {
         switch (event.type) {
           case 'status':
             if (event.status === 'running') {
-              if (runStartedAt === null) {
-                runStartedAt = now()
+              if (get().runStartedAt === null) {
+                set({ runStartedAt: now(), runFirstLineId: nextId })
                 runErrors = []
               }
             } else {
@@ -105,18 +133,20 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             addLine('text', event.text)
             return
           case 'tool':
-            addLine('tool', event.name)
+            addLine('tool', event.name, { runMs: sinceStart(), target: event.target })
             return
           case 'error':
             // A run's errors wait for its end, where the last one becomes the reason of its line.
-            if (runStartedAt !== null) runErrors.push(event.message)
+            if (get().runStartedAt !== null) runErrors.push(event.message)
             else addLine('error', event.message)
             return
           case 'conversation':
             // A finished run's Done / Stopped / Error belongs to the chat it ran in. A running status
             // stays: after a reload during a run, the status arrives before the conversation.
             set((state) =>
-              state.status === 'running' ? {} : { status: 'idle' as const, stopping: false }
+              state.status === 'running'
+                ? {}
+                : { status: 'idle' as const, stopping: false, lastRunMs: null }
             )
             set({
               conversationId: event.id,

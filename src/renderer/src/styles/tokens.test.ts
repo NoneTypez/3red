@@ -111,3 +111,15 @@ describe('Tailwind theme', () => {
     expect(declared['--font-sans']).toBe(family?.replace(/\\"/g, '"'))
   })
 })
+
+describe('3D view colours', () => {
+  it('are DESIGN.md tones: viewport background, surface grid, hairline centre lines', async () => {
+    const { sceneColors } = await import('../scene/view')
+    const colors = section('colors')
+    expect(sceneColors).toEqual({
+      background: unquote(colors.viewport ?? ''),
+      gridCenterLine: unquote(colors.hairline ?? ''),
+      gridLine: unquote(colors.surface ?? '')
+    })
+  })
+})
