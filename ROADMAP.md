@@ -64,6 +64,7 @@ the saved GLB opens in Blender (or Godot) without errors.
 | 3D | three + three-bvh-csg (+ three-mesh-bvh) | 0.187.0 + 0.0.19 (+ 0.10.1) | Scene, rendering, GLTFExporter; CSG for boolean operations | React Three Fiber — an extra layer between agent actions and the scene |
 | AI | @anthropic-ai/claude-agent-sdk + zod | 0.3.350 + 4.6.7 | Agents, subagents, hooks, status events, in-process tools | Own loop on the Messages API — subagents and statuses rebuilt by hand |
 | i18n | i18next + react-i18next | 27.2.13 + 18.0.3 | RU / EN switch | Own dictionary — reinventing it |
+| Markdown | react-markdown | 10.1.0 | Agent replies in the chat; no raw HTML (added in 3.6, owner's choice 2026-12-19) | Own renderer — more code and tests to own |
 | Storage | Plain files (JSON, JSONL) | — | Conversations, scenes and the action log in `~/Library/Application Support/3red/` | SQLite — overkill for one user |
 | Auth | None in the app; the SDK uses the local Claude Code login | — | Single user (ADR-004) | API key — kept as the fallback |
 | Tests | Vitest, Playwright, gltf-validator | 5.1.2, 1.66.0, 2.0.0-dev.3.10 | Unit tests; Electron e2e run locally; official GLB validation | — |
@@ -153,8 +154,8 @@ right panel with the 3D view, feed and status area; RU / EN switch; the Stage 1 
 | 3.3 | i18n RU / EN: all strings from dictionaries, switcher | Language changes without restart | Unit test: both dictionaries have the same keys | 3.2, 2.5b | TDD | 25 | done (#72) |
 | 3.4 | Conversation storage: JSON in `Application Support/3red` | Save, load, list | Unit tests on a temp directory | 1.3 | TDD | 25 | done (#74) |
 | 3.5 | Sidebar: conversation list, New, switching | Conversations survive a restart | Live: restart → conversation still there | 3.2, 3.4 | run | 25 | done (#75) |
-| 3.6 | Chat column per mockup (markdown messages, input); move the chat from 1.7 | Chat as in the mockup | Live plus a message-rendering test | 3.2 | frontend-design | 30 | in progress |
-| 3.7 | Right panel per mockup: 3D view, feed, status area (move 1.5 and 1.7) | Panel as in the mockup | Live: the Stage 1 slice works in the new window | 3.2 | frontend-design | 25 | todo |
+| 3.6 | Chat column per mockup (markdown messages, input); move the chat from 1.7 | Chat as in the mockup | Live plus a message-rendering test | 3.2 | frontend-design | 30 | done (#76) |
+| 3.7 | Right panel per mockup: 3D view, feed, status area (move 1.5 and 1.7) | Panel as in the mockup | Live: the Stage 1 slice works in the new window | 3.2 | frontend-design | 25 | in progress |
 | 3.8 | Side-by-side comparison with the mockup (lesson C1) and fixes | No visible differences | Two screenshots side by side in the PR | 3.5, 3.6, 3.7 | impeccable | 20 | todo |
 
 ### Stage 4 — Scene tools and live visualization

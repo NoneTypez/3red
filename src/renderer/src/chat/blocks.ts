@@ -1,0 +1,71 @@
+// What the chat column shows (task 3.6, mockup B): the owner's bubbles, the agent's replies next to
+// its avatar, and system lines. Tool calls are not in the chat; they go to the feed of the right
+// panel (3.7).
+
+import type { FeedLine } from '../agent/store'
+
+export type ChatBlock =
+  | { kind: 'user'; key: string; text: string }
+  /** One agent turn: its replies in order; `working` adds the typing indicator under them. */
+  | { kind: 'agent'; key: string; texts: { key: string; text: string }[]; working: boolean }
+  | { kind: 'stopped'; key: string; runMs: number }
+  | { kind: 'failed'; key: string; reason: string; runMs: number }
+  | { kind: 'error'; key: string; text: string }
+
+/** Groups feed lines into chat blocks; while `running`, the last agent turn shows it is working. */
+export function chatBlocks(lines: readonly FeedLine[], running: boolean): ChatBlock[] {
+  const blocks: ChatBlock[] = []
+  for (const line of lines) {
+    const key = `line-${line.id}`
+    const last = blocks.at(-1)
+    switch (line.kind) {
+      case 'user':
+        blocks.push({ kind: 'user', key, text: line.text })
+        break
+      case 'text':
+        if (last?.kind === 'agent') last.texts.push({ key, text: line.text })
+        else blocks.push({ kind: 'agent', key, texts: [{ key, text: line.text }], working: false })
+        break
+      case 'tool':
+        break
+      case 'stopped':
+        blocks.push({ kind: 'stopped', key, runMs: line.runMs ?? 0 })
+        break
+      case 'failed':
+        blocks.push({ kind: 'failed', key, reason: line.text, runMs: line.runMs ?? 0 })
+        break
+      case 'error':
+        blocks.push({ kind: 'error', key, text: line.text })
+        break
+    }
+  }
+  if (running) {
+    const last = blocks.at(-1)
+    if (last?.kind === 'agent') last.working = true
+    else blocks.push({ kind: 'agent', key: 'working', texts: [], working: true })
+  }
+  return blocks
+}
+
+/** A run time as the mockup shows it: m:ss, or h:mm:ss from an hour on. */
+export function formatRunTime(ms: number): string {
+  const total = Math.floor(Math.max(0, ms) / 1000)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = String(total % 60).padStart(2, '0')
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${minutes}:${seconds}`
+}
+
+/**
+ * Whether a key press in the composer sends the draft: Enter does; Shift+Enter breaks the line, and
+ * Enter that confirms an IME composition only ends the composition.
+ */
+export function submitsOnEnter(key: {
+  key: string
+  shiftKey: boolean
+  isComposing: boolean
+}): boolean {
+  return key.key === 'Enter' && !key.shiftKey && !key.isComposing
+}

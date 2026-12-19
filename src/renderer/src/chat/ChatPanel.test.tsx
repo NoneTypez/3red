@@ -1,0 +1,89 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { createI18n } from '../i18n'
+import en from '../i18n/en.json'
+import { Block, ChatView } from './ChatPanel'
+
+const t = (await createI18n('en')).t
+const noop = () => {}
+
+function panel(state: Partial<Parameters<typeof ChatView>[0]> = {}) {
+  return renderToStaticMarkup(
+    <ChatView
+      t={t}
+      status="idle"
+      lines={[]}
+      stopping={false}
+      onSend={noop}
+      onStop={noop}
+      {...state}
+    />
+  )
+}
+
+const agentText = (text: string) =>
+  renderToStaticMarkup(
+    <Block block={{ kind: 'agent', key: 'a', texts: [{ key: 't', text }], working: false }} t={t} />
+  )
+
+describe('chat messages', () => {
+  it('renders agent replies as markdown: emphasis, lists and code', () => {
+    const html = agentText(
+      'Built **the base** and *the lid*.\n\n- Strap L\n- Strap R\n\nUse `add_box`.'
+    )
+    expect(html).toContain('<strong>the base</strong>')
+    expect(html).toContain('<em>the lid</em>')
+    expect(html).toMatch(/<ul[^>]*>\s*<li>Strap L<\/li>\s*<li>Strap R<\/li>\s*<\/ul>/)
+    expect(html).toMatch(/<code[^>]*>add_box<\/code>/)
+  })
+
+  it('never renders raw HTML, images or working links from a reply', () => {
+    const html = agentText(
+      '<img src="https://example.com/x.png" onerror="alert(1)"> ![logo](https://example.com/l.png) [site](https://example.com)'
+    )
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('<a')
+    expect(html).not.toContain('href')
+    expect(html).toContain('site')
+  })
+
+  it("keeps the owner's message as plain text in a bubble", () => {
+    const html = panel({ lines: [{ id: 1, kind: 'user', text: '**not bold**' }] })
+    expect(html).toMatch(/<p data-kind="user"[^>]*>\*\*not bold\*\*<\/p>/)
+  })
+
+  it('shows the empty state and the idle composer in a new chat', () => {
+    const html = panel()
+    expect(html).toContain(en.chat.empty.title)
+    expect(html).toContain(en.chat.empty.hint)
+    expect(html).toContain(`placeholder="${en.chat.placeholder}"`)
+    expect(html).toContain(en.chat.enterHint)
+    expect(html).toContain(`>${en.chat.send}</button>`)
+  })
+
+  it('shows the typing indicator, the running hint and Stop during a run', () => {
+    const html = panel({ status: 'running' })
+    expect(html).not.toContain(en.chat.empty.title)
+    expect(html).toContain(en.chat.working)
+    expect(html).toContain(`placeholder="${en.chat.replyPlaceholder}"`)
+    expect(html).toContain(en.chat.runningHint)
+    expect(html).toContain(en.chat.stop)
+    expect(html).not.toContain(`>${en.chat.send}</button>`)
+  })
+
+  it('shows the stopped and failed lines with the run time and the reason', () => {
+    expect(
+      renderToStaticMarkup(<Block block={{ kind: 'stopped', key: 's', runMs: 41_000 }} t={t} />)
+    ).toContain('You stopped the run at 0:41. The scene is kept as it is.')
+    expect(
+      renderToStaticMarkup(
+        <Block
+          block={{ kind: 'failed', key: 'f', reason: 'Login expired.', runMs: 69_000 }}
+          t={t}
+        />
+      )
+    ).toContain(
+      'The run failed at 1:09: Login expired. The scene is kept. Send a message to try again.'
+    )
+  })
+})

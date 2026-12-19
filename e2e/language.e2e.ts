@@ -32,7 +32,7 @@ test('the EN | RU switch changes every text at once and survives a restart', asy
         target.sidebar.hide
       )
       await expect(page.locator('canvas')).toHaveAttribute('aria-label', target.scene.label)
-      await expect(page.locator('[data-region="chat"] input')).toHaveAttribute(
+      await expect(page.locator('[data-region="chat"] textarea')).toHaveAttribute(
         'placeholder',
         target.chat.placeholder
       )

@@ -38,6 +38,7 @@
     "electron-vite": "6.0.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "i18next": "27.2.13",
+    "react-markdown": "10.1.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.4",
