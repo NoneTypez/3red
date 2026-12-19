@@ -18,6 +18,7 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
   const scene = useStore(store, (state) => state.scene)
+  const conversationId = useStore(store, (state) => state.conversationId)
   const runStartedAt = useStore(store, (state) => state.runStartedAt)
   const runFirstLineId = useStore(store, (state) => state.runFirstLineId)
   const doneFirstLineId = useStore(store, (state) =>
@@ -31,6 +32,7 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       status={status}
       runMs={runMs}
       scene={scene}
+      conversationId={conversationId}
       lines={lines}
       runFirstLineId={runFirstLineId}
       doneFirstLineId={doneFirstLineId}
@@ -56,6 +58,8 @@ export interface PanelViewProps {
   /** The run time to show; null when there is none (no run yet in this chat). */
   runMs: number | null
   scene: SceneDocument
+  /** The open conversation; a new one gets a freshly framed view. */
+  conversationId?: string | null
   lines: readonly FeedLine[]
   runFirstLineId: number | null
   /** The first line id of the run that ended done, whose last step is marked; null otherwise. */
@@ -68,6 +72,7 @@ export function PanelView({
   status,
   runMs,
   scene,
+  conversationId = null,
   lines,
   runFirstLineId,
   doneFirstLineId = null
@@ -84,7 +89,7 @@ export function PanelView({
         data-card="scene"
         className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-hairline bg-viewport"
       >
-        <SceneView document={scene} label={t('scene.label')} />
+        <SceneView document={scene} viewKey={conversationId} label={t('scene.label')} />
         <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
           {t('scene.title', { count })}
         </span>

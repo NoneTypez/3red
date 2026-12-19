@@ -18,6 +18,8 @@ import { syncScene } from './sync'
 
 export interface SceneView {
   setDocument(doc: SceneDocument): void
+  /** Forget the owner's camera move and frame the current model again (a new conversation). */
+  resetView(): void
   dispose(): void
 }
 
@@ -60,6 +62,31 @@ export function fogRange(distance: number): { near: number; far: number } {
   return { near: distance * 0.8, far: distance * 2 }
 }
 
+/** What the camera does after a change: default view, fit the model, or keep the owner's view. */
+export type FrameMode = 'default' | 'fit' | 'keep'
+
+/**
+ * Camera framing rules (task 3.8): the view frames the model on each change until the owner moves
+ * it; a scene that becomes empty or a reset (a new conversation) hands the view back.
+ */
+export function createFraming() {
+  let ownView = false
+  return {
+    userMoved() {
+      ownView = true
+    },
+    reset() {
+      ownView = false
+    },
+    /** Decide after a scene change (`sceneChange`) or a resize of a scene that is `empty` or not. */
+    next(empty: boolean, sceneChange: boolean): FrameMode {
+      if (empty && sceneChange) ownView = false
+      if (ownView) return 'keep'
+      return empty ? 'default' : 'fit'
+    }
+  }
+}
+
 /** The 3D view (task 1.5): renderer, camera, lights, grid and orbit controls on the given canvas. */
 export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   const renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -75,11 +102,8 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   camera.position.copy(DEFAULT_POSITION)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
-  // The view frames the model on each change until the owner moves it; an empty scene resets.
-  let ownView = false
-  controls.addEventListener('start', () => {
-    ownView = true
-  })
+  const framing = createFraming()
+  controls.addEventListener('start', () => framing.userMoved())
 
   const sun = new DirectionalLight(0xffffff, 2)
   sun.position.set(5, 10, 7)
@@ -95,16 +119,17 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    frame()
+    frame(false)
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
 
   // Hoisted: resize calls it before this line runs.
-  function frame() {
-    if (ownView) return
-    if (objects.children.length === 0) {
+  function frame(sceneChange: boolean) {
+    const mode = framing.next(objects.children.length === 0, sceneChange)
+    if (mode === 'keep') return
+    if (mode === 'default') {
       controls.target.set(0, 0, 0)
       camera.position.copy(DEFAULT_POSITION)
       return
@@ -127,8 +152,11 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   return {
     setDocument(doc) {
       syncScene(objects, doc)
-      if (doc.objects.length === 0) ownView = false
-      frame()
+      frame(true)
+    },
+    resetView() {
+      framing.reset()
+      frame(false)
     },
     dispose() {
       renderer.setAnimationLoop(null)
