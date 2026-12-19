@@ -23,10 +23,6 @@ export function SceneView({ document }: { document: SceneDocument }) {
   }, [document])
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-label="3D scene"
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
-    />
+    <canvas ref={canvasRef} aria-label="3D scene" className="absolute inset-0 block size-full" />
   )
 }

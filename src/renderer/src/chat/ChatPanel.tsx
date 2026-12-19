@@ -3,9 +3,15 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { AgentStore } from '../agent/store'
 
-// Temporary greys until the Stage 2 mockup (owner, 2026-12-17). Only the background #1e1f22 was
-// agreed; the text, muted and border greys and the 360 px width are assumptions.
-const colors = { background: '#1e1f22', text: '#d4d6db', muted: '#8b8e94', border: '#2f3136' }
+/** Feed line colours by kind: tool calls muted and monospace, errors in the red text variant. */
+const lineClasses = {
+  text: 'text-text',
+  tool: 'font-mono text-text-muted',
+  error: 'font-semibold text-red-text'
+} as const
+
+/** Send and Stop share the DESIGN.md button shape: 34 px high, 14 px side padding, control radius. */
+const buttonClasses = 'h-8.5 rounded-control border-none px-3.5'
 
 const statusKeys = {
   running: 'status.running',
@@ -46,65 +52,31 @@ export function ChatPanel({
     setDraft('')
     void store.getState().send(text, sendPrompt)
   }
-  const buttonStyle = {
-    background: colors.border,
-    color: colors.text,
-    border: 'none',
-    borderRadius: 6,
-    padding: '6px 12px',
-    font: 'inherit'
-  }
-
   return (
-    <aside
-      style={{
-        width: 360,
-        display: 'flex',
-        flexDirection: 'column',
-        background: colors.background,
-        color: colors.text,
-        borderLeft: `1px solid ${colors.border}`,
-        font: '13px/1.5 system-ui, sans-serif'
-      }}
-    >
-      <div role="status" style={{ padding: '8px 12px', color: colors.muted, minHeight: 20 }}>
+    // Colours, type, radii and spacing are DESIGN.md tokens (styles/app.css). The 360 px width
+    // stays an assumption until the layout of 3.2.
+    <aside className="flex w-90 flex-col border-l border-hairline bg-ground text-body-small text-text">
+      <div role="status" className="min-h-5 px-panel py-sm text-text-muted">
         {status === 'idle' ? '' : t(statusKeys[status])}
       </div>
-      <div ref={feedRef} role="log" style={{ flex: 1, overflowY: 'auto', padding: '0 12px' }}>
+      <div ref={feedRef} role="log" className="flex-1 overflow-y-auto px-panel">
         {lines.map((line) => (
           <p
             key={line.id}
             data-kind={line.kind}
-            style={{
-              margin: '0 0 8px',
-              whiteSpace: 'pre-wrap',
-              color: line.kind === 'tool' ? colors.muted : colors.text,
-              fontFamily: line.kind === 'tool' ? 'ui-monospace, monospace' : undefined,
-              fontWeight: line.kind === 'error' ? 600 : undefined
-            }}
+            className={`mb-sm whitespace-pre-wrap ${lineClasses[line.kind]}`}
           >
             {line.text}
           </p>
         ))}
       </div>
-      <form
-        onSubmit={submit}
-        style={{ display: 'flex', gap: 8, padding: 12, borderTop: `1px solid ${colors.border}` }}
-      >
+      <form onSubmit={submit} className="flex gap-sm border-t border-hairline p-panel">
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={t('chat.placeholder')}
           aria-label={t('chat.placeholder')}
-          style={{
-            flex: 1,
-            background: colors.border,
-            color: colors.text,
-            border: 'none',
-            borderRadius: 6,
-            padding: '6px 8px',
-            font: 'inherit'
-          }}
+          className="flex-1 rounded-control border-none bg-surface px-sm text-text placeholder:text-text-muted"
         />
         {running ? (
           // Distinct keys: React must swap the node, or a click on Stop that lands just after the run
@@ -114,12 +86,17 @@ export function ChatPanel({
             type="button"
             disabled={stopping}
             onClick={() => void store.getState().stop(stopRun)}
-            style={buttonStyle}
+            className={`${buttonClasses} bg-red/12 text-red-text enabled:hover:bg-red/20`}
           >
             {t('chat.stop')}
           </button>
         ) : (
-          <button key="send" type="submit" disabled={!draft.trim()} style={buttonStyle}>
+          <button
+            key="send"
+            type="submit"
+            disabled={!draft.trim()}
+            className={`${buttonClasses} bg-indigo text-indigo-ink enabled:hover:bg-indigo-hover disabled:bg-transparent disabled:text-text-muted`}
+          >
             {t('chat.send')}
           </button>
         )}
