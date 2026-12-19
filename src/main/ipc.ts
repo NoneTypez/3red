@@ -5,14 +5,17 @@ import {
   type AgentStatus,
   agentEventSchema,
   IPC,
+  openConversationSchema,
   promptSchema
 } from '../shared/ipc'
 import type { SceneDocument } from '../shared/scene'
 
-/** What the IPC layer asks of the agent; the real agent is wired in task 1.7. */
+/** What the IPC layer asks of the agent and the open conversation (tasks 1.7, 3.5). */
 export interface AgentControls {
   sendPrompt(text: string): Promise<void> | void
   stop(): Promise<void> | void
+  newConversation(): Promise<void> | void
+  openConversation(id: string): Promise<void> | void
 }
 
 /** The parts of an Electron WebFrameMain the sender check reads. */
@@ -64,6 +67,16 @@ export function registerAgentIpc(
     checkSender(event)
     z.undefined().parse(payload)
     await agent.stop()
+  })
+  ipcMain.handle(IPC.newConversation, async (event, payload: unknown) => {
+    checkSender(event)
+    z.undefined().parse(payload)
+    await agent.newConversation()
+  })
+  ipcMain.handle(IPC.openConversation, async (event, payload: unknown) => {
+    checkSender(event)
+    const { id } = openConversationSchema.parse(payload)
+    await agent.openConversation(id)
   })
 }
 

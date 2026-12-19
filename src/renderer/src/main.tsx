@@ -8,11 +8,15 @@ import { createI18n, type Language } from './i18n'
 import { LanguageSwitch } from './i18n/LanguageSwitch'
 import { loadLanguage, saveLanguage } from './i18n/language'
 import { AppLayout } from './layout/AppLayout'
+import { ConversationList } from './layout/ConversationList'
 import { SceneView } from './scene/SceneView'
 import './styles/app.css'
 
 function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
   const scene = useStore(store, (state) => state.scene)
+  const status = useStore(store, (state) => state.status)
+  const conversationId = useStore(store, (state) => state.conversationId)
+  const conversations = useStore(store, (state) => state.conversations)
   const [language, setLanguage] = useState(i18n.language as Language)
   // setLanguage re-renders the tree; a new t per language also re-renders children memoised on t.
   const t = useMemo(() => i18n.getFixedT(language), [i18n, language])
@@ -29,10 +33,24 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
   return (
     <AppLayout
       t={t}
+      // An unsaved chat is not in the list yet: its header reads New chat (design/ui-texts.md).
+      title={
+        conversations.find((item) => item.id === conversationId)?.title ?? t('sidebar.newChat')
+      }
       sidebar={
         <>
-          {/* The app name is data, not a dictionary text (design/ui-texts.md); the list comes in 3.5. */}
+          {/* The app name is data, not a dictionary text (design/ui-texts.md). */}
           <div className="px-sm py-xs text-brand">3red</div>
+          <ConversationList
+            t={t}
+            conversations={conversations}
+            currentId={conversationId}
+            disabled={status === 'running'}
+            onNew={() => void store.getState().switchTo(() => window.threeRed.newConversation())}
+            onOpen={(id) =>
+              void store.getState().switchTo(() => window.threeRed.openConversation(id))
+            }
+          />
           <div className="mt-auto">
             <LanguageSwitch i18n={i18n} t={t} language={language} onChange={changeLanguage} />
           </div>

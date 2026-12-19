@@ -1,5 +1,11 @@
 import type { IpcRenderer, IpcRendererEvent } from 'electron'
-import { agentEventSchema, IPC, promptSchema, type ThreeRedApi } from '../shared/ipc'
+import {
+  agentEventSchema,
+  IPC,
+  openConversationSchema,
+  promptSchema,
+  type ThreeRedApi
+} from '../shared/ipc'
 
 type IpcRendererLike = Pick<IpcRenderer, 'invoke' | 'on' | 'removeListener'>
 
@@ -17,6 +23,12 @@ export function createThreeRedApi(
     },
     async stop() {
       await ipc.invoke(IPC.stop)
+    },
+    async newConversation() {
+      await ipc.invoke(IPC.newConversation)
+    },
+    async openConversation(id) {
+      await ipc.invoke(IPC.openConversation, openConversationSchema.parse({ id }))
     },
     onAgentEvent(listener) {
       const handler = (_event: IpcRendererEvent, payload: unknown) => {

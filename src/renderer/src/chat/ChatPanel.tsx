@@ -5,6 +5,8 @@ import type { AgentStore } from '../agent/store'
 
 /** Feed line colours by kind: tool calls muted, errors in the red text variant (DESIGN.md: no mono). */
 const lineClasses = {
+  /** The owner's message: the mockup B user bubble, right-aligned, at most 75% wide. */
+  user: 'max-w-3/4 self-end rounded-bubble bg-surface px-3.5 py-2.5 text-text',
   text: 'text-text',
   tool: 'text-text-muted',
   error: 'font-semibold text-red-text'
@@ -71,7 +73,7 @@ export function ChatPanel({
       <div role="status" className="min-h-5 px-panel py-sm text-text-muted">
         {status === 'idle' ? '' : t(statusKeys[status])}
       </div>
-      <div ref={feedRef} role="log" className="flex-1 overflow-y-auto px-panel">
+      <div ref={feedRef} role="log" className="flex flex-1 flex-col overflow-y-auto px-panel">
         {lines.map((line) => (
           <p
             key={line.id}

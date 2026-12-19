@@ -27,7 +27,12 @@ const appFrame = { url: APP_URL, parent: null }
 
 function setup(senderFrame: unknown = appFrame) {
   const { handlers, ipcMain } = fakeIpcMain()
-  const agent = { sendPrompt: vi.fn(), stop: vi.fn() }
+  const agent = {
+    sendPrompt: vi.fn(),
+    stop: vi.fn(),
+    newConversation: vi.fn(),
+    openConversation: vi.fn()
+  }
   registerAgentIpc(ipcMain, agent, APP_URL)
   const call = (channel: string, payload?: unknown) => {
     const handler = handlers.get(channel)
@@ -58,6 +63,23 @@ describe('registerAgentIpc', () => {
     await expect(call(IPC.stop, { force: true })).rejects.toThrow()
     expect(agent.stop).toHaveBeenCalledOnce()
   })
+
+  it('starts a new chat and accepts no payload', async () => {
+    const { agent, call } = setup()
+    await call(IPC.newConversation)
+    expect(agent.newConversation).toHaveBeenCalledOnce()
+    await expect(call(IPC.newConversation, { id: 'x' })).rejects.toThrow()
+    expect(agent.newConversation).toHaveBeenCalledOnce()
+  })
+
+  it('opens a conversation only by a valid id', async () => {
+    const { agent, call } = setup()
+    await call(IPC.openConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
+    expect(agent.openConversation).toHaveBeenCalledWith('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
+    await expect(call(IPC.openConversation, { id: '../escape' })).rejects.toThrow()
+    await expect(call(IPC.openConversation)).rejects.toThrow()
+    expect(agent.openConversation).toHaveBeenCalledOnce()
+  })
 })
 
 describe('registerAgentIpc sender check', () => {
@@ -69,8 +91,14 @@ describe('registerAgentIpc sender check', () => {
     const { agent, call } = setup(frame)
     await expect(call(IPC.sendPrompt, { text: 'add a cube' })).rejects.toThrow(/sender/)
     await expect(call(IPC.stop)).rejects.toThrow(/sender/)
+    await expect(call(IPC.newConversation)).rejects.toThrow(/sender/)
+    await expect(
+      call(IPC.openConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
+    ).rejects.toThrow(/sender/)
     expect(agent.sendPrompt).not.toHaveBeenCalled()
     expect(agent.stop).not.toHaveBeenCalled()
+    expect(agent.newConversation).not.toHaveBeenCalled()
+    expect(agent.openConversation).not.toHaveBeenCalled()
   })
 })
 

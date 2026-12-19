@@ -12,11 +12,14 @@ const motion = 'duration-150 ease-[ease-out] motion-reduce:transition-none'
  */
 export function AppLayout({
   t,
+  title,
   sidebar,
   chat,
   panel
 }: {
   t: TFunction
+  /** The open conversation's title, in the chat header (DESIGN.md Title). */
+  title: string
   sidebar: ReactNode
   chat: ReactNode
   panel: ReactNode
@@ -50,7 +53,7 @@ export function AppLayout({
         </div>
       </aside>
       <main data-region="chat" className="flex w-130 flex-none flex-col">
-        <header className="flex h-13 flex-none items-center border-b border-hairline px-xl">
+        <header className="flex h-13 flex-none items-center gap-sm border-b border-hairline px-xl">
           <button
             type="button"
             aria-label={toggleLabel}
@@ -61,6 +64,7 @@ export function AppLayout({
           >
             <SidebarIcon />
           </button>
+          <h1 className="min-w-0 truncate text-title">{title}</h1>
         </header>
         <div className="flex min-h-0 flex-1 flex-col">{chat}</div>
       </main>
