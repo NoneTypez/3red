@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
@@ -8,12 +8,17 @@ export function freshUserData(): string {
   return mkdtempSync(join(tmpdir(), '3red-e2e-'))
 }
 
+/** Deletes a userData directory made by freshUserData once the test is done with it. */
+export function removeUserData(dir: string): void {
+  rmSync(dir, { recursive: true, force: true })
+}
+
 /**
  * Launches the built app with a hidden window (never shown, never takes focus) on the given
  * userData directory; pass the same directory twice to test what survives a restart.
  */
 export async function launchApp(
-  userData = freshUserData()
+  userData: string
 ): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: ['.'],

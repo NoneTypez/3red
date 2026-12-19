@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { launchApp } from './app'
+import { freshUserData, launchApp, removeUserData } from './app'
 
 /** Rendered box of a layout region, in CSS px. */
 async function box(page: Page, region: string) {
@@ -9,7 +9,8 @@ async function box(page: Page, region: string) {
 }
 
 test('the window has the three regions of DESIGN.md: 232 / 520 / 760 px', async () => {
-  const { app, page } = await launchApp()
+  const userData = freshUserData()
+  const { app, page } = await launchApp(userData)
   try {
     await expect(page.locator('[data-region]')).toHaveCount(3)
     expect(await page.evaluate(() => window.innerWidth)).toBe(1512)
@@ -25,11 +26,13 @@ test('the window has the three regions of DESIGN.md: 232 / 520 / 760 px', async 
     await expect(page.locator('[data-region="chat"] form')).toBeVisible()
   } finally {
     await app.close()
+    removeUserData(userData)
   }
 })
 
 test('the header button and Cmd+\\ hide and show the sidebar; the panel takes its width', async () => {
-  const { app, page } = await launchApp()
+  const userData = freshUserData()
+  const { app, page } = await launchApp(userData)
   try {
     const toggle = page.locator('[data-region="chat"] header button')
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -51,5 +54,6 @@ test('the header button and Cmd+\\ hide and show the sidebar; the panel takes it
     await expect.poll(async () => (await box(page, 'panel')).width).toBe(760)
   } finally {
     await app.close()
+    removeUserData(userData)
   }
 })

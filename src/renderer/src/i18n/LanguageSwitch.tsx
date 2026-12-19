@@ -4,7 +4,7 @@ import type { Language } from './index'
 const LANGUAGES: readonly Language[] = ['en', 'ru']
 
 /**
- * EN | RU segment at the bottom of the sidebar (owner's decision 2026-12-19, not in mockup B).
+ * EN | RU segment at the bottom of the sidebar: two toggle buttons (aria-pressed), each a Tab stop (owner's decision 2026-12-19, not in mockup B).
  * Each option shows its code and, as a tooltip, its own name from its own dictionary
  * (`language.name`: English, and the Russian endonym from ru.json).
  */
@@ -21,19 +21,17 @@ export function LanguageSwitch({
 }) {
   return (
     <div
-      role="radiogroup"
+      role="group"
       aria-label={t('language.label')}
       className="flex w-fit gap-xs rounded-control border border-hairline p-0.5"
     >
       {LANGUAGES.map((option) => {
         const checked = option === language
         return (
-          // biome-ignore lint/a11y/useSemanticElements: a two-option segment, as in macOS toolbars
           <button
             key={option}
             type="button"
-            role="radio"
-            aria-checked={checked}
+            aria-pressed={checked}
             lang={option}
             title={i18n.getFixedT(option)('language.name')}
             onClick={() => onChange(option)}
