@@ -118,10 +118,13 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   controls.addEventListener('start', () => framing.userMoved())
 
   // Without an environment a metal reflects nothing and renders black (seen live in 4.3).
+  // The room and the PMREM render target hold GPU memory renderer.dispose() does not free.
   const pmrem = new PMREMGenerator(renderer)
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  const room = new RoomEnvironment()
+  const environment = pmrem.fromScene(room, 0.04)
+  room.dispose()
   pmrem.dispose()
-  scene.environment = environment
+  scene.environment = environment.texture
   scene.environmentIntensity = sceneLights.environment
 
   const sun = new DirectionalLight(0xffffff, sceneLights.sun)

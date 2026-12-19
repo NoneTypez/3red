@@ -88,15 +88,20 @@ export function resolveGeometry(geometry: ToolGeometry): Geometry {
   return { ...geometry, segments: geometry.segments ?? DEFAULT_SEGMENTS }
 }
 
-/** Material fields beyond colour (task 4.3), all optional. */
-function materialFields() {
+/**
+ * Material fields beyond colour (task 4.3), all optional. On a new object a field left out takes
+ * its default; on set_material it keeps the object's current value.
+ */
+function materialFields(use: 'add' | 'set') {
+  const left = (value: number | boolean) =>
+    use === 'add' ? `default ${value}` : 'left out keeps the current value'
   return {
     roughness: object.roughness.describe(
-      `0 = mirror-smooth, 1 = fully rough; default ${DEFAULT_ROUGHNESS}`
+      `0 = mirror-smooth, 1 = fully rough; ${left(DEFAULT_ROUGHNESS)}`
     ),
-    metalness: object.metalness.describe(`0 = not metal, 1 = metal; default ${DEFAULT_METALNESS}`),
+    metalness: object.metalness.describe(`0 = not metal, 1 = metal; ${left(DEFAULT_METALNESS)}`),
     flatShading: object.flatShading.describe(
-      `Faceted low-poly look; default ${DEFAULT_FLAT_SHADING}. false shades round shapes smoothly`
+      `Faceted low-poly look; ${left(DEFAULT_FLAT_SHADING)}. false shades round shapes smoothly`
     )
   }
 }
@@ -117,7 +122,7 @@ const addPrimitiveShape = {
     ),
   rotation: object.rotation.unwrap().optional().describe('Euler XYZ in radians; default [0, 0, 0]'),
   color: object.color.describe('sRGB hex colour, e.g. #8a9a5b'),
-  ...materialFields()
+  ...materialFields('add')
 }
 
 /** The object a tool edits: an existing scene object's name (task 4.2). */
@@ -264,7 +269,7 @@ export function createSceneTools({
     {
       name: nameField,
       color: object.color.optional().describe('New sRGB hex colour, e.g. #8a9a5b'),
-      ...materialFields()
+      ...materialFields('set')
     },
     async (args) => {
       const changes = {

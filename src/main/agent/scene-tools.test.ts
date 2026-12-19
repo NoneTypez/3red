@@ -463,6 +463,18 @@ describe('set_material', () => {
     expect(listed).toMatchObject({ roughness: 1, metalness: 0, flatShading: true })
   })
 
+  it('tells the model a left-out field keeps its value here, and takes the default on add', () => {
+    const { tools } = setup()
+    type Described = { properties: Record<string, { description: string }> }
+    const set = z.toJSONSchema(z.object(tools.setMaterial.inputSchema)) as unknown as Described
+    const add = z.toJSONSchema(z.object(tools.addPrimitive.inputSchema)) as unknown as Described
+    for (const field of ['roughness', 'metalness', 'flatShading']) {
+      expect(set.properties[field]?.description).toContain('left out keeps the current value')
+      expect(set.properties[field]?.description).not.toContain('default')
+      expect(add.properties[field]?.description).toContain('default')
+    }
+  })
+
   it('marks no field readOnly, so the model may set them', () => {
     const { tools } = setup()
     const json = JSON.stringify(z.toJSONSchema(z.object(tools.setMaterial.inputSchema)))
