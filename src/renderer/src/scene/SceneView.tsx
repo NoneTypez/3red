@@ -3,7 +3,7 @@ import type { SceneDocument } from '../../../shared/scene'
 import { createSceneView, type SceneView as View } from './view'
 
 /** 3D view filling its positioned parent of a SceneDocument; re-syncs whenever the document changes. */
-export function SceneView({ document }: { document: SceneDocument }) {
+export function SceneView({ document, label }: { document: SceneDocument; label: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<View | null>(null)
 
@@ -22,7 +22,5 @@ export function SceneView({ document }: { document: SceneDocument }) {
     viewRef.current?.setDocument(document)
   }, [document])
 
-  return (
-    <canvas ref={canvasRef} aria-label="3D scene" className="absolute inset-0 block size-full" />
-  )
+  return <canvas ref={canvasRef} aria-label={label} className="absolute inset-0 block size-full" />
 }

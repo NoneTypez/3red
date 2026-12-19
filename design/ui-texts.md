@@ -17,6 +17,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `sidebar.show` | Same button while the sidebar is hidden | sidebar hidden | — |
 | `sidebar.newChat` | Sidebar button; chat header before the first message | all; header in idle | 153, 165 |
 | `sidebar.recent` | Heading of the chat list | all | 154 |
+| `language.label` | Accessible name of the EN / RU switch at the bottom of the sidebar (not in mockup B; owner-approved 2026-12-19) | all | — |
+| `language.name` | Tooltip of the switch option, each language in its own words (English, the Russian endonym); options show the codes EN / RU | all | — |
 | `chat.empty.title` | Centre of the empty chat | idle | 167 |
 | `chat.empty.hint` | Under the empty-chat title | idle | 168 |
 | `chat.working` | Typing indicator under the agent's message | running, warning, subagents | 179 |
@@ -46,6 +48,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `status.used` | Limit value | all but warning | 218, 232, 233 |
 | `status.nearLimit` | Limit value near the limit | warning | 219 |
 | `status.resets` | Limit reset time | all | 220, 225, 234 |
+| `scene.label` | Accessible name of the 3D view canvas (owner-approved 2026-12-19) | all | — |
 | `scene.title_*` | 3D view header, `{{count}}` objects | all | 257 |
 | `scene.empty` | Centre of the empty 3D view | idle | 258 |
 | `feed.tab` | Feed tab | all | 270 |

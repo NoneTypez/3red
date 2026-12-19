@@ -43,6 +43,7 @@
     "resets": "resets {{time}}"
   },
   "scene": {
+    "label": "3D scene",
     "title_one": "Scene · {{count}} object",
     "title_other": "Scene · {{count}} objects",
     "empty": "The scene is empty. Objects appear here as the agent adds them."
@@ -69,5 +70,9 @@
     "summary_other": "{{count}} running, {{queued}} queued",
     "queued": "Queued",
     "startsAfter": "Starts after {{name}}"
+  },
+  "language": {
+    "label": "Language",
+    "name": "English"
   }
 }

@@ -16,3 +16,15 @@ export function shouldShowWindow(options: {
 }): boolean {
   return options.isPackaged || options.hideFlag !== '1'
 }
+
+/**
+ * A directory to use as the app's userData instead of `Application Support/3red`. End-to-end
+ * tests set `THREERED_USER_DATA` so stored settings never leak into the owner's real data; the
+ * packaged app ignores it.
+ */
+export function userDataOverride(options: {
+  isPackaged: boolean
+  dir: string | undefined
+}): string | undefined {
+  return !options.isPackaged && options.dir ? options.dir : undefined
+}

@@ -1,10 +1,23 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 
-/** Launches the built app with a hidden window (never shown, never takes focus). */
-export async function launchApp(): Promise<{ app: ElectronApplication; page: Page }> {
+/** A fresh, empty userData directory, so tests never read or write the owner's app data. */
+export function freshUserData(): string {
+  return mkdtempSync(join(tmpdir(), '3red-e2e-'))
+}
+
+/**
+ * Launches the built app with a hidden window (never shown, never takes focus) on the given
+ * userData directory; pass the same directory twice to test what survives a restart.
+ */
+export async function launchApp(
+  userData = freshUserData()
+): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: ['.'],
-    env: { ...process.env, THREERED_HIDE_WINDOW: '1' }
+    env: { ...process.env, THREERED_HIDE_WINDOW: '1', THREERED_USER_DATA: userData }
   })
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
