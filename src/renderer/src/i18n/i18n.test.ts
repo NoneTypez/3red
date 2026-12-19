@@ -44,6 +44,23 @@ describe('dictionaries', () => {
     }
   })
 
+  it('use the same placeholders in every form of a key in EN and RU', () => {
+    const placeholders = (dictionary: object) => {
+      const found = new Map<string, Set<string>>()
+      for (const key of keys(dictionary)) {
+        const text = key
+          .split('.')
+          .reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], dictionary)
+        const base = key.replace(PLURAL, '')
+        const names = found.get(base) ?? new Set<string>()
+        for (const match of String(text).matchAll(/{{(\w+)}}/g)) names.add(match[1])
+        found.set(base, names)
+      }
+      return Object.fromEntries([...found].map(([base, names]) => [base, [...names].sort()]))
+    }
+    expect(placeholders(ru)).toEqual(placeholders(en))
+  })
+
   it('resolve every key in both languages to a non-empty text', async () => {
     for (const [language, dictionary] of [
       ['en', en],
@@ -82,7 +99,7 @@ describe('dictionaries', () => {
       'The run failed at 0:41: a scene tool returned an error. The scene is kept. Send a message to try again.'
     )
     expect(english.t('status.used', { percent: 38 })).toBe('38% used')
-    expect(english.t('subagents.summary', { running: 1, queued: 1 })).toBe('1 running, 1 queued')
+    expect(english.t('subagents.summary', { count: 1, queued: 1 })).toBe('1 running, 1 queued')
     const russian = await createI18n('ru')
     expect(russian.t('status.resets', { time: '18:00' })).toBe(
       ru.status.resets.replace('{{time}}', '18:00')
@@ -107,6 +124,10 @@ describe('dictionaries', () => {
       expect(russian.t('scene.title', { count }), `ru ${count}`).toBe(form(template, count))
     }
     expect(russian.t('feed.steps', { count: 2 })).toBe(form(ru.feed.steps_few, 2))
+    expect(russian.t('subagents.summary', { count: 2, queued: 0 })).toBe(
+      form(ru.subagents.summary_few, 2).replace('{{queued}}', '0')
+    )
+    expect(ru.subagents.summary_few).not.toBe(ru.subagents.summary_one)
   })
 })
 

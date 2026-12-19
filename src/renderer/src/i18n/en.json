@@ -63,7 +63,8 @@
     "limit": "limit, subscription limit reached"
   },
   "subagents": {
-    "summary": "{{running}} running, {{queued}} queued",
+    "summary_one": "{{count}} running, {{queued}} queued",
+    "summary_other": "{{count}} running, {{queued}} queued",
     "queued": "Queued",
     "startsAfter": "Starts after {{name}}"
   }

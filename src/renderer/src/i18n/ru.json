@@ -67,7 +67,10 @@
     "limit": "лимит, лимит подписки исчерпан"
   },
   "subagents": {
-    "summary": "{{running}} работает, {{queued}} в очереди",
+    "summary_one": "{{count}} работает, {{queued}} в очереди",
+    "summary_few": "{{count}} работают, {{queued}} в очереди",
+    "summary_many": "{{count}} работают, {{queued}} в очереди",
+    "summary_other": "{{count}} работают, {{queued}} в очереди",
     "queued": "В очереди",
     "startsAfter": "Начнёт после «{{name}}»"
   }

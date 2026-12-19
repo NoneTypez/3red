@@ -48,17 +48,17 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `scene.empty` | Centre of the empty 3D view | idle | 258 |
 | `feed.tab` | Feed tab | all | 270 |
 | `feed.subagentsTab` | Subagents tab, followed by a count | all | 271 |
-| `feed.steps_*` | Step count above the feed | all but idle | 272 |
+| `feed.steps_*` | Step count above the feed | running, waiting, done, stopped, error, warning, limit | 272 |
 | `feed.empty` | Empty feed | idle | 274 |
-| `feed.now` | Mark on the current feed row | running, warning, subagents | 281 |
-| `feed.tools.addBox` | Action in a feed row (`add_box`) | all but idle | 276-284 |
+| `feed.now` | Mark on the current feed row | running, warning | 281 |
+| `feed.tools.addBox` | Action in a feed row (`add_box`); current step of a subagent | all but idle | 276-284, 291 |
 | `feed.tools.setMaterial` | Action in a feed row | all but idle | 277, 285 |
 | `feed.tools.transform` | Action in a feed row | all but idle | 279 |
 | `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |
 | `feed.stopped` | Feed row: the owner stopped the run | stopped | 286 |
 | `feed.error` | Feed row: the run failed | error | 287 |
 | `feed.limit` | Feed row: the limit was reached | limit | 288 |
-| `subagents.summary` | Count above the subagent list | subagents | 272 |
+| `subagents.summary_*` | Count above the subagent list, `{{count}}` running and `{{queued}}` queued | subagents | 272 |
 | `subagents.queued` | Status of a queued subagent | subagents | 292 |
 | `subagents.startsAfter` | Step column of a queued subagent | subagents | 292 |
 
