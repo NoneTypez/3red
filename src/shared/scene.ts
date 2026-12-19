@@ -6,6 +6,7 @@ import { z } from 'zod'
 const finite = z.number().finite()
 const positive = finite.positive()
 const vec3 = z.tuple([finite, finite, finite]).readonly()
+const unit = finite.min(0).max(1)
 
 /** Fewest and most segments around a round shape (low-poly by default, owner 2026-12-19). */
 export const SEGMENTS_MIN = 3
@@ -111,10 +112,39 @@ export const sceneObjectSchema = z.strictObject({
   rotation: vec3,
   scale: z.tuple([positive, positive, positive]).readonly(),
   /** sRGB hex, e.g. #8a9a5b */
-  color: z.string().regex(/^#[0-9a-f]{6}$/i)
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  // Material (task 4.3). Optional: scenes saved before 4.3 have none; materialOf fills the defaults.
+  /** 0 = mirror-smooth, 1 = fully rough */
+  roughness: unit.optional(),
+  /** 0 = dielectric, 1 = metal */
+  metalness: unit.optional(),
+  /** Faceted low-poly look: one normal per face */
+  flatShading: z.boolean().optional()
 })
 
 export type SceneObject = z.infer<typeof sceneObjectSchema>
+
+/** Material defaults (owner, 4.3): rough, not metal, flat-shaded for the low-poly look. */
+export const DEFAULT_ROUGHNESS = 1
+export const DEFAULT_METALNESS = 0
+export const DEFAULT_FLAT_SHADING = true
+
+export interface Material {
+  color: string
+  roughness: number
+  metalness: number
+  flatShading: boolean
+}
+
+/** The object's material with the defaults filled in. */
+export function materialOf(object: SceneObject): Material {
+  return {
+    color: object.color,
+    roughness: object.roughness ?? DEFAULT_ROUGHNESS,
+    metalness: object.metalness ?? DEFAULT_METALNESS,
+    flatShading: object.flatShading ?? DEFAULT_FLAT_SHADING
+  }
+}
 
 export const sceneDocumentSchema = z.strictObject({
   /** Objects in the order they were added. */
@@ -133,6 +163,15 @@ export type SceneAction =
       readonly position?: SceneObject['position']
       readonly rotation?: SceneObject['rotation']
       readonly scale?: SceneObject['scale']
+    }
+  | {
+      readonly type: 'material'
+      readonly id: string
+      /** A field left out keeps its value (task 4.3). */
+      readonly color?: string
+      readonly roughness?: number
+      readonly metalness?: number
+      readonly flatShading?: boolean
     }
 
 export const emptyScene: SceneDocument = { objects: [] }
@@ -190,6 +229,18 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
         ...(action.position ? { position: action.position } : {}),
         ...(action.rotation ? { rotation: action.rotation } : {}),
         ...(action.scale ? { scale: action.scale } : {})
+      })
+      return { ...doc, objects: doc.objects.map((o) => (o.id === action.id ? next : o)) }
+    }
+    case 'material': {
+      const current = doc.objects.find((o) => o.id === action.id)
+      if (!current) throw new SceneActionError(`No object with id "${action.id}".`)
+      const next = parseObject({
+        ...current,
+        ...(action.color !== undefined ? { color: action.color } : {}),
+        ...(action.roughness !== undefined ? { roughness: action.roughness } : {}),
+        ...(action.metalness !== undefined ? { metalness: action.metalness } : {}),
+        ...(action.flatShading !== undefined ? { flatShading: action.flatShading } : {})
       })
       return { ...doc, objects: doc.objects.map((o) => (o.id === action.id ? next : o)) }
     }

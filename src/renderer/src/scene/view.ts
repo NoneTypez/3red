@@ -7,12 +7,14 @@ import {
   Group,
   HemisphereLight,
   PerspectiveCamera,
+  PMREMGenerator,
   Scene,
   Sphere,
   Vector3,
   WebGLRenderer
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { syncScene } from './sync'
 
@@ -31,6 +33,16 @@ export const sceneColors = {
   background: '#17181a',
   gridCenterLine: '#3a3c42',
   gridLine: '#2b2d31'
+} as const
+
+/**
+ * Light intensities (task 4.3), tuned by eye on screenshots: the neutral room environment gives
+ * metals something to reflect; sun and sky keep the low-poly faces readable.
+ */
+export const sceneLights = {
+  environment: 0.4,
+  sky: 0.8,
+  sun: 2
 } as const
 
 /** Where the camera looks from before any framing: above and to the front right. */
@@ -105,9 +117,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   const framing = createFraming()
   controls.addEventListener('start', () => framing.userMoved())
 
-  const sun = new DirectionalLight(0xffffff, 2)
+  // Without an environment a metal reflects nothing and renders black (seen live in 4.3).
+  const pmrem = new PMREMGenerator(renderer)
+  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  pmrem.dispose()
+  scene.environment = environment
+  scene.environmentIntensity = sceneLights.environment
+
+  const sun = new DirectionalLight(0xffffff, sceneLights.sun)
   sun.position.set(5, 10, 7)
-  scene.add(new HemisphereLight(0xffffff, 0x444444, 1.5), sun)
+  scene.add(new HemisphereLight(0xffffff, 0x444444, sceneLights.sky), sun)
 
   const grid = new GridHelper(20, 20, sceneColors.gridCenterLine, sceneColors.gridLine)
   const objects = new Group()
@@ -164,6 +183,7 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       controls.dispose()
       syncScene(objects, emptyScene)
       grid.dispose()
+      environment.dispose()
       renderer.dispose()
     }
   }
