@@ -26,3 +26,5 @@ coverage/
 
 # impeccable local cache
 .impeccable/hook.cache.json
+test-results/
+playwright-report/

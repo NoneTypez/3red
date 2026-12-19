@@ -7,8 +7,8 @@ describe('mainWindowOptions', () => {
 
     expect(options.title).toBe('3red')
     expect(options.show).toBe(false)
-    expect(options.width).toBe(1280)
-    expect(options.height).toBe(800)
+    expect(options.width).toBe(1512)
+    expect(options.height).toBe(868)
   })
 
   it('isolates the renderer from Node', () => {
