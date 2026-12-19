@@ -1,0 +1,65 @@
+# UI texts (2.5b)
+
+Every text of the window in mockup B (`design/mockup-b.html`), approved by the owner on 2026-12-19.
+The texts themselves live only in the dictionaries: `src/renderer/src/i18n/en.json` and `ru.json`.
+This table says where each key is shown and in which states. "Line" points into `design/mockup-b.html`.
+
+Plural keys use i18next suffixes (`_one`, `_few`, `_many`, `_other`): EN has `one` and `other`,
+RU has `one`, `few`, `many` and `other` (`other` covers fractions). Placeholders are `{{name}}`.
+
+Not in the dictionaries, because they are data: chat titles under "Recent", user and agent messages,
+the agent's answer options, object and subagent names, step details (", wood brown"), the app name
+"3red", and the mockup's state switcher with its "Sample data" note (review scaffolding, `DESIGN.md`).
+
+| Key | Shown | States | Line |
+|---|---|---|---|
+| `sidebar.newChat` | Sidebar button; chat header before the first message | all; header in idle | 153, 165 |
+| `sidebar.recent` | Heading of the chat list | all | 154 |
+| `chat.empty.title` | Centre of the empty chat | idle | 167 |
+| `chat.empty.hint` | Under the empty-chat title | idle | 168 |
+| `chat.working` | Typing indicator under the agent's message | running, warning, subagents | 179 |
+| `chat.stoppedAt` | System line in the chat, `{{time}}` = run time | stopped | 189 |
+| `chat.failedAt` | System line, `{{reason}}` from `chat.errors.*` | error | 190 |
+| `chat.errors.sceneTool` | Reason for `chat.failedAt` | error | 190 |
+| `chat.limitReached` | System line, `{{time}}` = limit reset | limit | 191 |
+| `chat.placeholder` | Composer placeholder | idle, done, stopped, error | 194 |
+| `chat.enterHint` | Hint under the composer | idle, done, stopped, error | 195 |
+| `chat.send` | Send button | idle, done, stopped, error, limit (disabled) | 195, 205 |
+| `chat.replyPlaceholder` | Composer placeholder while a run is on | running, waiting, warning, subagents | 198 |
+| `chat.runningHint` | Hint under the composer | running, warning, subagents | 199 |
+| `chat.waitingHint` | Hint under the composer | waiting | 200 |
+| `chat.stop` | Stop button, replaces Send | running, waiting, warning, subagents | 201 |
+| `chat.closedPlaceholder` | Closed composer | limit | 204 |
+| `chat.opensAt` | Hint of the closed composer | limit | 205 |
+| `status.ready` | Status pill | idle | 211 |
+| `status.running` | Status pill; a running subagent | running, warning, subagents | 212, 291 |
+| `status.done` | Status pill | done | 213 |
+| `status.stopped` | Status pill | stopped | 214 |
+| `status.waiting` | Status pill | waiting | 223 |
+| `status.error` | Status pill | error | 228 |
+| `status.limitReached` | Status pill | limit | 228 |
+| `status.noRun` | In place of the run time | idle | 216 |
+| `status.runTime` | Label of the run timer | all but idle | 216, 224, 230 |
+| `status.limit` | Label of the limit bar | all | 217, 225, 231 |
+| `status.used` | Limit value | all but warning | 218, 232, 233 |
+| `status.nearLimit` | Limit value near the limit | warning | 219 |
+| `status.resets` | Limit reset time | all | 220, 225, 234 |
+| `scene.title_*` | 3D view header, `{{count}}` objects | all | 257 |
+| `scene.empty` | Centre of the empty 3D view | idle | 258 |
+| `feed.tab` | Feed tab | all | 270 |
+| `feed.subagentsTab` | Subagents tab, followed by a count | all | 271 |
+| `feed.steps_*` | Step count above the feed | running, waiting, done, stopped, error, warning, limit | 272 |
+| `feed.empty` | Empty feed | idle | 274 |
+| `feed.now` | Mark on the current feed row | running, warning | 281 |
+| `feed.tools.addBox` | Action in a feed row (`add_box`); current step of a subagent | all but idle | 276-284, 291 |
+| `feed.tools.setMaterial` | Action in a feed row | all but idle | 277, 285 |
+| `feed.tools.transform` | Action in a feed row | all but idle | 279 |
+| `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |
+| `feed.stopped` | Feed row: the owner stopped the run | stopped | 286 |
+| `feed.error` | Feed row: the run failed | error | 287 |
+| `feed.limit` | Feed row: the limit was reached | limit | 288 |
+| `subagents.summary_*` | Count above the subagent list, `{{count}}` running and `{{queued}}` queued | subagents | 272 |
+| `subagents.queued` | Status of a queued subagent | subagents | 292 |
+| `subagents.startsAfter` | Step column of a queued subagent | subagents | 292 |
+
+New scene tools get a `feed.tools.*` key with the owner's approval when they are added (stage 4).
