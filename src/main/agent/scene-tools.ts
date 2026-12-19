@@ -1,4 +1,4 @@
-// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3), served in-process through the Agent SDK's MCP transport.
+// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3; group, ungroup and set_parent since 4.4), served in-process through the Agent SDK's MCP transport.
 // A tool call turns into a SceneAction, goes through the reducer and is announced as a scene event.
 
 import { randomUUID } from 'node:crypto'
@@ -17,7 +17,10 @@ import {
   emptyScene,
   findObjectByName,
   type Geometry,
+  type GroupObject,
+  isGroup,
   materialOf,
+  meshObjectSchema,
   planeGeometrySchema,
   primitiveKinds,
   restingHeight,
@@ -27,10 +30,11 @@ import {
   type SceneObject,
   SEGMENTS_MAX,
   SEGMENTS_MIN,
-  sceneObjectSchema,
   sphereGeometrySchema,
+  subtreeIds,
   torusGeometrySchema
 } from '../../shared/scene'
+import { vec, worldPosition } from '../../shared/transform'
 import { SCENE_SERVER } from './permissions'
 
 export interface SceneToolsDeps {
@@ -39,7 +43,7 @@ export interface SceneToolsDeps {
   initial?: SceneDocument
 }
 
-const object = sceneObjectSchema.shape
+const object = meshObjectSchema.shape
 const segmentsField = sphereGeometrySchema.shape.segments
   .optional()
   .describe(
@@ -132,8 +136,14 @@ const nameField = object.name.describe(
 
 const transformObjectShape = {
   name: nameField,
-  position: object.position.unwrap().optional().describe('New centre [x, y, z], world units'),
-  rotation: object.rotation.unwrap().optional().describe('New Euler XYZ in radians'),
+  position: object.position
+    .unwrap()
+    .optional()
+    .describe("New centre [x, y, z], world units, relative to the object's parent"),
+  rotation: object.rotation
+    .unwrap()
+    .optional()
+    .describe("New Euler XYZ in radians, relative to the object's parent"),
   scale: object.scale
     .unwrap()
     .optional()
@@ -213,8 +223,9 @@ export function createSceneTools({
 
   const transformObject = tool(
     'transform_object',
-    'Move, rotate or scale an object in the 3D scene. Values are absolute; a field left out keeps its value. ' +
-      "Rotation and scale are about the object's centre: an object resting on the grid sinks into it or lifts off unless you also set position.",
+    'Move, rotate or scale an object or a group in the 3D scene. Values are absolute and relative to its parent (list_objects shows it); a field left out keeps its value. ' +
+      "Rotation and scale are about the object's centre: an object resting on the grid sinks into it or lifts off unless you also set position. " +
+      'A group carries the objects inside it along.',
     transformObjectShape,
     async (args) => {
       if (!args.position && !args.rotation && !args.scale) {
@@ -236,29 +247,39 @@ export function createSceneTools({
 
   const removeObject = tool(
     'remove_object',
-    'Remove an object from the 3D scene.',
+    'Remove an object or a group from the 3D scene, with everything inside it. To keep what is inside a group, use ungroup.',
     { name: nameField },
     async (args) => {
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
+      const inside = subtreeIds(doc, target.id).size - 1
       const error = commit({ type: 'remove', id: target.id })
       if (error) return failure(error)
-      return text(`Removed "${target.name}".`)
+      if (inside === 0) return text(`Removed "${target.name}".`)
+      return text(
+        `Removed "${target.name}" and ${inside} ${inside === 1 ? 'object' : 'objects'} inside it.`
+      )
     }
   )
 
   const listObjects = tool(
     'list_objects',
-    'List the objects in the 3D scene with their shape, size, position, rotation, scale and colour.',
+    'List the objects and groups in the 3D scene with their shape, size, position, rotation, scale, colour and parent. ' +
+      'Position, rotation and scale are relative to the parent; an object without a parent sits in the scene itself.',
     {},
     async () => {
       if (doc.objects.length === 0) return text('The scene is empty.')
-      // Ids stay internal: the agent refers to objects by name.
-      // Objects saved before 4.3 have no material fields: show the defaults they are drawn with.
-      const objects = doc.objects.map(({ id: _id, ...rest }) => ({
-        ...rest,
-        ...materialOf({ id: _id, ...rest })
-      }))
+      const names = new Map(doc.objects.map((o) => [o.id, o.name]))
+      // Ids stay internal: the agent refers to objects, and to parents, by name.
+      const objects = doc.objects.map((o) => {
+        const { id: _id, parent, ...rest } = o
+        return {
+          ...rest,
+          // Objects saved before 4.3 have no material fields: show the defaults they are drawn with.
+          ...(isGroup(o) ? {} : materialOf(o)),
+          ...(parent !== undefined ? { parent: names.get(parent) } : {})
+        }
+      })
       return text(JSON.stringify(objects))
     }
   )
@@ -289,13 +310,134 @@ export function createSceneTools({
     }
   )
 
-  const tools = [addPrimitive, transformObject, removeObject, listObjects, setMaterial]
+  const group = tool(
+    'group',
+    'Put objects into a new group: an empty node with its own name that moves, rotates and scales them together. ' +
+      'The objects stay where they are. The group sits at the middle of their centres; it is placed inside their common parent when they share one.',
+    {
+      name: object.name.describe('Name of the new group, unique in the scene, e.g. "Wheel"'),
+      objects: z.array(nameField).min(1).describe('Names of the objects or groups to put into it')
+    },
+    async (args) => {
+      const members: SceneObject[] = []
+      for (const memberName of args.objects) {
+        const member = named(memberName)
+        if (typeof member === 'string') return failure(member)
+        if (members.some((m) => m.id === member.id)) {
+          return failure(`"${member.name}" is listed twice.`)
+        }
+        members.push(member)
+      }
+      for (const member of members) {
+        const outer = members.find((m) => m !== member && subtreeIds(doc, m.id).has(member.id))
+        if (outer) {
+          return failure(`"${member.name}" is inside "${outer.name}"; list only "${outer.name}".`)
+        }
+      }
+      const parents = new Set(members.map((m) => m.parent))
+      const shared = parents.size === 1 ? members[0]?.parent : undefined
+      // In the common parent the middle of the members' own positions; otherwise in the scene.
+      const centres = members.map((m) =>
+        parents.size === 1 ? m.position : worldPosition(doc.objects, m.id)
+      )
+      const sum = (axis: 0 | 1 | 2) =>
+        centres.reduce((total, c) => total + c[axis], 0) / centres.length
+      // Rounded: a mean of decimals carries float noise such as 0.48750000000000004.
+      const middle = vec(sum(0), sum(1), sum(2))
+      const created: GroupObject = {
+        id: newId(),
+        name: args.name,
+        kind: 'group',
+        position: middle,
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        ...(shared !== undefined ? { parent: shared } : {})
+      }
+      const error = commit({
+        type: 'batch',
+        actions: [
+          { type: 'add', object: created },
+          ...members.map((m) => ({ type: 'parent' as const, id: m.id, parent: created.id }))
+        ]
+      })
+      if (error) return failure(error)
+      return text(`Grouped ${members.length} into "${created.name}".`)
+    }
+  )
+
+  const ungroup = tool(
+    'ungroup',
+    "Dissolve a group: the objects inside it move up to the group's parent and stay where they are; the group is removed.",
+    { name: nameField.describe('Name of a group in the scene') },
+    async (args) => {
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      if (!isGroup(target)) return failure(`"${target.name}" is not a group.`)
+      const children = doc.objects.filter((o) => o.parent === target.id)
+      const error = commit({
+        type: 'batch',
+        actions: [
+          ...children.map((c) => ({
+            type: 'parent' as const,
+            id: c.id,
+            parent: target.parent ?? null
+          })),
+          { type: 'remove', id: target.id }
+        ]
+      })
+      if (error) return failure(error)
+      return text(`Ungrouped "${target.name}".`)
+    }
+  )
+
+  const setParent = tool(
+    'set_parent',
+    'Put an object or a group inside another object or group, or back into the scene itself. ' +
+      'It stays where it is; from then on it moves with its parent.',
+    {
+      name: nameField,
+      parent: nameField
+        .optional()
+        .describe('Name of the new parent; leave out to put the object back into the scene itself')
+    },
+    async (args) => {
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      let parent: SceneObject | null = null
+      if (args.parent !== undefined) {
+        const found = named(args.parent)
+        if (typeof found === 'string') return failure(found)
+        parent = found
+      }
+      const error = commit({ type: 'parent', id: target.id, parent: parent?.id ?? null })
+      if (error) return failure(error)
+      return text(
+        parent
+          ? `Put "${target.name}" into "${parent.name}".`
+          : `Put "${target.name}" into the scene itself.`
+      )
+    }
+  )
+
+  const tools = [
+    addPrimitive,
+    transformObject,
+    removeObject,
+    listObjects,
+    setMaterial,
+    group,
+    ungroup,
+    setParent
+  ]
   return {
     addPrimitive,
     transformObject,
     removeObject,
     listObjects,
     setMaterial,
+    group,
+    ungroup,
+    setParent,
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }

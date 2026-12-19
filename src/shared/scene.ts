@@ -1,7 +1,9 @@
 // Scene core (task 1.4): the scene as plain data and a pure reducer over scene actions.
-// No three.js here; the 3D view renders a SceneDocument, and agent tools produce SceneActions.
+// No three.js rendering here (only its math, in ./transform); the 3D view renders a SceneDocument,
+// and agent tools produce SceneActions.
 
 import { z } from 'zod'
+import { keepWorldUnder } from './transform'
 
 const finite = z.number().finite()
 const positive = finite.positive()
@@ -102,13 +104,16 @@ export function restingHeight(geometry: Geometry): number {
   }
 }
 
-export const sceneObjectSchema = z.strictObject({
+/** Id of the parent object (task 4.4); left out = the scene root. Transforms are relative to it. */
+const parentField = z.string().min(1).optional()
+
+export const meshObjectSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string().trim().min(1),
   geometry: geometrySchema,
-  /** world units */
+  /** world units, relative to the parent */
   position: vec3,
-  /** Euler angles in radians, XYZ order */
+  /** Euler angles in radians, XYZ order, relative to the parent */
   rotation: vec3,
   scale: z.tuple([positive, positive, positive]).readonly(),
   /** sRGB hex, e.g. #8a9a5b */
@@ -119,10 +124,30 @@ export const sceneObjectSchema = z.strictObject({
   /** 0 = dielectric, 1 = metal */
   metalness: unit.optional(),
   /** Faceted low-poly look: one normal per face */
-  flatShading: z.boolean().optional()
+  flatShading: z.boolean().optional(),
+  parent: parentField
 })
 
+/** An empty node with a name and a transform (owner, 4.4): its children move with it. */
+export const groupObjectSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().trim().min(1),
+  kind: z.literal('group'),
+  position: vec3,
+  rotation: vec3,
+  scale: z.tuple([positive, positive, positive]).readonly(),
+  parent: parentField
+})
+
+export const sceneObjectSchema = z.union([meshObjectSchema, groupObjectSchema])
+
+export type MeshObject = z.infer<typeof meshObjectSchema>
+export type GroupObject = z.infer<typeof groupObjectSchema>
 export type SceneObject = z.infer<typeof sceneObjectSchema>
+
+export function isGroup(object: SceneObject): object is GroupObject {
+  return 'kind' in object && object.kind === 'group'
+}
 
 /** Material defaults (owner, 4.3): rough, not metal, flat-shaded for the low-poly look. */
 export const DEFAULT_ROUGHNESS = 1
@@ -137,7 +162,7 @@ export interface Material {
 }
 
 /** The object's material with the defaults filled in. */
-export function materialOf(object: SceneObject): Material {
+export function materialOf(object: MeshObject): Material {
   return {
     color: object.color,
     roughness: object.roughness ?? DEFAULT_ROUGHNESS,
@@ -146,16 +171,47 @@ export function materialOf(object: SceneObject): Material {
   }
 }
 
-export const sceneDocumentSchema = z.strictObject({
-  /** Objects in the order they were added. */
-  objects: z.array(sceneObjectSchema).readonly()
-})
+/**
+ * What is wrong with the hierarchy, or null: every parent must be an object of the scene, and no
+ * object may be its own ancestor (task 4.4).
+ */
+export function hierarchyProblem(objects: readonly SceneObject[]): string | null {
+  const byId = new Map(objects.map((o) => [o.id, o]))
+  for (const object of objects) {
+    if (object.parent !== undefined && !byId.has(object.parent)) {
+      return `"${object.name}" has a parent that is not in the scene.`
+    }
+    const seen = new Set<string>()
+    let current: SceneObject | undefined = object
+    while (current?.parent !== undefined) {
+      if (seen.has(current.id)) return `"${object.name}" is inside itself.`
+      seen.add(current.id)
+      current = byId.get(current.parent)
+    }
+  }
+  return null
+}
+
+export const sceneDocumentSchema = z
+  .strictObject({
+    /** Objects in the order they were added. */
+    objects: z.array(sceneObjectSchema).readonly()
+  })
+  .superRefine((doc, ctx) => {
+    const problem = hierarchyProblem(doc.objects)
+    if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['objects'] })
+  })
 
 export type SceneDocument = z.infer<typeof sceneDocumentSchema>
 
 export type SceneAction =
   | { readonly type: 'add'; readonly object: SceneObject }
+  /** Removes the object and everything inside it (owner, 4.4). */
   | { readonly type: 'remove'; readonly id: string }
+  /** A new parent (null = the scene root); the object stays where it is in the scene (owner, 4.4). */
+  | { readonly type: 'parent'; readonly id: string; readonly parent: string | null }
+  /** Several actions applied in order, all or none (task 4.4). */
+  | { readonly type: 'batch'; readonly actions: readonly SceneAction[] }
   | {
       readonly type: 'transform'
       readonly id: string
@@ -206,6 +262,32 @@ function parseObject(object: SceneObject): SceneObject {
   return parsed.data
 }
 
+/** The ids of the object and of everything inside it. */
+export function subtreeIds(doc: SceneDocument, id: string): Set<string> {
+  const ids = new Set([id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const o of doc.objects) {
+      if (o.parent !== undefined && ids.has(o.parent) && !ids.has(o.id)) {
+        ids.add(o.id)
+        grew = true
+      }
+    }
+  }
+  return ids
+}
+
+function find(doc: SceneDocument, id: string): SceneObject {
+  const object = doc.objects.find((o) => o.id === id)
+  if (!object) throw new SceneActionError(`No object with id "${id}".`)
+  return object
+}
+
+function replace(doc: SceneDocument, next: SceneObject): SceneDocument {
+  return { ...doc, objects: doc.objects.map((o) => (o.id === next.id ? next : o)) }
+}
+
 /** Returns the next document; never mutates `doc`. Throws SceneActionError on an invalid action. */
 export function applySceneAction(doc: SceneDocument, action: SceneAction): SceneDocument {
   switch (action.type) {
@@ -219,36 +301,69 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
           `An object named "${object.name}" already exists; pick another name.`
         )
       }
+      if (object.parent !== undefined && !doc.objects.some((o) => o.id === object.parent)) {
+        throw new SceneActionError(`No object with id "${object.parent}".`)
+      }
       return { ...doc, objects: [...doc.objects, object] }
     }
     case 'transform': {
-      const current = doc.objects.find((o) => o.id === action.id)
-      if (!current) throw new SceneActionError(`No object with id "${action.id}".`)
-      const next = parseObject({
-        ...current,
-        ...(action.position ? { position: action.position } : {}),
-        ...(action.rotation ? { rotation: action.rotation } : {}),
-        ...(action.scale ? { scale: action.scale } : {})
-      })
-      return { ...doc, objects: doc.objects.map((o) => (o.id === action.id ? next : o)) }
+      const current = find(doc, action.id)
+      return replace(
+        doc,
+        parseObject({
+          ...current,
+          ...(action.position ? { position: action.position } : {}),
+          ...(action.rotation ? { rotation: action.rotation } : {}),
+          ...(action.scale ? { scale: action.scale } : {})
+        })
+      )
     }
     case 'material': {
-      const current = doc.objects.find((o) => o.id === action.id)
-      if (!current) throw new SceneActionError(`No object with id "${action.id}".`)
-      const next = parseObject({
-        ...current,
-        ...(action.color !== undefined ? { color: action.color } : {}),
-        ...(action.roughness !== undefined ? { roughness: action.roughness } : {}),
-        ...(action.metalness !== undefined ? { metalness: action.metalness } : {}),
-        ...(action.flatShading !== undefined ? { flatShading: action.flatShading } : {})
-      })
-      return { ...doc, objects: doc.objects.map((o) => (o.id === action.id ? next : o)) }
+      const current = find(doc, action.id)
+      if (isGroup(current)) {
+        throw new SceneActionError(
+          `"${current.name}" is a group and has no material; set the material of the objects in it.`
+        )
+      }
+      return replace(
+        doc,
+        parseObject({
+          ...current,
+          ...(action.color !== undefined ? { color: action.color } : {}),
+          ...(action.roughness !== undefined ? { roughness: action.roughness } : {}),
+          ...(action.metalness !== undefined ? { metalness: action.metalness } : {}),
+          ...(action.flatShading !== undefined ? { flatShading: action.flatShading } : {})
+        })
+      )
     }
     case 'remove': {
-      if (!doc.objects.some((o) => o.id === action.id)) {
-        throw new SceneActionError(`No object with id "${action.id}".`)
-      }
-      return { ...doc, objects: doc.objects.filter((o) => o.id !== action.id) }
+      find(doc, action.id)
+      const gone = subtreeIds(doc, action.id)
+      return { ...doc, objects: doc.objects.filter((o) => !gone.has(o.id)) }
     }
+    case 'parent': {
+      const current = find(doc, action.id)
+      if (action.parent !== null) {
+        const parent = find(doc, action.parent)
+        if (subtreeIds(doc, action.id).has(parent.id)) {
+          throw new SceneActionError(
+            parent.id === current.id
+              ? `"${current.name}" cannot be its own parent.`
+              : `"${parent.name}" is inside "${current.name}"; it cannot become its parent.`
+          )
+        }
+      }
+      const { parent: _old, ...rest } = current
+      return replace(
+        doc,
+        parseObject({
+          ...rest,
+          ...keepWorldUnder(doc.objects, action.id, action.parent),
+          ...(action.parent !== null ? { parent: action.parent } : {})
+        } as SceneObject)
+      )
+    }
+    case 'batch':
+      return action.actions.reduce(applySceneAction, doc)
   }
 }

@@ -62,6 +62,9 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.transform` | Action in a feed row (`transform_object` since 4.2) | all but idle | 279 |
 | `feed.tools.remove` | Action in a feed row (`remove_object`; approved in 4.2, no mockup icon) | all but idle | — |
 | `feed.tools.list` | Action in a feed row (`list_objects`; approved in 4.2, no mockup icon) | all but idle | — |
+| `feed.tools.group` | Action in a feed row (`group`; approved in 4.4, no mockup icon) | all but idle | — |
+| `feed.tools.ungroup` | Action in a feed row (`ungroup`; approved in 4.4, no mockup icon) | all but idle | — |
+| `feed.tools.setParent` | Action in a feed row (`set_parent`; approved in 4.4, no mockup icon) | all but idle | — |
 | `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |
 | `feed.stopped` | Feed row: the owner stopped the run | stopped | 286 |
 | `feed.error` | Feed row: a scene tool failed (not used until tool failures are reported) | error | 287 |

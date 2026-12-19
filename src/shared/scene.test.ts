@@ -4,15 +4,19 @@ import {
   emptyScene,
   findObjectByName,
   type Geometry,
+  type GroupObject,
+  isGroup,
+  type MeshObject,
   materialOf,
   minorSegments,
   restingHeight,
   SceneActionError,
   type SceneDocument,
-  type SceneObject
+  sceneDocumentSchema,
+  subtreeIds
 } from './scene'
 
-function box(id: string, overrides: Partial<SceneObject> = {}): SceneObject {
+function box(id: string, overrides: Partial<MeshObject> = {}): MeshObject {
   return {
     id,
     name: `Box ${id}`,
@@ -210,7 +214,7 @@ describe('primitives', () => {
     [{ kind: 'plane', width: 4, depth: 2 }, 0.01]
   ] as const)('adds a %o and rests it on the grid', (geometry: Geometry, y) => {
     const next = applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
-    expect(next.objects[0]?.geometry).toEqual(geometry)
+    expect((next.objects[0] as MeshObject | undefined)?.geometry).toEqual(geometry)
     expect(restingHeight(geometry)).toBeCloseTo(y)
   })
 
@@ -218,5 +222,113 @@ describe('primitives', () => {
     expect(minorSegments(12)).toBe(8)
     expect(minorSegments(3)).toBe(3)
     expect(minorSegments(64)).toBe(43)
+  })
+})
+
+function group(id: string, overrides: Partial<GroupObject> = {}): GroupObject {
+  return {
+    id,
+    name: `Group ${id}`,
+    kind: 'group',
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    ...overrides
+  }
+}
+
+describe('object hierarchy (4.4)', () => {
+  const doc: SceneDocument = {
+    objects: [
+      group('g', { position: [1, 0, 0] }),
+      box('a', { parent: 'g', position: [1, 0, 0] }),
+      box('b', { parent: 'a' }),
+      box('c', { position: [5, 1, 0] })
+    ]
+  }
+
+  it('accepts groups and parents in a saved document, and old documents without them', () => {
+    expect(sceneDocumentSchema.parse(doc)).toEqual(doc)
+    expect(sceneDocumentSchema.parse({ objects: [box('x')] })).toEqual({ objects: [box('x')] })
+  })
+
+  it('rejects a saved document with a missing parent or a loop', () => {
+    expect(sceneDocumentSchema.safeParse({ objects: [box('a', { parent: 'nope' })] }).success).toBe(
+      false
+    )
+    const loop = { objects: [box('a', { parent: 'b' }), box('b', { name: 'B', parent: 'a' })] }
+    expect(sceneDocumentSchema.safeParse(loop).success).toBe(false)
+  })
+
+  it('moves an object under a new parent and keeps it where it is', () => {
+    const next = applySceneAction(doc, { type: 'parent', id: 'c', parent: 'g' })
+    expect(next.objects[3]).toEqual({ ...box('c'), position: [4, 1, 0], parent: 'g' })
+  })
+
+  it('moves an object back to the scene root and keeps it where it is', () => {
+    const next = applySceneAction(doc, { type: 'parent', id: 'b', parent: null })
+    expect(next.objects[2]).toEqual(box('b', { position: [2, 1, 0] }))
+    expect(next.objects[2]).not.toHaveProperty('parent')
+  })
+
+  it('refuses a parent inside the object, or the object itself', () => {
+    expect(() => applySceneAction(doc, { type: 'parent', id: 'g', parent: 'b' })).toThrow(
+      '"Box b" is inside "Group g"; it cannot become its parent.'
+    )
+    expect(() => applySceneAction(doc, { type: 'parent', id: 'a', parent: 'a' })).toThrow(
+      '"Box a" cannot be its own parent.'
+    )
+    expect(() => applySceneAction(doc, { type: 'parent', id: 'a', parent: 'nope' })).toThrow(
+      SceneActionError
+    )
+  })
+
+  it('removes an object with everything inside it', () => {
+    expect(applySceneAction(doc, { type: 'remove', id: 'g' }).objects.map((o) => o.id)).toEqual([
+      'c'
+    ])
+    expect(applySceneAction(doc, { type: 'remove', id: 'a' }).objects.map((o) => o.id)).toEqual([
+      'g',
+      'c'
+    ])
+    expect([...subtreeIds(doc, 'g')]).toEqual(['g', 'a', 'b'])
+  })
+
+  it('refuses a material on a group', () => {
+    expect(() => applySceneAction(doc, { type: 'material', id: 'g', color: '#000000' })).toThrow(
+      '"Group g" is a group and has no material; set the material of the objects in it.'
+    )
+  })
+
+  it('refuses to add an object under a parent that is not in the scene', () => {
+    expect(() =>
+      applySceneAction(doc, { type: 'add', object: box('d', { parent: 'nope' }) })
+    ).toThrow('No object with id "nope".')
+  })
+
+  it('applies a batch in order, all or none', () => {
+    const next = applySceneAction(doc, {
+      type: 'batch',
+      actions: [
+        { type: 'add', object: group('h', { name: 'H' }) },
+        { type: 'parent', id: 'c', parent: 'h' }
+      ]
+    })
+    expect(next.objects.map((o) => [o.id, o.parent])).toContainEqual(['c', 'h'])
+    expect(() =>
+      applySceneAction(doc, {
+        type: 'batch',
+        actions: [
+          { type: 'add', object: group('h', { name: 'H' }) },
+          { type: 'parent', id: 'nope', parent: 'h' }
+        ]
+      })
+    ).toThrow(SceneActionError)
+    expect(doc.objects).toHaveLength(4)
+  })
+
+  it('tells a group from a mesh', () => {
+    expect(isGroup(group('g'))).toBe(true)
+    expect(isGroup(box('a'))).toBe(false)
   })
 })

@@ -5,7 +5,7 @@ import {
   CylinderGeometry,
   DoubleSide,
   FrontSide,
-  type Group,
+  Group,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -13,7 +13,14 @@ import {
   SphereGeometry,
   TorusGeometry
 } from 'three'
-import { type Geometry, materialOf, minorSegments, type SceneDocument } from '../../../shared/scene'
+import {
+  type Geometry,
+  isGroup,
+  type MeshObject,
+  materialOf,
+  minorSegments,
+  type SceneDocument
+} from '../../../shared/scene'
 
 export type SceneMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
@@ -62,58 +69,91 @@ function geometryKey(geometry: Geometry): string {
   return JSON.stringify(geometry)
 }
 
-function disposeMesh(mesh: SceneMesh): void {
-  mesh.geometry.dispose()
-  mesh.material.dispose()
+export function isSceneMesh(node: Object3D): node is SceneMesh {
+  return node instanceof Mesh
+}
+
+/** Frees the GPU resources of every mesh under `node`, the node included. */
+export function disposeTree(node: Object3D): void {
+  node.traverse((child) => {
+    if (isSceneMesh(child)) {
+      child.geometry.dispose()
+      child.material.dispose()
+    }
+  })
+}
+
+function updateMesh(mesh: SceneMesh, object: MeshObject): void {
+  if (mesh.geometry.userData.geometryKey !== geometryKey(object.geometry)) {
+    mesh.geometry.dispose()
+    mesh.geometry = buildGeometry(object.geometry)
+  }
+  // A plane has one face; it stays visible from below.
+  const side = object.geometry.kind === 'plane' ? DoubleSide : FrontSide
+  if (mesh.material.side !== side) {
+    mesh.material.side = side
+    mesh.material.needsUpdate = true
+  }
+  const material = materialOf(object)
+  mesh.material.color.set(material.color)
+  mesh.material.roughness = material.roughness
+  mesh.material.metalness = material.metalness
+  if (mesh.material.flatShading !== material.flatShading) {
+    // Compiled into the shader: three.js rebuilds it only after needsUpdate.
+    mesh.material.flatShading = material.flatShading
+    mesh.material.needsUpdate = true
+  }
 }
 
 /**
- * Makes the children of `root` match the document: one mesh per object, matched by object id.
- * Existing meshes are updated in place, so later tasks can animate changes; removed ones are disposed.
+ * Makes the tree under `root` match the document: one node per object (a mesh, or an empty Group
+ * for a group, task 4.4), matched by object id and placed under its parent's node.
+ * Existing nodes are updated in place, so later tasks can animate changes; removed ones are disposed.
  */
 export function syncScene(root: Group, doc: SceneDocument): void {
-  const wanted = new Set(doc.objects.map((o) => o.id))
-  const existing = new Map<unknown, SceneMesh>()
+  const wanted = new Map(doc.objects.map((o) => [o.id, o]))
+  const existing = new Map<string, Object3D>()
 
-  for (const child of [...root.children]) {
-    const mesh = child as SceneMesh
-    if (wanted.has(sceneId(mesh) as string)) {
-      existing.set(sceneId(mesh), mesh)
+  const nodes: Object3D[] = []
+  root.traverse((node) => {
+    if (node !== root && typeof sceneId(node) === 'string') nodes.push(node)
+  })
+  for (const node of nodes) {
+    const id = sceneId(node) as string
+    const object = wanted.get(id)
+    // An object never changes between mesh and group; a mismatch means a stale node.
+    if (object && isGroup(object) !== isSceneMesh(node)) {
+      existing.set(id, node)
     } else {
-      root.remove(mesh)
-      disposeMesh(mesh)
+      node.removeFromParent()
+      // Its own geometry only: children with a wanted id are reattached below.
+      if (isSceneMesh(node)) {
+        node.geometry.dispose()
+        node.material.dispose()
+      }
     }
   }
 
   for (const object of doc.objects) {
-    let mesh = existing.get(object.id)
-    if (!mesh) {
-      // Fog fades only the floor grid; the model keeps its true colours (task 3.8).
-      mesh = new Mesh(buildGeometry(object.geometry), new MeshStandardMaterial({ fog: false }))
-      mesh.userData.sceneId = object.id
-      root.add(mesh)
-    } else if (mesh.geometry.userData.geometryKey !== geometryKey(object.geometry)) {
-      mesh.geometry.dispose()
-      mesh.geometry = buildGeometry(object.geometry)
+    let node = existing.get(object.id)
+    if (!node) {
+      node = isGroup(object)
+        ? new Group()
+        : // Fog fades only the floor grid; the model keeps its true colours (task 3.8).
+          new Mesh(buildGeometry(object.geometry), new MeshStandardMaterial({ fog: false }))
+      node.userData.sceneId = object.id
+      existing.set(object.id, node)
     }
-    // A plane has one face; it stays visible from below.
-    const side = object.geometry.kind === 'plane' ? DoubleSide : FrontSide
-    if (mesh.material.side !== side) {
-      mesh.material.side = side
-      mesh.material.needsUpdate = true
-    }
-    mesh.name = object.name
-    mesh.position.set(...object.position)
-    mesh.rotation.set(...object.rotation)
-    mesh.scale.set(...object.scale)
-    const material = materialOf(object)
-    mesh.material.color.set(material.color)
-    mesh.material.roughness = material.roughness
-    mesh.material.metalness = material.metalness
-    if (mesh.material.flatShading !== material.flatShading) {
-      // Compiled into the shader: three.js rebuilds it only after needsUpdate.
-      mesh.material.flatShading = material.flatShading
-      mesh.material.needsUpdate = true
-    }
+    if (!isGroup(object)) updateMesh(node as SceneMesh, object)
+    node.name = object.name
+    node.position.set(...object.position)
+    node.rotation.set(...object.rotation)
+    node.scale.set(...object.scale)
+  }
+
+  for (const object of doc.objects) {
+    const node = existing.get(object.id) as Object3D
+    const parent = (object.parent !== undefined && existing.get(object.parent)) || root
+    if (node.parent !== parent) parent.add(node)
   }
 }

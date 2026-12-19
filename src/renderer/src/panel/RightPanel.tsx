@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { AgentStatus } from '../../../shared/ipc'
-import type { SceneDocument } from '../../../shared/scene'
+import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { AgentStore, FeedLine } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
 import { SceneView } from '../scene/SceneView'
@@ -81,7 +81,8 @@ export function PanelView({
     () => feedRows(lines, runFirstLineId, doneFirstLineId),
     [lines, runFirstLineId, doneFirstLineId]
   )
-  const count = scene.objects.length
+  // Groups are empty nodes (task 4.4): the title counts the shapes on screen.
+  const count = scene.objects.filter((o) => !isGroup(o)).length
   return (
     <>
       <StatusCard t={t} status={status} runMs={runMs} />

@@ -4,11 +4,11 @@
 import { Group } from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { SceneDocument } from '../../../shared/scene'
-import { type SceneMesh, syncScene } from './sync'
+import { disposeTree, syncScene } from './sync'
 
 /**
- * GLB bytes for the document: one top-level node per object, with translation, rotation and scale
- * (not a matrix). Uses FileReader, so it runs in the renderer, not in main.
+ * GLB bytes for the document: one node per object, nested as in the scene (groups are empty nodes,
+ * task 4.4), with translation, rotation and scale (not a matrix). Uses FileReader, so it runs in the renderer, not in main.
  */
 export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
   const root = new Group()
@@ -18,10 +18,6 @@ export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
     if (!(result instanceof ArrayBuffer)) throw new Error('GLTFExporter did not return GLB bytes')
     return new Uint8Array(result)
   } finally {
-    for (const child of root.children) {
-      const mesh = child as SceneMesh
-      mesh.geometry.dispose()
-      mesh.material.dispose()
-    }
+    disposeTree(root)
   }
 }

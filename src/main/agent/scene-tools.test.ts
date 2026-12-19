@@ -78,7 +78,7 @@ describe('add_primitive', () => {
     expect(result.isError).toBeUndefined()
     expect(result.content).toEqual([{ type: 'text', text: `Added ${stored.kind} "Part".` }])
     const [object] = tools.scene().objects
-    expect(object?.geometry).toEqual(stored)
+    expect(object && 'geometry' in object ? object.geometry : undefined).toEqual(stored)
     expect(object?.position).toEqual([0, y, 0])
   })
 
@@ -358,7 +358,10 @@ describe('the scene server', () => {
       tools.transformObject,
       tools.removeObject,
       tools.listObjects,
-      tools.setMaterial
+      tools.setMaterial,
+      tools.group,
+      tools.ungroup,
+      tools.setParent
     ].map((t) => `mcp__${SCENE_SERVER}__${t.name}`)
     expect(names).toEqual(SCENE_TOOL_NAMES)
   })
@@ -479,5 +482,194 @@ describe('set_material', () => {
     const { tools } = setup()
     const json = JSON.stringify(z.toJSONSchema(z.object(tools.setMaterial.inputSchema)))
     expect(json).not.toContain('readOnly')
+  })
+})
+
+/** A crate at [0, 1, 0], a lid at [0, 0.01, 0] and a post at [2, 1, 0], built through add_primitive. */
+async function threeParts() {
+  const { tools, events } = await built()
+  await tools.addPrimitive.handler({ ...box, name: 'Post', position: [2, 1, 0] }, undefined)
+  events.length = 0
+  return { tools, events }
+}
+
+function textOf(result: { content: readonly { type: string; text?: string }[] }) {
+  return result.content[0]?.text
+}
+
+function byName(tools: ReturnType<typeof createSceneTools>, name: string) {
+  return tools.scene().objects.find((o) => o.name === name)
+}
+
+describe('group', () => {
+  it('puts objects into a new group at the middle of their centres; they stay where they are', async () => {
+    const { tools, events } = await threeParts()
+    const result = await tools.group.handler(
+      { name: 'Chest', objects: ['crate', 'Post'] },
+      undefined
+    )
+
+    expect(result.isError).toBeUndefined()
+    expect(textOf(result)).toBe('Grouped 2 into "Chest".')
+    expect(byName(tools, 'Chest')).toEqual({
+      id: 'obj-4',
+      name: 'Chest',
+      kind: 'group',
+      position: [1, 1, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1]
+    })
+    expect(byName(tools, 'Crate')).toMatchObject({ parent: 'obj-4', position: [-1, 0, 0] })
+    expect(byName(tools, 'Post')).toMatchObject({ parent: 'obj-4', position: [1, 0, 0] })
+    expect(byName(tools, 'Lid')).not.toHaveProperty('parent')
+    // One scene event for the whole group.
+    expect(events).toHaveLength(1)
+  })
+
+  it('rounds the middle to 6 places', async () => {
+    const { tools } = setup()
+    await tools.addPrimitive.handler({ ...box, name: 'A', position: [0, 0.3, 0] }, undefined)
+    await tools.addPrimitive.handler({ ...box, name: 'B', position: [0, 0.675, 0] }, undefined)
+    await tools.group.handler({ name: 'G', objects: ['A', 'B'] }, undefined)
+    expect(byName(tools, 'G')?.position).toEqual([0, 0.4875, 0])
+  })
+
+  it('places the group inside the common parent of its objects', async () => {
+    const { tools } = await threeParts()
+    await tools.group.handler({ name: 'Chest', objects: ['Crate', 'Post'] }, undefined)
+    await tools.group.handler({ name: 'Body', objects: ['Crate'] }, undefined)
+    expect(byName(tools, 'Body')).toMatchObject({ parent: 'obj-4', position: [-1, 0, 0] })
+    expect(byName(tools, 'Crate')).toMatchObject({ parent: 'obj-5', position: [0, 0, 0] })
+  })
+
+  it('refuses unknown, repeated or nested objects and a taken name, changing nothing', async () => {
+    const { tools, events } = await threeParts()
+    await tools.group.handler({ name: 'Chest', objects: ['Crate'] }, undefined)
+    events.length = 0
+    const cases: [string[], string, string][] = [
+      [['Crate', 'Nope'], 'Box', 'No object named "Nope". Call list_objects to see the scene.'],
+      [['Lid', 'lid'], 'Box', '"Lid" is listed twice.'],
+      [['Chest', 'Crate'], 'Box', '"Crate" is inside "Chest"; list only "Chest".'],
+      [['Lid'], 'post', 'An object named "post" already exists; pick another name.']
+    ]
+    for (const [objects, name, message] of cases) {
+      const result = await tools.group.handler({ name, objects }, undefined)
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(message)
+    }
+    expect(events).toEqual([])
+    expect(tools.scene().objects).toHaveLength(4)
+  })
+})
+
+describe('ungroup', () => {
+  it("moves the objects up to the group's parent where they are and removes the group", async () => {
+    const { tools } = await threeParts()
+    await tools.group.handler({ name: 'Chest', objects: ['Crate', 'Post'] }, undefined)
+    await tools.group.handler({ name: 'Body', objects: ['Crate'] }, undefined)
+    await tools.transformObject.handler(
+      { name: 'Chest', position: [1, 2, 0], rotation: undefined, scale: undefined },
+      undefined
+    )
+    const result = await tools.ungroup.handler({ name: 'body' }, undefined)
+
+    expect(textOf(result)).toBe('Ungrouped "Body".')
+    expect(byName(tools, 'Body')).toBeUndefined()
+    expect(byName(tools, 'Crate')).toMatchObject({ parent: 'obj-4', position: [-1, 0, 0] })
+    await tools.ungroup.handler({ name: 'Chest' }, undefined)
+    expect(byName(tools, 'Crate')).toMatchObject({ position: [0, 2, 0] })
+    expect(byName(tools, 'Crate')).not.toHaveProperty('parent')
+  })
+
+  it('refuses an object that is not a group', async () => {
+    const { tools } = await threeParts()
+    const result = await tools.ungroup.handler({ name: 'Crate' }, undefined)
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe('"Crate" is not a group.')
+  })
+})
+
+describe('set_parent', () => {
+  it('puts an object inside another one and back into the scene, keeping it in place', async () => {
+    const { tools } = await threeParts()
+    const into = await tools.setParent.handler({ name: 'Lid', parent: 'Crate' }, undefined)
+    expect(textOf(into)).toBe('Put "Lid" into "Crate".')
+    expect(byName(tools, 'Lid')).toMatchObject({ parent: 'obj-1', position: [0, -0.99, 0] })
+
+    const out = await tools.setParent.handler({ name: 'Lid', parent: undefined }, undefined)
+    expect(textOf(out)).toBe('Put "Lid" into the scene itself.')
+    expect(byName(tools, 'Lid')).toMatchObject({ position: [0, 0.01, 0] })
+    expect(byName(tools, 'Lid')).not.toHaveProperty('parent')
+  })
+
+  it('carries children along when the parent moves', async () => {
+    const { tools } = await threeParts()
+    await tools.setParent.handler({ name: 'Lid', parent: 'Crate' }, undefined)
+    await tools.transformObject.handler(
+      { name: 'Crate', position: [0, 3, 0], rotation: undefined, scale: undefined },
+      undefined
+    )
+    await tools.setParent.handler({ name: 'Lid', parent: undefined }, undefined)
+    expect(byName(tools, 'Lid')).toMatchObject({ position: [0, 2.01, 0] })
+  })
+
+  it('refuses a loop and an unknown parent', async () => {
+    const { tools } = await threeParts()
+    await tools.setParent.handler({ name: 'Lid', parent: 'Crate' }, undefined)
+    const loop = await tools.setParent.handler({ name: 'Crate', parent: 'Lid' }, undefined)
+    expect(textOf(loop)).toBe('"Lid" is inside "Crate"; it cannot become its parent.')
+    const unknown = await tools.setParent.handler({ name: 'Crate', parent: 'Nope' }, undefined)
+    expect(unknown.isError).toBe(true)
+  })
+})
+
+describe('hierarchy in the other tools', () => {
+  it('removes a group with everything inside it', async () => {
+    const { tools } = await threeParts()
+    await tools.group.handler({ name: 'Chest', objects: ['Crate', 'Post'] }, undefined)
+    const result = await tools.removeObject.handler({ name: 'Chest' }, undefined)
+    expect(textOf(result)).toBe('Removed "Chest" and 2 objects inside it.')
+    expect(tools.scene().objects.map((o) => o.name)).toEqual(['Lid'])
+  })
+
+  it('lists groups and parents by name, without ids', async () => {
+    const { tools } = await threeParts()
+    await tools.group.handler({ name: 'Chest', objects: ['Post'] }, undefined)
+    const listed = JSON.parse(textOf(await tools.listObjects.handler({}, undefined)) ?? '[]')
+    expect(listed.find((o: { name: string }) => o.name === 'Chest')).toEqual({
+      name: 'Chest',
+      kind: 'group',
+      position: [2, 1, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1]
+    })
+    expect(listed.find((o: { name: string }) => o.name === 'Post')).toMatchObject({
+      parent: 'Chest',
+      position: [0, 0, 0],
+      roughness: 1
+    })
+    expect(JSON.stringify(listed)).not.toContain('obj-')
+  })
+
+  it('refuses set_material on a group', async () => {
+    const { tools } = await threeParts()
+    await tools.group.handler({ name: 'Chest', objects: ['Post'] }, undefined)
+    const result = await tools.setMaterial.handler(
+      {
+        name: 'Chest',
+        color: '#000000',
+        roughness: undefined,
+        metalness: undefined,
+        flatShading: undefined
+      },
+      undefined
+    )
+    expect(result.isError).toBe(true)
+  })
+
+  it('tells the model that transforms are relative to the parent', () => {
+    const { tools } = setup()
+    expect(tools.transformObject.description).toContain('relative to its parent')
+    expect(tools.listObjects.description).toContain('relative to the parent')
   })
 })
