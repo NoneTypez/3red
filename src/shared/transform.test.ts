@@ -59,4 +59,18 @@ describe('hierarchy math', () => {
     expect(t.position).toEqual([0.3, 0, 0])
     expect(Object.is(t.position[1], -0)).toBe(false)
   })
+
+  it('keeps the own rotation numbers when the rotation does not change relative to the parent', () => {
+    const nodes = [
+      node('g', { position: [1, 0, 0] }),
+      node('c', { position: [0, 0, 2], rotation: [0, Math.PI, 0], scale: [1, 2, 1] }),
+      node('d', { rotation: [0, 2, 0] })
+    ]
+    expect(keepWorldUnder(nodes, 'c', 'g')).toEqual({
+      position: [-1, 0, 2],
+      rotation: [0, Math.PI, 0],
+      scale: [1, 2, 1]
+    })
+    expect(keepWorldUnder(nodes, 'd', 'g').rotation).toEqual([0, 2, 0])
+  })
 })

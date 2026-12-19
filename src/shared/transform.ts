@@ -68,9 +68,16 @@ export function decompose(matrix: Matrix4): Transform {
   }
 }
 
+/** Rotations closer than this (1 - |q1 . q2|) count as the same: float noise only. */
+const SAME_ROTATION = 1e-9
+/** Scales closer than this on every axis count as the same. */
+const SAME_SCALE = 1e-9
+
 /**
  * The local transform that keeps the node where it is in the scene once `parent` (an id, or null
- * for the scene root) becomes its parent.
+ * for the scene root) becomes its parent. A rotation or scale that does not change relative to the
+ * parent keeps the node's own numbers: Euler angles rebuilt from a quaternion may differ, e.g.
+ * [0, PI, 0] comes back as [-PI, 0, -PI], and the agent then edits the wrong axis (review, 4.4).
  */
 export function keepWorldUnder(
   nodes: readonly HierarchyNode[],
@@ -78,8 +85,23 @@ export function keepWorldUnder(
   parent: string | null
 ): Transform {
   const world = worldMatrix(nodes, id)
-  if (parent === null) return decompose(world)
-  return decompose(worldMatrix(nodes, parent).invert().multiply(world))
+  const local = parent === null ? world : worldMatrix(nodes, parent).invert().multiply(world)
+  const next = decompose(local)
+  const node = nodes.find((n) => n.id === id)
+  if (!node) return next
+
+  const quaternion = new Quaternion()
+  local.decompose(new Vector3(), quaternion, new Vector3())
+  const own = new Quaternion().setFromEuler(new Euler(...node.rotation, 'XYZ'))
+  const sameRotation = 1 - Math.abs(quaternion.dot(own)) < SAME_ROTATION
+  const sameScale = next.scale.every(
+    (v, axis) => Math.abs(v - (node.scale[axis] ?? 0)) < SAME_SCALE
+  )
+  return {
+    position: next.position,
+    rotation: sameRotation ? node.rotation : next.rotation,
+    scale: sameScale ? node.scale : next.scale
+  }
 }
 
 /** The node's centre in scene space. */

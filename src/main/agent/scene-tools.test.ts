@@ -526,6 +526,16 @@ describe('group', () => {
     expect(events).toHaveLength(1)
   })
 
+  it('keeps the rotation numbers of a turned object it groups', async () => {
+    const { tools } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Chair', position: [0, 1, 0], rotation: [0, Math.PI, 0] },
+      undefined
+    )
+    await tools.group.handler({ name: 'Set', objects: ['Chair'] }, undefined)
+    expect(byName(tools, 'Chair')?.rotation).toEqual([0, Math.PI, 0])
+  })
+
   it('rounds the middle to 6 places', async () => {
     const { tools } = setup()
     await tools.addPrimitive.handler({ ...box, name: 'A', position: [0, 0.3, 0] }, undefined)
