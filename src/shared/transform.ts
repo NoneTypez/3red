@@ -76,12 +76,6 @@ const SAME_ROTATION = 1e-12
 /** Scales closer than this on every axis count as the same. */
 const SAME_SCALE = 1e-9
 
-/**
- * The local transform that keeps the node where it is in the scene once `parent` (an id, or null
- * for the scene root) becomes its parent. A rotation or scale that does not change relative to the
- * parent keeps the node's own numbers: Euler angles rebuilt from a quaternion may differ, e.g.
- * [0, PI, 0] comes back as [-PI, 0, -PI], and the agent then edits the wrong axis (review, 4.4).
- */
 /** An angle folded into [-PI, PI]. */
 function wrap(angle: number): number {
   return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))
@@ -106,6 +100,12 @@ function closestEuler(rotation: Euler, near: Vec3): Vec3 {
   return angleDistance(second, near) < angleDistance(first, near) ? second : first
 }
 
+/**
+ * The local transform that keeps the node where it is in the scene once `parent` (an id, or null
+ * for the scene root) becomes its parent. A rotation or scale that does not change relative to the
+ * parent keeps the node's own numbers: Euler angles rebuilt from a quaternion may differ, e.g.
+ * [0, PI, 0] comes back as [-PI, 0, -PI], and the agent then edits the wrong axis (review, 4.4).
+ */
 export function keepWorldUnder(
   nodes: readonly HierarchyNode[],
   id: string,
