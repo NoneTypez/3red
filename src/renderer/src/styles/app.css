@@ -25,15 +25,24 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
 
   --text-empty-title: 17px;
+  --text-empty-title--font-weight: 600;
   --text-brand: 16px;
+  --text-brand--font-weight: 600;
   --text-title: 15px;
+  --text-title--font-weight: 600;
   --text-body: 14px;
   --text-body--line-height: 1.45;
+  --text-body--font-weight: 400;
   --text-body-small: 13px;
+  --text-body-small--font-weight: 400;
   --text-label: 12px;
+  --text-label--font-weight: 500;
   --text-micro: 11px;
+  --text-micro--font-weight: 500;
 
-  --radius-r: 12px;
+  /* DESIGN.md `rounded.r` is named card here, because `rounded-r` is the Tailwind right-corners utility. */
+
+  --radius-card: 12px;
   --radius-composer: 16px;
   --radius-bubble: 14px;
   --radius-control: 10px;
@@ -50,6 +59,10 @@
   --spacing-lg: 20px;
   --spacing-xl: 24px;
   --spacing-chat: 32px;
+
+  /* The spacing names xs to xl would otherwise share the w and max-w utilities with the Tailwind
+     container sizes (max-w-md = 28rem). Switched off: a named size always means a DESIGN.md step. */
+  --container-*: initial;
 }
 
 @layer base {

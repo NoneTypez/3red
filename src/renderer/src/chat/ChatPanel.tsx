@@ -3,15 +3,26 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { AgentStore } from '../agent/store'
 
-/** Feed line colours by kind: tool calls muted and monospace, errors in the red text variant. */
+/** Feed line colours by kind: tool calls muted, errors in the red text variant (DESIGN.md: no mono). */
 const lineClasses = {
   text: 'text-text',
-  tool: 'font-mono text-text-muted',
+  tool: 'text-text-muted',
   error: 'font-semibold text-red-text'
 } as const
 
-/** Send and Stop share the DESIGN.md button shape: 34 px high, 14 px side padding, control radius. */
-const buttonClasses = 'h-8.5 rounded-control border-none px-3.5'
+/**
+ * Send and Stop share the DESIGN.md button shape (mockup B `.act`): 34 px high, 14 px side
+ * padding, control radius, 1 px border, weight 500, colour transitions of .15 s.
+ */
+const buttonClasses =
+  'flex h-8.5 flex-none items-center gap-sm rounded-control border px-3.5 font-medium transition-colors duration-150 ease-[ease-out] motion-reduce:transition-none'
+
+/** Send: indigo fill and border; disabled is transparent with a hairline border, muted, weight 400. */
+const sendClasses =
+  'border-indigo bg-indigo text-indigo-ink enabled:hover:bg-indigo-hover disabled:cursor-not-allowed disabled:border-hairline disabled:bg-transparent disabled:font-normal disabled:text-text-muted'
+
+/** Stop: red tint at .12 with a .45 border, red text; hover raises the tint to .2. */
+const stopClasses = 'border-red/45 bg-red/12 text-red-text enabled:hover:bg-red/20'
 
 const statusKeys = {
   running: 'status.running',
@@ -86,8 +97,10 @@ export function ChatPanel({
             type="button"
             disabled={stopping}
             onClick={() => void store.getState().stop(stopRun)}
-            className={`${buttonClasses} bg-red/12 text-red-text enabled:hover:bg-red/20`}
+            className={`${buttonClasses} ${stopClasses}`}
           >
+            {/* DESIGN.md: a 10 px red square with a 2 px radius before the label. */}
+            <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-red" />
             {t('chat.stop')}
           </button>
         ) : (
@@ -95,7 +108,7 @@ export function ChatPanel({
             key="send"
             type="submit"
             disabled={!draft.trim()}
-            className={`${buttonClasses} bg-indigo text-indigo-ink enabled:hover:bg-indigo-hover disabled:bg-transparent disabled:text-text-muted`}
+            className={`${buttonClasses} ${sendClasses}`}
           >
             {t('chat.send')}
           </button>
