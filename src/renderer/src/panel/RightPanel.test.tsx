@@ -58,6 +58,13 @@ describe('right panel', () => {
     expect(html.includes('bg-red-card')).toBe(status === 'error')
   })
 
+  it('draws the Done check at 12 px, as in the mockup', () => {
+    const svg =
+      card(panel({ status: 'done', runMs: 1_000 }), 'status').match(/<svg[^>]*>/)?.[0] ?? ''
+    expect(svg).toContain('size-3')
+    expect(svg).not.toContain('size-4')
+  })
+
   it('counts the scene objects and drops the empty text once there are any', () => {
     const one: SceneDocument = { objects: [box('a')] }
     expect(card(panel({ scene: one }), 'scene')).toContain('Scene · 1 object<')
@@ -103,7 +110,9 @@ describe('right panel', () => {
     expect(html).toContain(`data-row="stopped"`)
     expect(html).toContain(en.feed.stopped)
     expect(html).toContain(`data-row="failed"`)
-    expect(html).toContain(en.feed.error)
+    expect(html).toContain(en.feed.runFailed)
+    // A run fails without any scene tool too (not logged in, network): no tool blame.
+    expect(html).not.toContain(en.feed.error)
     expect(html).not.toContain('Boom')
     expect(html).not.toContain('aria-current')
   })

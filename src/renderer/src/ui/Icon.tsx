@@ -1,12 +1,23 @@
 import type { ReactNode } from 'react'
 
-/** A mockup B line icon: 16 px, stroke 1.6, round caps and joins. */
-export function Icon({ children, className = '' }: { children: ReactNode; className?: string }) {
+/**
+ * A mockup B line icon: 16 px unless `size` says otherwise (one size class only, as Tailwind's
+ * order, not the class order, decides between two), stroke 1.6, round caps and joins.
+ */
+export function Icon({
+  children,
+  className = '',
+  size = 'size-4'
+}: {
+  children: ReactNode
+  className?: string
+  size?: 'size-3' | 'size-4'
+}) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 16 16"
-      className={`size-4 flex-none fill-none stroke-current stroke-[1.6] [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
+      className={`${size} flex-none fill-none stroke-current stroke-[1.6] [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
     >
       {children}
     </svg>
@@ -55,9 +66,9 @@ export function SquareIcon({ className }: { className?: string }) {
   )
 }
 
-export function CheckIcon({ className }: { className?: string }) {
+export function CheckIcon({ className, size }: { className?: string; size?: 'size-3' | 'size-4' }) {
   return (
-    <Icon className={className}>
+    <Icon className={className} size={size}>
       <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
     </Icon>
   )

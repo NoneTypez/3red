@@ -120,7 +120,7 @@ function StatusCard({
         className={`inline-flex h-6 items-center gap-1.5 rounded-card px-2.5 text-label ${pillStyles[status]}`}
       >
         {status === 'done' ? (
-          <CheckIcon className="size-3" />
+          <CheckIcon size="size-3" />
         ) : (
           <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
         )}
@@ -201,7 +201,7 @@ function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boo
       <li data-row="failed" className={`${base} bg-red/10 text-red-text`}>
         {time}
         <AlertIcon />
-        <span>{t('feed.error')}</span>
+        <span>{t('feed.runFailed')}</span>
       </li>
     )
   return (
