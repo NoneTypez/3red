@@ -68,8 +68,11 @@ export function decompose(matrix: Matrix4): Transform {
   }
 }
 
-/** Rotations closer than this (1 - |q1 . q2|) count as the same: float noise only. */
-const SAME_ROTATION = 1e-9
+/**
+ * Rotations closer than this (1 - |q1 . q2|) count as the same: about 2.8e-6 rad, well under the
+ * 6-place rounding, while float noise stays near 1e-16 (review, 4.4).
+ */
+const SAME_ROTATION = 1e-12
 /** Scales closer than this on every axis count as the same. */
 const SAME_SCALE = 1e-9
 
@@ -79,6 +82,30 @@ const SAME_SCALE = 1e-9
  * parent keeps the node's own numbers: Euler angles rebuilt from a quaternion may differ, e.g.
  * [0, PI, 0] comes back as [-PI, 0, -PI], and the agent then edits the wrong axis (review, 4.4).
  */
+/** An angle folded into [-PI, PI]. */
+function wrap(angle: number): number {
+  return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))
+}
+
+/** How far apart two Euler triples are, each angle compared modulo a full turn. */
+function angleDistance(a: Vec3, b: Vec3): number {
+  return a.reduce((sum, v, axis) => sum + Math.abs(wrap(v - (b[axis] ?? 0))), 0)
+}
+
+/**
+ * Of the two XYZ Euler triples for the same rotation, [x, y, z] and [x + PI, PI - y, z + PI], the
+ * one closer to `near`: [0, 2.14, 0] stays that way instead of [-PI, 1, -PI] (review, 4.4).
+ */
+function closestEuler(rotation: Euler, near: Vec3): Vec3 {
+  const first = vec(rotation.x, rotation.y, rotation.z)
+  const second = vec(
+    wrap(rotation.x + Math.PI),
+    wrap(Math.PI - rotation.y),
+    wrap(rotation.z + Math.PI)
+  )
+  return angleDistance(second, near) < angleDistance(first, near) ? second : first
+}
+
 export function keepWorldUnder(
   nodes: readonly HierarchyNode[],
   id: string,
@@ -99,7 +126,9 @@ export function keepWorldUnder(
   )
   return {
     position: next.position,
-    rotation: sameRotation ? node.rotation : next.rotation,
+    rotation: sameRotation
+      ? node.rotation
+      : closestEuler(new Euler().setFromQuaternion(quaternion, 'XYZ'), node.rotation),
     scale: sameScale ? node.scale : next.scale
   }
 }

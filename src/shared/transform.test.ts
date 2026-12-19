@@ -73,4 +73,17 @@ describe('hierarchy math', () => {
     })
     expect(keepWorldUnder(nodes, 'd', 'g').rotation).toEqual([0, 2, 0])
   })
+
+  it('picks the Euler triple closest to the old one when the rotation changes', () => {
+    const nodes = [node('g', { rotation: [0, 1, 0] }), node('c', { rotation: [0, Math.PI, 0] })]
+    const [x, y, z] = keepWorldUnder(nodes, 'c', 'g').rotation
+    expect(x).toBe(0)
+    expect(y).toBeCloseTo(Math.PI - 1, 6)
+    expect(z).toBe(0)
+  })
+
+  it('takes a small real turn of the parent into account', () => {
+    const nodes = [node('g', { rotation: [0, 1e-4, 0] }), node('c', { rotation: [0, 0.5, 0] })]
+    expect(keepWorldUnder(nodes, 'c', 'g').rotation[1]).toBeCloseTo(0.5 - 1e-4, 6)
+  })
 })
