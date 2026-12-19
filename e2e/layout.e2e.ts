@@ -33,6 +33,10 @@ test('the header button and Cmd+\\ hide and show the sidebar; the panel takes it
   try {
     const toggle = page.locator('[data-region="chat"] header button')
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    // The tooltip is the approved dictionary text alone, the same as the accessible label.
+    const label = await toggle.getAttribute('aria-label')
+    expect(label).toBeTruthy()
+    await expect(toggle).toHaveAttribute('title', label ?? '')
 
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
