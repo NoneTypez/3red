@@ -20,6 +20,9 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   const scene = useStore(store, (state) => state.scene)
   const runStartedAt = useStore(store, (state) => state.runStartedAt)
   const runFirstLineId = useStore(store, (state) => state.runFirstLineId)
+  const doneFirstLineId = useStore(store, (state) =>
+    state.status === 'done' ? state.lastRunFirstLineId : null
+  )
   const lastRunMs = useStore(store, (state) => state.lastRunMs)
   const runMs = useRunTime(runStartedAt, lastRunMs)
   return (
@@ -30,6 +33,7 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       scene={scene}
       lines={lines}
       runFirstLineId={runFirstLineId}
+      doneFirstLineId={doneFirstLineId}
     />
   )
 }
@@ -54,11 +58,24 @@ export interface PanelViewProps {
   scene: SceneDocument
   lines: readonly FeedLine[]
   runFirstLineId: number | null
+  /** The first line id of the run that ended done, whose last step is marked; null otherwise. */
+  doneFirstLineId?: number | null
 }
 
 /** The panel as a pure view of its props. */
-export function PanelView({ t, status, runMs, scene, lines, runFirstLineId }: PanelViewProps) {
-  const rows = useMemo(() => feedRows(lines, runFirstLineId), [lines, runFirstLineId])
+export function PanelView({
+  t,
+  status,
+  runMs,
+  scene,
+  lines,
+  runFirstLineId,
+  doneFirstLineId = null
+}: PanelViewProps) {
+  const rows = useMemo(
+    () => feedRows(lines, runFirstLineId, doneFirstLineId),
+    [lines, runFirstLineId, doneFirstLineId]
+  )
   const count = scene.objects.length
   return (
     <>
@@ -208,7 +225,14 @@ function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boo
     <li
       data-row="tool"
       aria-current={row.current ? 'step' : undefined}
-      className={`${base} ${row.current ? 'bg-indigo/12 text-text' : 'text-text-muted'}`}
+      data-last={row.last || undefined}
+      className={`${base} ${
+        row.current
+          ? 'bg-indigo/12 text-text'
+          : row.last
+            ? 'bg-surface-raised text-text'
+            : 'text-text-muted'
+      }`}
     >
       {time}
       <ToolIcon icon={row.tool?.icon} className={row.current ? 'text-indigo' : ''} />

@@ -36,6 +36,8 @@ export interface AgentState {
   runStartedAt: number | null
   /** The id the first line of the current run gets or got; null outside a run. */
   runFirstLineId: number | null
+  /** runFirstLineId of the last finished run in this chat; null before any. */
+  lastRunFirstLineId: number | null
   /** How long the last finished run took, in milliseconds; null before any run in this chat. */
   lastRunMs: number | null
   /** Applies one agent event from the main process. */
@@ -96,7 +98,12 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       if (runMs === undefined) return
       const errors = runErrors
       runErrors = []
-      set({ runStartedAt: null, runFirstLineId: null, lastRunMs: runMs })
+      set((state) => ({
+        runStartedAt: null,
+        runFirstLineId: null,
+        lastRunFirstLineId: state.runFirstLineId,
+        lastRunMs: runMs
+      }))
       const reason = status === 'error' ? errors.pop() : undefined
       for (const message of errors) addLine('error', message)
       if (status === 'stopped') addLine('stopped', '', { runMs })
@@ -112,6 +119,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       stopping: false,
       runStartedAt: null,
       runFirstLineId: null,
+      lastRunFirstLineId: null,
       lastRunMs: null,
       apply(event) {
         switch (event.type) {
@@ -146,7 +154,12 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             set((state) =>
               state.status === 'running'
                 ? {}
-                : { status: 'idle' as const, stopping: false, lastRunMs: null }
+                : {
+                    status: 'idle' as const,
+                    stopping: false,
+                    lastRunMs: null,
+                    lastRunFirstLineId: null
+                  }
             )
             set({
               conversationId: event.id,

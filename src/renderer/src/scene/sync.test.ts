@@ -35,6 +35,8 @@ describe('syncScene', () => {
     expect(mesh.rotation.y).toBeCloseTo(Math.PI / 2)
     expect(mesh.scale.toArray()).toEqual([1, 1, 2])
     expect(mesh.material.color.getHexString()).toBe('ff0000')
+    // Only the floor grid fades into the fog; the model keeps its colours.
+    expect(mesh.material.fog).toBe(false)
   })
 
   it('keeps the same mesh when an object changes and updates it', () => {

@@ -97,6 +97,23 @@ describe('right panel', () => {
     expect(html).toMatch(/aria-current="step"[\s\S]*0:41[\s\S]*current<\/span>/)
   })
 
+  it('marks the last step of a done run with the raised row', () => {
+    const html = card(
+      panel({
+        status: 'done',
+        doneFirstLineId: 0,
+        lines: [
+          { id: 0, kind: 'tool', text: 'mcp__scene__add_box', runMs: 1_000, target: 'Lid' },
+          { id: 1, kind: 'tool', text: 'mcp__scene__add_box', runMs: 2_000, target: 'Lock' }
+        ]
+      }),
+      'feed'
+    )
+    expect(html.match(/data-last="true"/g)).toHaveLength(1)
+    expect(html).toMatch(/data-last="true" class="[^"]*bg-surface-raised[^"]*"[\s\S]*Lock/)
+    expect(html).not.toContain('aria-current')
+  })
+
   it('shows the end of a stopped or failed run as its own row', () => {
     const html = card(
       panel({

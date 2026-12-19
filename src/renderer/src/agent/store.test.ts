@@ -76,11 +76,12 @@ describe('agent store', () => {
       expect(store.getState()).toMatchObject({
         runStartedAt: null,
         runFirstLineId: null,
+        lastRunFirstLineId: 1,
         lastRunMs: 69_000
       })
       // Another chat has no run time of its own yet.
       apply({ type: 'conversation', id: 'b0000000-0000-4000-8000-000000000000', messages: [] })
-      expect(store.getState().lastRunMs).toBeNull()
+      expect(store.getState()).toMatchObject({ lastRunMs: null, lastRunFirstLineId: null })
     })
 
     it('adds a stopped line with the run time', () => {
