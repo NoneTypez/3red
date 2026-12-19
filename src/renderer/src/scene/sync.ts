@@ -42,7 +42,8 @@ export function syncScene(root: Group, doc: SceneDocument): void {
   for (const object of doc.objects) {
     let mesh = existing.get(object.id)
     if (!mesh) {
-      mesh = new Mesh(boxGeometry(object), new MeshStandardMaterial())
+      // Fog fades only the floor grid; the model keeps its true colours (task 3.8).
+      mesh = new Mesh(boxGeometry(object), new MeshStandardMaterial({ fog: false }))
       mesh.userData.sceneId = object.id
       root.add(mesh)
     } else if (!sameSize(mesh, object)) {

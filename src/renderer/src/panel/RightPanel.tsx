@@ -18,8 +18,12 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
   const scene = useStore(store, (state) => state.scene)
+  const conversationId = useStore(store, (state) => state.conversationId)
   const runStartedAt = useStore(store, (state) => state.runStartedAt)
   const runFirstLineId = useStore(store, (state) => state.runFirstLineId)
+  const doneFirstLineId = useStore(store, (state) =>
+    state.status === 'done' ? state.lastRunFirstLineId : null
+  )
   const lastRunMs = useStore(store, (state) => state.lastRunMs)
   const runMs = useRunTime(runStartedAt, lastRunMs)
   return (
@@ -28,8 +32,10 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       status={status}
       runMs={runMs}
       scene={scene}
+      conversationId={conversationId}
       lines={lines}
       runFirstLineId={runFirstLineId}
+      doneFirstLineId={doneFirstLineId}
     />
   )
 }
@@ -52,13 +58,29 @@ export interface PanelViewProps {
   /** The run time to show; null when there is none (no run yet in this chat). */
   runMs: number | null
   scene: SceneDocument
+  /** The open conversation; a new one gets a freshly framed view. */
+  conversationId?: string | null
   lines: readonly FeedLine[]
   runFirstLineId: number | null
+  /** The first line id of the run that ended done, whose last step is marked; null otherwise. */
+  doneFirstLineId?: number | null
 }
 
 /** The panel as a pure view of its props. */
-export function PanelView({ t, status, runMs, scene, lines, runFirstLineId }: PanelViewProps) {
-  const rows = useMemo(() => feedRows(lines, runFirstLineId), [lines, runFirstLineId])
+export function PanelView({
+  t,
+  status,
+  runMs,
+  scene,
+  conversationId = null,
+  lines,
+  runFirstLineId,
+  doneFirstLineId = null
+}: PanelViewProps) {
+  const rows = useMemo(
+    () => feedRows(lines, runFirstLineId, doneFirstLineId),
+    [lines, runFirstLineId, doneFirstLineId]
+  )
   const count = scene.objects.length
   return (
     <>
@@ -67,7 +89,7 @@ export function PanelView({ t, status, runMs, scene, lines, runFirstLineId }: Pa
         data-card="scene"
         className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-hairline bg-viewport"
       >
-        <SceneView document={scene} label={t('scene.label')} />
+        <SceneView document={scene} viewKey={conversationId} label={t('scene.label')} />
         <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
           {t('scene.title', { count })}
         </span>
@@ -208,7 +230,14 @@ function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boo
     <li
       data-row="tool"
       aria-current={row.current ? 'step' : undefined}
-      className={`${base} ${row.current ? 'bg-indigo/12 text-text' : 'text-text-muted'}`}
+      data-last={row.last || undefined}
+      className={`${base} ${
+        row.current
+          ? 'bg-indigo/12 text-text'
+          : row.last
+            ? 'bg-surface-raised text-text'
+            : 'text-text-muted'
+      }`}
     >
       {time}
       <ToolIcon icon={row.tool?.icon} className={row.current ? 'text-indigo' : ''} />

@@ -1,11 +1,15 @@
 import {
+  Box3,
   Color,
   DirectionalLight,
+  Fog,
   GridHelper,
   Group,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
+  Sphere,
+  Vector3,
   WebGLRenderer
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -14,6 +18,8 @@ import { syncScene } from './sync'
 
 export interface SceneView {
   setDocument(doc: SceneDocument): void
+  /** Forget the owner's camera move and frame the current model again (a new conversation). */
+  resetView(): void
   dispose(): void
 }
 
@@ -27,6 +33,60 @@ export const sceneColors = {
   gridLine: '#2b2d31'
 } as const
 
+/** Where the camera looks from before any framing: above and to the front right. */
+const DEFAULT_POSITION = new Vector3(6, 5, 8)
+/**
+ * Framed objects take about half the view, as the chest in mockup B (its bounding sphere spans
+ * 1 / FRAME_MARGIN of the narrower field of view). Tuned by eye against the mockup.
+ */
+const FRAME_MARGIN = 1.6
+/** Smallest framed radius, so one tiny object does not fill the view. */
+const MIN_RADIUS = 0.5
+
+/**
+ * Camera distance that fits a sphere of `radius` with FRAME_MARGIN to spare, for a vertical
+ * field of view `fovDegrees` and an `aspect` (width / height); the narrower axis decides.
+ */
+export function frameDistance(radius: number, fovDegrees: number, aspect: number): number {
+  const vertical = (fovDegrees * Math.PI) / 360
+  const horizontal = Math.atan(Math.tan(vertical) * aspect)
+  const half = Math.min(vertical, horizontal)
+  return (Math.max(radius, MIN_RADIUS) * FRAME_MARGIN) / Math.sin(half)
+}
+
+/**
+ * Fog range for a camera `distance` from its target: the floor grid fades out towards the
+ * horizon, as in mockup B (objects ignore fog, see sync.ts).
+ */
+export function fogRange(distance: number): { near: number; far: number } {
+  return { near: distance * 0.8, far: distance * 2 }
+}
+
+/** What the camera does after a change: default view, fit the model, or keep the owner's view. */
+export type FrameMode = 'default' | 'fit' | 'keep'
+
+/**
+ * Camera framing rules (task 3.8): the view frames the model on each change until the owner moves
+ * it; a scene that becomes empty or a reset (a new conversation) hands the view back.
+ */
+export function createFraming() {
+  let ownView = false
+  return {
+    userMoved() {
+      ownView = true
+    },
+    reset() {
+      ownView = false
+    },
+    /** Decide after a scene change (`sceneChange`) or a resize of a scene that is `empty` or not. */
+    next(empty: boolean, sceneChange: boolean): FrameMode {
+      if (empty && sceneChange) ownView = false
+      if (ownView) return 'keep'
+      return empty ? 'default' : 'fit'
+    }
+  }
+}
+
 /** The 3D view (task 1.5): renderer, camera, lights, grid and orbit controls on the given canvas. */
 export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   const renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -34,11 +94,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
 
   const scene = new Scene()
   scene.background = new Color(sceneColors.background)
+  // The grid fades into the viewport tone towards the horizon, as the floor in mockup B.
+  const fog = new Fog(sceneColors.background)
+  scene.fog = fog
 
   const camera = new PerspectiveCamera(50, 1, 0.1, 1000)
-  camera.position.set(6, 5, 8)
+  camera.position.copy(DEFAULT_POSITION)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
+  const framing = createFraming()
+  controls.addEventListener('start', () => framing.userMoved())
 
   const sun = new DirectionalLight(0xffffff, 2)
   sun.position.set(5, 10, 7)
@@ -54,18 +119,45 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
+    frame(false)
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
 
+  // Hoisted: resize calls it before this line runs.
+  function frame(sceneChange: boolean) {
+    const mode = framing.next(objects.children.length === 0, sceneChange)
+    if (mode === 'keep') return
+    if (mode === 'default') {
+      controls.target.set(0, 0, 0)
+      camera.position.copy(DEFAULT_POSITION)
+      return
+    }
+    const sphere = new Box3().setFromObject(objects).getBoundingSphere(new Sphere())
+    const direction = camera.position.clone().sub(controls.target).normalize()
+    const distance = frameDistance(sphere.radius, camera.fov, camera.aspect)
+    controls.target.copy(sphere.center)
+    camera.position.copy(sphere.center).addScaledVector(direction, distance)
+  }
+
   renderer.setAnimationLoop(() => {
     controls.update()
+    const { near, far } = fogRange(camera.position.distanceTo(controls.target))
+    fog.near = near
+    fog.far = far
     renderer.render(scene, camera)
   })
 
   return {
-    setDocument: (doc) => syncScene(objects, doc),
+    setDocument(doc) {
+      syncScene(objects, doc)
+      frame(true)
+    },
+    resetView() {
+      framing.reset()
+      frame(false)
+    },
     dispose() {
       renderer.setAnimationLoop(null)
       observer.disconnect()

@@ -56,6 +56,21 @@ describe('feed rows', () => {
     ])
   })
 
+  it('marks the last tool of a run that ended done', () => {
+    const lines = [line(0, 'tool', 'mcp__scene__add_box'), line(1, 'tool', 'mcp__scene__add_box')]
+    const last = (doneFirstLineId: number | null, all = lines) =>
+      feedRows(all, null, doneFirstLineId).map((row) => row.kind === 'tool' && row.last)
+    expect(last(0)).toEqual([false, true])
+    expect(last(1)).toEqual([false, true])
+    // Not done, or the done run had no tool: its last row is an earlier run's step.
+    expect(last(null)).toEqual([false, false])
+    expect(last(2)).toEqual([false, false])
+    expect(feedRows(lines, 0, null).map((row) => row.kind === 'tool' && row.last)).toEqual([
+      false,
+      false
+    ])
+  })
+
   it('marks the last tool of the running run as the current step', () => {
     const lines = [line(0, 'tool', 'mcp__scene__add_box'), line(1, 'tool', 'mcp__scene__add_box')]
     const current = (runFirstLineId: number | null, all = lines) =>

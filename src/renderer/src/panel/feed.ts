@@ -22,15 +22,22 @@ export type FeedRow =
       target?: string
       /** The step the running agent is on: the last row, when it is a tool of the running run. */
       current: boolean
+      /** The last step of a run that is done: the last row, when it is a tool of that run. */
+      last: boolean
     }
   | { id: number; kind: 'stopped'; runMs?: number }
   | { id: number; kind: 'failed'; runMs?: number }
 
 /**
  * The feed rows for the store lines: tool calls and the stopped / failed end of a run.
- * `runFirstLineId` is the first line id of the running run, null when no run goes on.
+ * `runFirstLineId` is the first line id of the running run, null when no run goes on;
+ * `doneFirstLineId` the first line id of the run that just ended done, null otherwise.
  */
-export function feedRows(lines: readonly FeedLine[], runFirstLineId: number | null): FeedRow[] {
+export function feedRows(
+  lines: readonly FeedLine[],
+  runFirstLineId: number | null,
+  doneFirstLineId: number | null = null
+): FeedRow[] {
   const rows: FeedRow[] = []
   for (const line of lines) {
     if (line.kind === 'tool') {
@@ -44,7 +51,8 @@ export function feedRows(lines: readonly FeedLine[], runFirstLineId: number | nu
         tool,
         name: line.text,
         target: line.target,
-        current: false
+        current: false,
+        last: false
       })
     } else if (line.kind === 'stopped' || line.kind === 'failed') {
       rows.push(
@@ -57,5 +65,7 @@ export function feedRows(lines: readonly FeedLine[], runFirstLineId: number | nu
   const last = rows.at(-1)
   if (runFirstLineId !== null && last?.kind === 'tool' && last.id >= runFirstLineId)
     last.current = true
+  if (doneFirstLineId !== null && last?.kind === 'tool' && last.id >= doneFirstLineId)
+    last.last = true
   return rows
 }
