@@ -9,6 +9,7 @@ import {
   type MeshObject,
   materialOf,
   minorSegments,
+  type PrimitiveGeometry,
   restingHeight,
   SceneActionError,
   type SceneDocument,
@@ -212,7 +213,7 @@ describe('primitives', () => {
     [{ kind: 'cone', radius: 1, height: 3, segments: 3 }, 1.5],
     [{ kind: 'torus', radius: 1, tube: 0.25, segments: 64 }, 1.25],
     [{ kind: 'plane', width: 4, depth: 2 }, 0.01]
-  ] as const)('adds a %o and rests it on the grid', (geometry: Geometry, y) => {
+  ] as const)('adds a %o and rests it on the grid', (geometry: PrimitiveGeometry, y) => {
     const next = applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
     expect((next.objects[0] as MeshObject | undefined)?.geometry).toEqual(geometry)
     expect(restingHeight(geometry)).toBeCloseTo(y)
@@ -330,5 +331,85 @@ describe('object hierarchy (4.4)', () => {
   it('tells a group from a mesh', () => {
     expect(isGroup(group('g'))).toBe(true)
     expect(isGroup(box('a'))).toBe(false)
+  })
+})
+
+describe('boolean (4.5)', () => {
+  const rod = { kind: 'cylinder', radius: 0.3, height: 4, segments: 8 } as const
+  const doc: SceneDocument = {
+    objects: [
+      group('g', { position: [10, 0, 0] }),
+      box('a', { parent: 'g', rotation: [0, Math.PI / 2, 0], roughness: 0.4 }),
+      box('b', { name: 'Rod', geometry: rod, position: [10, 1, 1] }),
+      box('p', { name: 'Floor', geometry: { kind: 'plane', width: 1, depth: 1 } })
+    ]
+  }
+
+  it('turns the target into a recipe and removes the tool, keeping the target as it was', () => {
+    const next = applySceneAction(doc, {
+      type: 'boolean',
+      id: 'a',
+      tool: 'b',
+      operation: 'subtract'
+    })
+    expect(next.objects.map((o) => o.id)).toEqual(['g', 'a', 'p'])
+    const target = next.objects[1] as MeshObject
+    expect(target).toMatchObject({
+      name: 'Box a',
+      parent: 'g',
+      roughness: 0.4,
+      position: [0, 1, 0]
+    })
+    // The rod sits 1 along world Z from the target; the target is turned a quarter about Y,
+    // so in the target's own space that is -1 along X.
+    expect(target.geometry).toEqual({
+      kind: 'boolean',
+      base: { kind: 'box', width: 1, height: 2, depth: 3 },
+      steps: [
+        {
+          operation: 'subtract',
+          geometry: rod,
+          position: [-1, 0, 0],
+          rotation: [0, -1.570796, 0],
+          scale: [1, 1, 1]
+        }
+      ]
+    })
+    expect(sceneDocumentSchema.parse(next)).toEqual(next)
+  })
+
+  it('appends a step to a target that is already a recipe', () => {
+    const once = applySceneAction(doc, {
+      type: 'boolean',
+      id: 'a',
+      tool: 'b',
+      operation: 'subtract'
+    })
+    const more = applySceneAction(
+      { objects: [...once.objects, box('c', { name: 'Knob', parent: 'g' })] },
+      { type: 'boolean', id: 'a', tool: 'c', operation: 'union' }
+    )
+    const geometry = (more.objects[1] as MeshObject).geometry
+    expect(geometry.kind === 'boolean' && geometry.steps.map((s) => s.operation)).toEqual([
+      'subtract',
+      'union'
+    ])
+  })
+
+  it('refuses itself, a group, a plane and a tool with objects inside', () => {
+    const withChild: SceneDocument = {
+      objects: [...doc.objects, box('k', { name: 'Kid', parent: 'b' })]
+    }
+    const cases: [SceneDocument, string, string, string][] = [
+      [doc, 'a', 'a', '"Box a" cannot be cut or joined with itself.'],
+      [doc, 'g', 'b', '"Group g" is a group; boolean works on single objects.'],
+      [doc, 'a', 'p', '"Floor" is a plane and has no volume to cut or join.'],
+      [withChild, 'a', 'b', '"Rod" has objects inside it; move them out first (set_parent).']
+    ]
+    for (const [scene, id, tool, message] of cases) {
+      expect(() =>
+        applySceneAction(scene, { type: 'boolean', id, tool, operation: 'union' })
+      ).toThrow(message)
+    }
   })
 })

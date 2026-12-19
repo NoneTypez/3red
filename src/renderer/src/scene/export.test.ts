@@ -142,4 +142,30 @@ describe('exportGlb', () => {
     expect(chest.children.map((i: number) => json.nodes[i].name)).toEqual(['Tower'])
     expect(json.scenes[0].nodes.map((i: number) => json.nodes[i].name)).toEqual(['Chest', 'Wall'])
   })
+
+  it('exports a boolean recipe as one valid mesh (4.5)', async () => {
+    const bytes = await exportGlb({
+      objects: [
+        {
+          ...(doc.objects[0] as SceneDocument['objects'][number] & { color: string }),
+          geometry: {
+            kind: 'boolean',
+            base: { kind: 'box', width: 1, height: 1, depth: 1 },
+            steps: [
+              {
+                operation: 'subtract',
+                geometry: { kind: 'cylinder', radius: 0.3, height: 2, segments: 12 },
+                position: [0, 0, 0],
+                rotation: [0, 0, 0],
+                scale: [1, 1, 1]
+              }
+            ]
+          }
+        } as SceneDocument['objects'][number]
+      ]
+    })
+    const report = await validateBytes(bytes)
+    expect(report.issues.numErrors).toBe(0)
+    expect(glbJson(bytes).nodes.map((n: { name: string }) => n.name)).toEqual(['Tower'])
+  })
 })

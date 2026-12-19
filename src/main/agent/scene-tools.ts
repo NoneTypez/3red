@@ -1,12 +1,14 @@
-// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3; group, ungroup and set_parent since 4.4), served in-process through the Agent SDK's MCP transport.
+// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3; group, ungroup and set_parent since 4.4; boolean since 4.5), served in-process through the Agent SDK's MCP transport.
 // A tool call turns into a SceneAction, goes through the reducer and is announced as a scene event.
 
 import { randomUUID } from 'node:crypto'
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
+import { buildGeometry, triangleCount } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
 import {
   applySceneAction,
+  booleanOperations,
   boxGeometrySchema,
   coneGeometrySchema,
   cylinderGeometrySchema,
@@ -16,11 +18,11 @@ import {
   DEFAULT_SEGMENTS,
   emptyScene,
   findObjectByName,
-  type Geometry,
   type GroupObject,
   isGroup,
   materialOf,
   meshObjectSchema,
+  type PrimitiveGeometry,
   planeGeometrySchema,
   primitiveKinds,
   restingHeight,
@@ -87,7 +89,7 @@ const toolGeometrySchema = z.discriminatedUnion('kind', [
 type ToolGeometry = z.infer<typeof toolGeometrySchema>
 
 /** The stored geometry: round shapes get the default segments when the agent gave none. */
-export function resolveGeometry(geometry: ToolGeometry): Geometry {
+export function resolveGeometry(geometry: ToolGeometry): PrimitiveGeometry {
   if (geometry.kind === 'box' || geometry.kind === 'plane') return geometry
   return { ...geometry, segments: geometry.segments ?? DEFAULT_SEGMENTS }
 }
@@ -419,6 +421,56 @@ export function createSceneTools({
     }
   )
 
+  const booleanTool = tool(
+    'boolean',
+    'Cut or join two objects: union adds the tool object to the target, subtract cuts it out of the target, intersect keeps only where they overlap. ' +
+      'The target keeps its name, material, place and parent; the tool object is used up and removed. ' +
+      'Both must be single objects with volume (not groups or planes) and must overlap where you want the change. ' +
+      'The result is kept as a recipe: list_objects shows the base shape and each step.',
+    {
+      name: nameField.describe('Name of the target object, which keeps the result'),
+      tool: nameField.describe('Name of the tool object, removed afterwards'),
+      operation: z
+        .enum(booleanOperations)
+        .describe('union = add the tool, subtract = cut the tool out, intersect = keep the overlap')
+    },
+    async (args) => {
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      const used = named(args.tool)
+      if (typeof used === 'string') return failure(used)
+      const action: SceneAction = {
+        type: 'boolean',
+        id: target.id,
+        tool: used.id,
+        operation: args.operation
+      }
+      // Build the result once: three-bvh-csg can return nothing (no overlap) or fail (risk, 4.5).
+      try {
+        const next = applySceneAction(doc, action).objects.find((o) => o.id === target.id)
+        if (next && !isGroup(next)) {
+          const built = buildGeometry(next.geometry)
+          const triangles = triangleCount(built)
+          built.dispose()
+          if (triangles === 0) {
+            return failure(
+              `The result is empty: "${target.name}" and "${used.name}" do not overlap where it matters. Nothing changed.`
+            )
+          }
+        }
+      } catch (error) {
+        if (error instanceof SceneActionError) return failure(error.message)
+        console.error('3red: boolean failed', error)
+        return failure('The boolean operation failed on these shapes. Nothing changed.')
+      }
+      const error = commit(action)
+      if (error) return failure(error)
+      const verb = { union: 'Joined', subtract: 'Cut', intersect: 'Intersected' }[args.operation]
+      const preposition = { union: 'into', subtract: 'out of', intersect: 'with' }[args.operation]
+      return text(`${verb} "${used.name}" ${preposition} "${target.name}".`)
+    }
+  )
+
   const tools = [
     addPrimitive,
     transformObject,
@@ -427,7 +479,8 @@ export function createSceneTools({
     setMaterial,
     group,
     ungroup,
-    setParent
+    setParent,
+    booleanTool
   ]
   return {
     addPrimitive,
@@ -438,6 +491,7 @@ export function createSceneTools({
     group,
     ungroup,
     setParent,
+    boolean: booleanTool,
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }

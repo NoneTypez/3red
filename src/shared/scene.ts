@@ -64,7 +64,7 @@ export const planeGeometrySchema = z.strictObject({
   depth: positive
 })
 
-export const geometrySchema = z.discriminatedUnion('kind', [
+export const primitiveGeometrySchema = z.discriminatedUnion('kind', [
   boxGeometrySchema,
   sphereGeometrySchema,
   cylinderGeometrySchema,
@@ -73,7 +73,55 @@ export const geometrySchema = z.discriminatedUnion('kind', [
   planeGeometrySchema
 ])
 
-export type Geometry = z.infer<typeof geometrySchema>
+export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
+
+/** Boolean operations (task 4.5), in the order the agent sees them. */
+export const booleanOperations = ['union', 'subtract', 'intersect'] as const
+export type BooleanOperation = (typeof booleanOperations)[number]
+
+/** One cut or join of a boolean shape: the tool's shape and its place in the object's own space. */
+export interface BooleanStep {
+  readonly operation: BooleanOperation
+  readonly geometry: Geometry
+  readonly position: readonly [number, number, number]
+  readonly rotation: readonly [number, number, number]
+  readonly scale: readonly [number, number, number]
+}
+
+/**
+ * A shape kept as a recipe (owner, 4.5): the base shape, then each step applied in order. The mesh
+ * is rebuilt from it; nothing but numbers is stored.
+ */
+export interface BooleanGeometry {
+  readonly kind: 'boolean'
+  readonly base: Geometry
+  readonly steps: readonly BooleanStep[]
+}
+
+export type Geometry = PrimitiveGeometry | BooleanGeometry
+
+const booleanStepSchema: z.ZodType<BooleanStep> = z.strictObject({
+  operation: z.enum(booleanOperations),
+  get geometry() {
+    return geometrySchema
+  },
+  position: vec3,
+  rotation: vec3,
+  scale: z.tuple([positive, positive, positive]).readonly()
+})
+
+export const booleanGeometrySchema: z.ZodType<BooleanGeometry> = z.strictObject({
+  kind: z.literal('boolean'),
+  get base() {
+    return geometrySchema
+  },
+  steps: z.array(booleanStepSchema).min(1).readonly()
+})
+
+export const geometrySchema: z.ZodType<Geometry> = z.union([
+  primitiveGeometrySchema,
+  booleanGeometrySchema
+])
 
 /** The primitive shapes, in the order the agent sees them. */
 export const primitiveKinds = ['box', 'sphere', 'cylinder', 'cone', 'torus', 'plane'] as const
@@ -88,7 +136,7 @@ export function minorSegments(segments: number): number {
  * Height of the centre above the grid at which the shape rests on it, unrotated. A plane floats
  * 1 cm above the grid so the two do not flicker through each other (assumption).
  */
-export function restingHeight(geometry: Geometry): number {
+export function restingHeight(geometry: PrimitiveGeometry): number {
   switch (geometry.kind) {
     case 'box':
     case 'cylinder':
@@ -210,6 +258,16 @@ export type SceneAction =
   | { readonly type: 'remove'; readonly id: string }
   /** A new parent (null = the scene root); the object stays where it is in the scene (owner, 4.4). */
   | { readonly type: 'parent'; readonly id: string; readonly parent: string | null }
+  /**
+   * Cuts or joins `tool` into `id` (owner, 4.5): the target keeps its name, material, place and
+   * parent and gains a step in its recipe; the tool object is removed.
+   */
+  | {
+      readonly type: 'boolean'
+      readonly id: string
+      readonly tool: string
+      readonly operation: BooleanOperation
+    }
   /** Several actions applied in order, all or none (task 4.4). */
   | { readonly type: 'batch'; readonly actions: readonly SceneAction[] }
   | {
@@ -288,6 +346,17 @@ function replace(doc: SceneDocument, next: SceneObject): SceneDocument {
   return { ...doc, objects: doc.objects.map((o) => (o.id === next.id ? next : o)) }
 }
 
+/** The object as a mesh with volume, for boolean (4.5); a group or a plane is refused. */
+function solid(object: SceneObject): MeshObject {
+  if (isGroup(object)) {
+    throw new SceneActionError(`"${object.name}" is a group; boolean works on single objects.`)
+  }
+  if (object.geometry.kind === 'plane') {
+    throw new SceneActionError(`"${object.name}" is a plane and has no volume to cut or join.`)
+  }
+  return object
+}
+
 /** Returns the next document; never mutates `doc`. Throws SceneActionError on an invalid action. */
 export function applySceneAction(doc: SceneDocument, action: SceneAction): SceneDocument {
   switch (action.type) {
@@ -362,6 +431,35 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
           ...(action.parent !== null ? { parent: action.parent } : {})
         } as SceneObject)
       )
+    }
+    case 'boolean': {
+      if (action.id === action.tool) {
+        const same = find(doc, action.id)
+        throw new SceneActionError(`"${same.name}" cannot be cut or joined with itself.`)
+      }
+      const target = solid(find(doc, action.id))
+      const tool = solid(find(doc, action.tool))
+      if (doc.objects.some((o) => o.parent === tool.id)) {
+        throw new SceneActionError(
+          `"${tool.name}" has objects inside it; move them out first (set_parent).`
+        )
+      }
+      const step: BooleanStep = {
+        operation: action.operation,
+        geometry: tool.geometry,
+        ...keepWorldUnder(doc.objects, tool.id, target.id)
+      }
+      const geometry: BooleanGeometry =
+        target.geometry.kind === 'boolean'
+          ? { ...target.geometry, steps: [...target.geometry.steps, step] }
+          : { kind: 'boolean', base: target.geometry, steps: [step] }
+      const next = parseObject({ ...target, geometry })
+      return {
+        ...doc,
+        objects: doc.objects
+          .filter((o) => o.id !== tool.id)
+          .map((o) => (o.id === target.id ? next : o))
+      }
     }
     case 'batch':
       return action.actions.reduce(applySceneAction, doc)

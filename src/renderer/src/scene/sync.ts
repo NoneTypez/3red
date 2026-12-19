@@ -1,72 +1,21 @@
 import {
-  BoxGeometry,
   type BufferGeometry,
-  ConeGeometry,
-  CylinderGeometry,
   DoubleSide,
   FrontSide,
   Group,
   Mesh,
   MeshStandardMaterial,
-  type Object3D,
-  PlaneGeometry,
-  SphereGeometry,
-  TorusGeometry
+  type Object3D
 } from 'three'
-import {
-  type Geometry,
-  isGroup,
-  type MeshObject,
-  materialOf,
-  minorSegments,
-  type SceneDocument
-} from '../../../shared/scene'
+import { buildGeometry, geometryKey } from '../../../shared/geometry'
+import { isGroup, type MeshObject, materialOf, type SceneDocument } from '../../../shared/scene'
+
+export { buildGeometry }
 
 export type SceneMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
 function sceneId(object: Object3D): unknown {
   return object.userData.sceneId
-}
-
-/** The three.js geometry for a scene geometry (task 4.1); `userData.geometryKey` records its source. */
-export function buildGeometry(geometry: Geometry): BufferGeometry {
-  const built = (() => {
-    switch (geometry.kind) {
-      case 'box':
-        return new BoxGeometry(geometry.width, geometry.height, geometry.depth)
-      case 'sphere':
-        return new SphereGeometry(
-          geometry.radius,
-          geometry.segments,
-          minorSegments(geometry.segments)
-        )
-      case 'cylinder':
-        return new CylinderGeometry(
-          geometry.radius,
-          geometry.radius,
-          geometry.height,
-          geometry.segments
-        )
-      case 'cone':
-        return new ConeGeometry(geometry.radius, geometry.height, geometry.segments)
-      case 'torus':
-        return new TorusGeometry(
-          geometry.radius,
-          geometry.tube,
-          minorSegments(geometry.segments),
-          geometry.segments
-        )
-      case 'plane':
-        // Lies flat on the ground plane, facing up: the object's own rotation stays the agent's.
-        return new PlaneGeometry(geometry.width, geometry.depth).rotateX(-Math.PI / 2)
-    }
-  })()
-  built.userData.geometryKey = geometryKey(geometry)
-  return built
-}
-
-function geometryKey(geometry: Geometry): string {
-  return JSON.stringify(geometry)
 }
 
 export function isSceneMesh(node: Object3D): node is SceneMesh {

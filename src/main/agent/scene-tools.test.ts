@@ -361,7 +361,8 @@ describe('the scene server', () => {
       tools.setMaterial,
       tools.group,
       tools.ungroup,
-      tools.setParent
+      tools.setParent,
+      tools.boolean
     ].map((t) => `mcp__${SCENE_SERVER}__${t.name}`)
     expect(names).toEqual(SCENE_TOOL_NAMES)
   })
@@ -681,5 +682,64 @@ describe('hierarchy in the other tools', () => {
     const { tools } = setup()
     expect(tools.transformObject.description).toContain('relative to its parent')
     expect(tools.listObjects.description).toContain('relative to the parent')
+  })
+})
+
+describe('boolean', () => {
+  async function crateAndRod(position: [number, number, number]) {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(box, undefined)
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Rod', geometry: { kind: 'cylinder', radius: 0.2, height: 3 }, position },
+      undefined
+    )
+    events.length = 0
+    return { tools, events }
+  }
+
+  it('cuts the tool out of the target, removes the tool and lists the recipe', async () => {
+    const { tools, events } = await crateAndRod([0, 1, 0])
+    const result = await tools.boolean.handler(
+      { name: 'crate', tool: 'rod', operation: 'subtract' },
+      undefined
+    )
+    expect(result.isError).toBeUndefined()
+    expect(textOf(result)).toBe('Cut "Rod" out of "Crate".')
+    expect(tools.scene().objects.map((o) => o.name)).toEqual(['Crate'])
+    expect(events).toHaveLength(1)
+    const [listed] = JSON.parse(textOf(await tools.listObjects.handler({}, undefined)) ?? '[]')
+    expect(listed.geometry).toMatchObject({
+      kind: 'boolean',
+      base: { kind: 'box' },
+      steps: [{ operation: 'subtract', geometry: { kind: 'cylinder', segments: 12 } }]
+    })
+  })
+
+  it('refuses an empty result and changes nothing', async () => {
+    const { tools, events } = await crateAndRod([5, 1, 0])
+    const result = await tools.boolean.handler(
+      { name: 'Crate', tool: 'Rod', operation: 'intersect' },
+      undefined
+    )
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe(
+      'The result is empty: "Crate" and "Rod" do not overlap where it matters. Nothing changed.'
+    )
+    expect(tools.scene().objects).toHaveLength(2)
+    expect(events).toEqual([])
+  })
+
+  it('passes on the scene error for an unknown or unfit object', async () => {
+    const { tools } = await crateAndRod([0, 1, 0])
+    const unknown = await tools.boolean.handler(
+      { name: 'Crate', tool: 'Nope', operation: 'union' },
+      undefined
+    )
+    expect(textOf(unknown)).toBe('No object named "Nope". Call list_objects to see the scene.')
+    const self = await tools.boolean.handler(
+      { name: 'Crate', tool: 'crate', operation: 'union' },
+      undefined
+    )
+    expect(textOf(self)).toBe('"Crate" cannot be cut or joined with itself.')
   })
 })

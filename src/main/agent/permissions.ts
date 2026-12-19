@@ -14,7 +14,8 @@ export const SCENE_TOOL_NAMES: readonly string[] = [
   'set_material',
   'group',
   'ungroup',
-  'set_parent'
+  'set_parent',
+  'boolean'
 ].map((tool) => `mcp__${SCENE_SERVER}__${tool}`)
 
 /**
