@@ -45,20 +45,28 @@ describe('dictionaries', () => {
   })
 
   it('use the same placeholders in every form of a key in EN and RU', () => {
-    const placeholders = (dictionary: object) => {
-      const found = new Map<string, Set<string>>()
-      for (const key of keys(dictionary)) {
+    /** Placeholder names of every leaf key, plural forms kept apart. */
+    const placeholders = (dictionary: object) =>
+      keys(dictionary).map((key) => {
         const text = key
           .split('.')
           .reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], dictionary)
-        const base = key.replace(PLURAL, '')
-        const names = found.get(base) ?? new Set<string>()
-        for (const match of String(text).matchAll(/{{(\w+)}}/g)) names.add(match[1])
-        found.set(base, names)
-      }
-      return Object.fromEntries([...found].map(([base, names]) => [base, [...names].sort()]))
+        const names = [...String(text).matchAll(/{{(\w+)}}/g)].map((match) => match[1])
+        return { key, base: key.replace(PLURAL, ''), names: [...new Set(names)].sort() }
+      })
+    // The reference per key is the set the English forms use; every form of both languages must match it.
+    const reference = new Map<string, string[]>()
+    for (const { base, names } of placeholders(en)) {
+      reference.set(base, [...new Set([...(reference.get(base) ?? []), ...names])].sort())
     }
-    expect(placeholders(ru)).toEqual(placeholders(en))
+    for (const [language, dictionary] of [
+      ['en', en],
+      ['ru', ru]
+    ] as const) {
+      for (const { key, base, names } of placeholders(dictionary)) {
+        expect(names, `${language}: ${key}`).toEqual(reference.get(base))
+      }
+    }
   })
 
   it('resolve every key in both languages to a non-empty text', async () => {
