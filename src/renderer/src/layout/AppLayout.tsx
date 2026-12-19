@@ -54,7 +54,7 @@ export function AppLayout({
           <button
             type="button"
             aria-label={toggleLabel}
-            title={`${toggleLabel} (⌘\\)`}
+            title={toggleLabel}
             aria-expanded={sidebarShown}
             onClick={() => setSidebarShown((shown) => !shown)}
             className={`-ml-sm flex size-8 items-center justify-center rounded-row text-text-muted transition-colors ${motion} cursor-pointer hover:bg-surface hover:text-text`}
