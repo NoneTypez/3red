@@ -25,7 +25,8 @@ export async function launchApp(
     env: { ...process.env, THREERED_HIDE_WINDOW: '1', THREERED_USER_DATA: userData }
   })
   try {
-    const page = await app.firstWindow()
+    // Well under the 30 s test timeout (two launches fit), so the catch below can still run.
+    const page = await app.firstWindow({ timeout: 10_000 })
     await page.waitForLoadState('domcontentloaded')
     return { app, page }
   } catch (error) {
