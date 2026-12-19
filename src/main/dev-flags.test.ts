@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldOpenDevTools, shouldShowWindow } from './dev-flags'
+import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
 
 describe('shouldOpenDevTools', () => {
   it('opens DevTools in development when the flag is "true"', () => {
@@ -26,5 +26,20 @@ describe('shouldShowWindow', () => {
 
   it('always shows the window in the packaged app', () => {
     expect(shouldShowWindow({ isPackaged: true, hideFlag: '1' })).toBe(true)
+  })
+})
+
+describe('userDataOverride', () => {
+  it('uses the given directory in development, so tests never touch the real app data', () => {
+    expect(userDataOverride({ isPackaged: false, dir: '/tmp/3red-e2e' })).toBe('/tmp/3red-e2e')
+  })
+
+  it('keeps the default when the variable is unset or empty', () => {
+    expect(userDataOverride({ isPackaged: false, dir: undefined })).toBeUndefined()
+    expect(userDataOverride({ isPackaged: false, dir: '' })).toBeUndefined()
+  })
+
+  it('is ignored in the packaged app', () => {
+    expect(userDataOverride({ isPackaged: true, dir: '/tmp/3red-e2e' })).toBeUndefined()
   })
 })

@@ -44,7 +44,8 @@ limit usage.
 - Limit reached: usage meter and reset time are shown, input is closed until the reset. Which limit fields
   the SDK provides is checked in task 5.1; show only what it provides. Run cost is always marked as an
   estimate.
-- UI languages: Russian and English via i18n dictionaries; the language follows the system.
+- UI languages: Russian and English via i18n dictionaries; the language follows the system until
+  the owner picks one with the EN / RU switch in the sidebar, which applies at once and is remembered.
 - Undecided: window chrome (standard or hidden title bar), column widths, limit warning threshold.
 
 ## Brand Commitments

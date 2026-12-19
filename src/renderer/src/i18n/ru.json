@@ -43,6 +43,7 @@
     "resets": "сброс в {{time}}"
   },
   "scene": {
+    "label": "3D-сцена",
     "title_one": "Сцена · {{count}} объект",
     "title_few": "Сцена · {{count}} объекта",
     "title_many": "Сцена · {{count}} объектов",
@@ -75,5 +76,9 @@
     "summary_other": "{{count}} работают, {{queued}} в очереди",
     "queued": "В очереди",
     "startsAfter": "Начнёт после «{{name}}»"
+  },
+  "language": {
+    "label": "Язык",
+    "name": "Русский"
   }
 }

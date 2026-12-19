@@ -8,10 +8,17 @@ import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { streamingRun } from './agent/stream'
-import { shouldOpenDevTools, shouldShowWindow } from './dev-flags'
+import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
 import { broadcastAgentEvent, registerAgentIpc, syncAgentState } from './ipc'
 import { guardNavigation } from './navigation'
 import { mainWindowOptions } from './window-options'
+
+// Must run before the app is ready, while Chromium has not opened its storage yet.
+const userData = userDataOverride({
+  isPackaged: app.isPackaged,
+  dir: process.env.THREERED_USER_DATA
+})
+if (userData) app.setPath('userData', userData)
 
 // electron-vite sets ELECTRON_RENDERER_URL to the dev server in `npm run dev`. The same URL is
 // loaded into the window and trusted as the only IPC sender.
