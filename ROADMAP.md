@@ -64,6 +64,7 @@ the saved GLB opens in Blender (or Godot) without errors.
 | 3D | three + three-bvh-csg (+ three-mesh-bvh) | 0.187.0 + 0.0.19 (+ 0.10.1) | Scene, rendering, GLTFExporter; CSG for boolean operations | React Three Fiber — an extra layer between agent actions and the scene |
 | AI | @anthropic-ai/claude-agent-sdk + zod | 0.3.350 + 4.6.7 | Agents, subagents, hooks, status events, in-process tools | Own loop on the Messages API — subagents and statuses rebuilt by hand |
 | i18n | i18next + react-i18next | 27.2.13 + 18.0.3 | RU / EN switch | Own dictionary — reinventing it |
+| Markdown | react-markdown | 10.1.0 | Agent replies in the chat; no raw HTML (added in 3.6, owner's choice 2026-12-19) | Own renderer — more code and tests to own |
 | Storage | Plain files (JSON, JSONL) | — | Conversations, scenes and the action log in `~/Library/Application Support/3red/` | SQLite — overkill for one user |
 | Auth | None in the app; the SDK uses the local Claude Code login | — | Single user (ADR-004) | API key — kept as the fallback |
 | Tests | Vitest, Playwright, gltf-validator | 5.1.2, 1.66.0, 2.0.0-dev.3.10 | Unit tests; Electron e2e run locally; official GLB validation | — |

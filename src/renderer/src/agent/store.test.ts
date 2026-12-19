@@ -44,6 +44,71 @@ describe('agent store', () => {
     ])
   })
 
+  describe('the end of a run', () => {
+    function timed() {
+      let clock = 1_000
+      const store = createAgentStore({ now: () => clock })
+      return { store, apply: store.getState().apply, advance: (ms: number) => (clock += ms) }
+    }
+    const shown = (store: ReturnType<typeof createAgentStore>) =>
+      store.getState().lines.map(({ kind, text, runMs }) => [kind, text, runMs])
+
+    it('adds a stopped line with the run time', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'status', status: 'running' })
+      advance(41_500)
+      apply({ type: 'status', status: 'stopped' })
+      expect(shown(store)).toEqual([['stopped', '', 41_500]])
+    })
+
+    it('turns the last error of a failed run into the reason of its failed line', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'error', message: 'first' })
+      apply({ type: 'error', message: 'Login expired' })
+      advance(3_000)
+      apply({ type: 'status', status: 'error' })
+      expect(shown(store)).toEqual([
+        ['error', 'first', undefined],
+        ['failed', 'Login expired', 3_000]
+      ])
+    })
+
+    it('counts from the first running status, not from a repeated one', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'status', status: 'running' })
+      advance(10_000)
+      apply({ type: 'status', status: 'running' })
+      advance(5_000)
+      apply({ type: 'status', status: 'stopped' })
+      expect(shown(store)).toEqual([['stopped', '', 15_000]])
+    })
+
+    it('adds no line for a done run, or for an end status without a run seen', () => {
+      const { store, apply } = timed()
+      apply({ type: 'status', status: 'stopped' })
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'status', status: 'done' })
+      apply({ type: 'status', status: 'error' })
+      expect(shown(store)).toEqual([])
+    })
+
+    it('shows an error outside a run at once', () => {
+      const { store, apply } = timed()
+      apply({ type: 'error', message: 'Could not save the conversation: disk full' })
+      expect(shown(store)).toEqual([
+        ['error', 'Could not save the conversation: disk full', undefined]
+      ])
+    })
+
+    it('shows a failed stop during a run at once, not at the end of the run', async () => {
+      const { store, apply } = timed()
+      apply({ type: 'status', status: 'running' })
+      await store.getState().stop(() => Promise.reject(new Error('Untrusted IPC sender')))
+      expect(shown(store)).toEqual([['error', 'Untrusted IPC sender', undefined]])
+    })
+  })
+
   it('gives every feed line its own id', () => {
     const store = createAgentStore()
     store.getState().apply({ type: 'text', text: 'a' })

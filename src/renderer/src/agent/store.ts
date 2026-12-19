@@ -6,9 +6,15 @@ import { emptyScene, type SceneDocument } from '../../../shared/scene'
 /** One line of the activity feed. */
 export interface FeedLine {
   id: number
-  /** `user`: the owner's message; `text`: the agent's reply. */
-  kind: 'user' | 'text' | 'tool' | 'error'
+  /**
+   * `user`: the owner's message; `text`: the agent's reply; `tool`: a tool call; `error`: an error
+   * outside a finished run's own line; `stopped`: the owner stopped the run; `failed`: the run
+   * ended with an error, `text` is its reason.
+   */
+  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed'
   text: string
+  /** `stopped` and `failed`: how long the run took, in milliseconds. */
+  runMs?: number
 }
 
 export interface AgentState {
@@ -34,21 +40,42 @@ export interface AgentState {
   stop(stopRun: () => Promise<void>): Promise<void>
 }
 
-/** The renderer's view of the agent: run status, feed lines and the latest scene. */
-export function createAgentStore() {
+/**
+ * The renderer's view of the agent: run status, feed lines and the latest scene. `now` is the clock
+ * the run time is measured with.
+ */
+export function createAgentStore({ now = Date.now }: { now?: () => number } = {}) {
   let nextId = 0
+  // The run being shown: when this window saw it start (a reload mid-run restarts the count),
+  // and the errors it reported, which end up in its closing line.
+  let runStartedAt: number | null = null
+  let runErrors: string[] = []
   return createStore<AgentState>()((set, get) => {
-    const addLine = (kind: FeedLine['kind'], text: string) =>
-      set((state) => ({ lines: [...state.lines, { id: nextId++, kind, text }] }))
+    const addLine = (kind: FeedLine['kind'], text: string, runMs?: number) =>
+      set((state) => ({
+        lines: [
+          ...state.lines,
+          { id: nextId++, kind, text, ...(runMs === undefined ? {} : { runMs }) }
+        ]
+      }))
     const reportFailure = async (action: () => Promise<void>) => {
       try {
         await action()
       } catch (error) {
-        get().apply({
-          type: 'error',
-          message: error instanceof Error ? error.message : String(error)
-        })
+        addLine('error', error instanceof Error ? error.message : String(error))
       }
+    }
+    /** Closes the shown run with the status it ended in: a stopped or failed line, and its errors. */
+    const endRun = (status: AgentStatus) => {
+      if (runStartedAt === null) return
+      const runMs = Math.max(0, now() - runStartedAt)
+      const errors = runErrors
+      runStartedAt = null
+      runErrors = []
+      const reason = status === 'error' ? errors.pop() : undefined
+      for (const message of errors) addLine('error', message)
+      if (status === 'stopped') addLine('stopped', '', runMs)
+      else if (status === 'error') addLine('failed', reason ?? '', runMs)
     }
 
     return {
@@ -61,6 +88,14 @@ export function createAgentStore() {
       apply(event) {
         switch (event.type) {
           case 'status':
+            if (event.status === 'running') {
+              if (runStartedAt === null) {
+                runStartedAt = now()
+                runErrors = []
+              }
+            } else {
+              endRun(event.status)
+            }
             set({ status: event.status, stopping: false })
             return
           case 'scene':
@@ -73,7 +108,9 @@ export function createAgentStore() {
             addLine('tool', event.name)
             return
           case 'error':
-            addLine('error', event.message)
+            // A run's errors wait for its end, where the last one becomes the reason of its line.
+            if (runStartedAt !== null) runErrors.push(event.message)
+            else addLine('error', event.message)
             return
           case 'conversation':
             // A finished run's Done / Stopped / Error belongs to the chat it ran in. A running status
