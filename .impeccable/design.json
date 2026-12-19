@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T00:00:00Z",
+  "title": "Design System: 3red",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Ground", "canonical": "#1e1f22" },
+      "surface": { "role": "neutral", "displayName": "Surface", "canonical": "#2b2d31" },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface Raised",
+        "canonical": "#313338"
+      },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#3a3c42" },
+      "viewport": { "role": "neutral", "displayName": "Viewport", "canonical": "#17181a" },
+      "text": { "role": "neutral", "displayName": "Text", "canonical": "#ececec" },
+      "text-muted": { "role": "neutral", "displayName": "Text Muted", "canonical": "#9a9aa0" },
+      "indigo": { "role": "primary", "displayName": "Indigo", "canonical": "#7c8cf8" },
+      "indigo-text": { "role": "primary", "displayName": "Indigo Text", "canonical": "#a3adfa" },
+      "amber": { "role": "status", "displayName": "Amber", "canonical": "#d9a54a" },
+      "amber-text": { "role": "status", "displayName": "Amber Text", "canonical": "#e6bd6e" },
+      "red": { "role": "status", "displayName": "Red", "canonical": "#e07a76" },
+      "red-text": { "role": "status", "displayName": "Red Text", "canonical": "#f09c97" }
+    },
+    "typographyMeta": {
+      "empty-title": { "displayName": "Empty title", "purpose": "The empty-chat headline only." },
+      "brand": { "displayName": "Brand", "purpose": "The app name in the sidebar." },
+      "title": { "displayName": "Title", "purpose": "The conversation title in the chat header." },
+      "body": { "displayName": "Body", "purpose": "Chat messages, buttons, sidebar items." },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Status card, feed, tabs, plan steps, system lines."
+      },
+      "label": { "displayName": "Label", "purpose": "Pills, hints, captions, counts." },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "3D view object tags, tab badges, the feed now mark."
+      },
+      "figures": {
+        "displayName": "Figures",
+        "purpose": "Tabular figures for times, counts and percentages."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-state",
+        "value": "background-color .15s ease-out, border-color .15s ease-out, color .15s ease-out",
+        "purpose": "Hover feedback on buttons, option rows and links; only under prefers-reduced-motion: no-preference."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "window",
+        "value": "1512px",
+        "purpose": "Fixed desktop window 1512x868; no responsive breakpoints."
+      }
+    ],
+    "focus": { "value": "outline: 2px solid #7c8cf8; outline-offset: 2px" }
+  },
+  "components": [
+    {
+      "name": "Send Button",
+      "kind": "button",
+      "refersTo": "button-send",
+      "description": "Primary action, bottom right of the composer when the agent is not running.",
+      "html": "<button class=\"ds-act ds-send\">Send</button> <button class=\"ds-act ds-send\" disabled>Send</button>",
+      "css": ".ds-act{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:10px;font:500 14px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif;cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out} .ds-send{background:#7c8cf8;border:1px solid #7c8cf8;color:#14162b} .ds-send:hover{background:#909efa} .ds-send:active{background:#7c8cf8} .ds-send:focus-visible{outline:2px solid #7c8cf8;outline-offset:2px} .ds-send:disabled{background:transparent;border-color:#3a3c42;color:#9a9aa0;cursor:not-allowed;font-weight:400}"
+    },
+    {
+      "name": "Stop Button",
+      "kind": "button",
+      "refersTo": "button-stop",
+      "description": "Replaces Send while the agent is running or waiting.",
+      "html": "<button class=\"ds-act ds-stop\"><i></i>Stop</button>",
+      "css": ".ds-act{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:10px;font:500 14px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif;cursor:pointer;transition:background-color .15s ease-out} .ds-stop{background:rgba(224,122,118,.12);border:1px solid rgba(224,122,118,.45);color:#f09c97} .ds-stop:hover{background:rgba(224,122,118,.2)} .ds-stop:active{background:rgba(224,122,118,.12)} .ds-stop:focus-visible{outline:2px solid #7c8cf8;outline-offset:2px} .ds-stop i{width:10px;height:10px;border-radius:2px;background:#e07a76}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Agent state in the status card and the subagents list.",
+      "html": "<span class=\"ds-pill\"><span class=\"ds-d\"></span>Running</span> <span class=\"ds-pill ds-amb\"><span class=\"ds-d\"></span>Waiting</span> <span class=\"ds-pill ds-red\"><span class=\"ds-d\"></span>Error</span> <span class=\"ds-pill ds-off\"><span class=\"ds-d\"></span>Stopped</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;font:500 12px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif;background:rgba(124,140,248,.14);color:#a3adfa} .ds-d{width:6px;height:6px;border-radius:50%;background:currentColor} .ds-amb{background:rgba(217,165,74,.16);color:#e6bd6e} .ds-red{background:rgba(224,122,118,.16);color:#f09c97} .ds-off{background:#313338;color:#9a9aa0}"
+    },
+    {
+      "name": "Status Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Right panel cards; the status card tints amber or red by state.",
+      "html": "<div class=\"ds-card\">Card</div> <div class=\"ds-card ds-wait\">Waiting</div> <div class=\"ds-card ds-bad\">Error</div>",
+      "css": ".ds-card{display:flex;align-items:center;height:48px;padding:0 16px;margin-bottom:12px;background:#2b2d31;border:1px solid #3a3c42;border-radius:12px;color:#ececec;font:13px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif} .ds-wait{background:#33302a;border-color:rgba(217,165,74,.55)} .ds-bad{background:#352c2d;border-color:rgba(224,122,118,.5)}"
+    },
+    {
+      "name": "Feed Row",
+      "kind": "custom",
+      "refersTo": "feed-row",
+      "description": "One agent step in the Feed tab; the current step is tinted indigo.",
+      "html": "<ul class=\"ds-feed\"><li><span class=\"ds-t\">0:41</span>add box <b>Lid</b></li><li class=\"ds-cur\"><span class=\"ds-t\">0:52</span>add box <b>Strap R</b><span class=\"ds-now\">now</span></li></ul>",
+      "css": ".ds-feed{list-style:none;margin:0;padding:6px;background:#2b2d31;font:13px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif;font-variant-numeric:tabular-nums} .ds-feed li{display:flex;align-items:center;gap:10px;height:27px;padding:0 8px;border-radius:7px;color:#9a9aa0} .ds-feed b{font-weight:500;color:#ececec} .ds-t{width:40px} .ds-cur{background:rgba(124,140,248,.12);color:#ececec} .ds-now{margin-left:auto;font-size:11px;color:#a3adfa}"
+    },
+    {
+      "name": "Composer",
+      "kind": "input",
+      "refersTo": "composer",
+      "description": "Message input with hint and action; dashed and empty when the limit closes input.",
+      "html": "<div class=\"ds-compose\"><div class=\"ds-ph\">Message</div><div class=\"ds-bar\"><span class=\"ds-hint\">Enter to send</span></div></div>",
+      "css": ".ds-compose{background:#2b2d31;border:1px solid #3a3c42;border-radius:16px;padding:14px 14px 10px 16px;color:#ececec;font:14px/1.45 -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif} .ds-ph{color:#9a9aa0;height:44px} .ds-bar{display:flex;justify-content:space-between;align-items:center} .ds-hint{font-size:12px;color:#9a9aa0}"
+    },
+    {
+      "name": "Tab",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Feed and Subagents tabs under the 3D view, with a count badge.",
+      "html": "<div class=\"ds-tabs\"><span class=\"ds-tab ds-on\">Feed</span><span class=\"ds-tab\">Subagents <span class=\"ds-badge\">2</span></span></div>",
+      "css": ".ds-tabs{display:flex;align-items:center;gap:20px;height:40px;padding:0 16px;background:#2b2d31;border-bottom:1px solid #3a3c42;font:13px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif} .ds-tab{height:40px;display:flex;align-items:center;gap:6px;color:#9a9aa0;border-bottom:2px solid transparent;cursor:pointer} .ds-on{color:#ececec;font-weight:600;border-color:#7c8cf8} .ds-badge{font-size:11px;font-weight:500;background:#313338;color:#9a9aa0;border-radius:9px;padding:0 6px;line-height:18px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The usual",
+    "overview": "The usual, done well: a dark AI chat app whose right half is a big live 3D view, read like claude.ai and finished like Linear and Raycast. It is the category standard chosen on purpose, with no invented metaphor and no quirks. The scene is the hero; everything around it is quiet, tonal and grey, so colour always means state.",
+    "keyCharacteristics": [
+      "Dark tonal layering, no shadows.",
+      "One indigo accent for what is live or current; amber and red only for status.",
+      "Rounded cards (12px), pill status, system SF faces, tabular figures for times and percentages.",
+      "A fixed desktop window, not a responsive page."
+    ],
+    "rules": [
+      {
+        "name": "The Live Indigo Rule",
+        "section": "colors",
+        "body": "Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its \"now\" mark, the selected object's outline in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome."
+      },
+      {
+        "name": "The Status Colour Rule",
+        "section": "colors",
+        "body": "Amber means waiting or near limit; red means error, limit reached or stop. Tints are the hue at low alpha (pill .16, feed row .10, Stop fill .12) with a .45 to .55 alpha border; coloured text on dark always uses the text variant (#a3adfa, #e6bd6e, #f09c97), never the base hue."
+      },
+      {
+        "name": "The Tone Not Shadow Rule",
+        "section": "elevation",
+        "body": "Lift a layer by one tonal step and a hairline, never by a shadow or glow."
+      }
+    ],
+    "dos": [
+      "Do keep the window at 1512x868 with the 232 / 520 / 760px columns.",
+      "Do layer with tone and hairlines (#17181a, #1e1f22, #2b2d31, #313338, #3a3c42).",
+      "Do use the text variants (#a3adfa, #e6bd6e, #f09c97) for coloured words on dark.",
+      "Do set times, counts and percentages in tabular figures.",
+      "Do keep Stop reachable from the composer while running or waiting."
+    ],
+    "donts": [
+      "Don't use indigo outside the live roles named in The Live Indigo Rule.",
+      "Don't use amber or red for anything but status and Stop.",
+      "Don't add shadows, glows or gradients to the interface chrome.",
+      "Don't add breakpoints or a mobile layout.",
+      "Don't treat the mockup's texts as final; copy comes from the i18n dictionaries agreed in 2.5b.",
+      "Don't carry over the mockup's dashed state switcher in the sidebar; it is review scaffolding, not UI."
+    ]
+  }
+}
