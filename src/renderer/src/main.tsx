@@ -6,12 +6,13 @@ import { type AgentStore, createAgentStore } from './agent/store'
 import { ChatPanel } from './chat/ChatPanel'
 import { createI18n, pickLanguage } from './i18n'
 import { SceneView } from './scene/SceneView'
+import './styles/app.css'
 
 function App({ store, t }: { store: AgentStore; t: TFunction }) {
   const scene = useStore(store, (state) => state.scene)
   return (
-    <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
-      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+    <div className="fixed inset-0 flex">
+      <div className="relative min-w-0 flex-1">
         <SceneView document={scene} />
       </div>
       <ChatPanel

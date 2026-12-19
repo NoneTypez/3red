@@ -1,0 +1,76 @@
+/* Window styles. Every value in @theme is a token from DESIGN.md (front matter); tokens.test.ts keeps them in sync. */
+@import "tailwindcss";
+
+@theme {
+  /* Only the DESIGN.md palette exists: the default Tailwind colours are switched off. */
+  --color-*: initial;
+  --color-ground: #1e1f22;
+  --color-surface: #2b2d31;
+  --color-surface-raised: #313338;
+  --color-hairline: #3a3c42;
+  --color-viewport: #17181a;
+  --color-text: #ececec;
+  --color-text-muted: #9a9aa0;
+  --color-indigo: #7c8cf8;
+  --color-indigo-hover: #909efa;
+  --color-indigo-ink: #14162b;
+  --color-indigo-text: #a3adfa;
+  --color-amber: #d9a54a;
+  --color-amber-text: #e6bd6e;
+  --color-amber-card: #33302a;
+  --color-red: #e07a76;
+  --color-red-text: #f09c97;
+  --color-red-card: #352c2d;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+
+  --text-empty-title: 17px;
+  --text-empty-title--font-weight: 600;
+  --text-brand: 16px;
+  --text-brand--font-weight: 600;
+  --text-title: 15px;
+  --text-title--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 1.45;
+  --text-body--font-weight: 400;
+  --text-body-small: 13px;
+  --text-body-small--font-weight: 400;
+  --text-label: 12px;
+  --text-label--font-weight: 500;
+  --text-micro: 11px;
+  --text-micro--font-weight: 500;
+
+  /* DESIGN.md `rounded.r` is named card here, because `rounded-r` is the Tailwind right-corners utility. */
+
+  --radius-card: 12px;
+  --radius-composer: 16px;
+  --radius-bubble: 14px;
+  --radius-control: 10px;
+  --radius-row: 8px;
+  --radius-feed-row: 7px;
+  --radius-tag: 6px;
+  --radius-track: 3px;
+
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-row-gap: 10px;
+  --spacing-panel: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 20px;
+  --spacing-xl: 24px;
+  --spacing-chat: 32px;
+
+  /* The spacing names xs to xl would otherwise share the w and max-w utilities with the Tailwind
+     container sizes (max-w-md = 28rem). Switched off: a named size always means a DESIGN.md step. */
+  --container-*: initial;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply m-0 bg-ground font-sans text-body text-text;
+  }
+}

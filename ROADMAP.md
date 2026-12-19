@@ -148,8 +148,8 @@ right panel with the 3D view, feed and status area; RU / EN switch; the Stage 1 
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 3.1 | Tailwind 4 with tokens from `DESIGN.md` | Window styles use the tokens | Test or screenshot: colours match the tokens | 2.5a | frontend-design | 20 | in progress |
-| 3.2 | Three-column layout per mockup (collapsible sidebar) | Layout as in the mockup | Live plus Playwright e2e: three regions present | 3.1 | impeccable | 25 | todo |
+| 3.1 | Tailwind 4 with tokens from `DESIGN.md` | Window styles use the tokens | Test or screenshot: colours match the tokens | 2.5a | frontend-design | 20 | done (#70) |
+| 3.2 | Three-column layout per mockup (collapsible sidebar) | Layout as in the mockup | Live plus Playwright e2e: three regions present | 3.1 | impeccable | 25 | in progress |
 | 3.3 | i18n RU / EN: all strings from dictionaries, switcher | Language changes without restart | Unit test: both dictionaries have the same keys | 3.2, 2.5b | TDD | 25 | todo |
 | 3.4 | Conversation storage: JSON in `Application Support/3red` | Save, load, list | Unit tests on a temp directory | 1.3 | TDD | 25 | todo |
 | 3.5 | Sidebar: conversation list, New, switching | Conversations survive a restart | Live: restart → conversation still there | 3.2, 3.4 | run | 25 | todo |

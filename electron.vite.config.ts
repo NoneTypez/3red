@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 import type { Plugin } from 'vite'
@@ -22,6 +23,6 @@ export default defineConfig({
     }
   },
   renderer: {
-    plugins: [react(), devServerCsp]
+    plugins: [react(), tailwindcss(), devServerCsp]
   }
 })
