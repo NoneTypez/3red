@@ -160,6 +160,15 @@ describe('add_primitive', () => {
     )
   })
 
+  it('promises a resting default only for unrotated shapes', () => {
+    const { tools } = setup()
+    const json = z.toJSONSchema(z.object(tools.addPrimitive.inputSchema)) as unknown as {
+      properties: { position: { description: string } }
+    }
+    expect(json.properties.position.description).toContain('resting on the grid when unrotated')
+    expect(json.properties.position.description).toContain('Give a position when you rotate')
+  })
+
   it('marks no input field readOnly, so the model may set position and rotation', () => {
     const { tools } = setup()
     const json = JSON.stringify(z.toJSONSchema(z.object(tools.addPrimitive.inputSchema)))

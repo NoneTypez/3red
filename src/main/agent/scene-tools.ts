@@ -92,7 +92,10 @@ const addPrimitiveShape = {
   position: object.position
     .unwrap()
     .optional()
-    .describe('Centre [x, y, z]; default: centred on the origin, resting on the grid'),
+    .describe(
+      'Centre [x, y, z]; default: centred on the origin, resting on the grid when unrotated. ' +
+        'Give a position when you rotate the shape'
+    ),
   rotation: object.rotation.unwrap().optional().describe('Euler XYZ in radians; default [0, 0, 0]'),
   color: object.color.describe('sRGB hex colour, e.g. #8a9a5b')
 }
@@ -118,7 +121,8 @@ export function createSceneTools({
         id: newId(),
         name: args.name,
         geometry,
-        // Assumption: without a position the shape rests on the grid at the origin.
+        // Assumption: without a position the unrotated shape rests on the grid at the origin; the
+        // resting height ignores rotation, so the position description asks for one then.
         position: args.position ?? [0, restingHeight(geometry), 0],
         rotation: args.rotation ?? [0, 0, 0],
         scale: [1, 1, 1],
