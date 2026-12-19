@@ -1,21 +1,26 @@
 import type { FeedLine } from '../agent/store'
 
+/** The mockup B icons of the scene tools. */
+export type ToolIconName = 'box' | 'paint' | 'move'
+
 /**
- * Scene tools with a dictionary action (`feed.tools.*`) and a mockup B icon. add_primitive names
- * its shape: `feed.tools.add.<shape>`.
+ * Scene tools with a dictionary action (`feed.tools.*`) and, when mockup B draws one, an icon.
+ * add_primitive names its shape: `feed.tools.add.<shape>`. remove_object and list_objects have no
+ * mockup icon (4.2): their rows keep an empty icon column.
  */
-export const sceneTools = {
+export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconName }>> = {
   mcp__scene__add_primitive: { key: 'add', icon: 'box' },
   mcp__scene__set_material: { key: 'setMaterial', icon: 'paint' },
-  mcp__scene__transform: { key: 'transform', icon: 'move' }
-} as const
-
-export type ToolIconName = (typeof sceneTools)[keyof typeof sceneTools]['icon']
+  mcp__scene__transform_object: { key: 'transform', icon: 'move' },
+  mcp__scene__remove_object: { key: 'remove' },
+  mcp__scene__list_objects: { key: 'list' }
+}
 
 /** The dictionary key under `feed.tools` for a tool line, or null when it has none. */
 function actionKey(line: FeedLine): string | null {
-  if (!Object.hasOwn(sceneTools, line.text)) return null
-  const { key } = sceneTools[line.text as keyof typeof sceneTools]
+  const tool = Object.hasOwn(sceneTools, line.text) ? sceneTools[line.text] : undefined
+  if (!tool) return null
+  const { key } = tool
   if (key !== 'add') return key
   return line.shape === undefined ? null : `add.${line.shape}`
 }
@@ -60,7 +65,7 @@ export function feedRows(
         kind: 'tool',
         runMs: line.runMs,
         action,
-        icon: action === null ? undefined : sceneTools[line.text as keyof typeof sceneTools].icon,
+        icon: action === null ? undefined : sceneTools[line.text]?.icon,
         name: line.text,
         target: line.target,
         current: false,

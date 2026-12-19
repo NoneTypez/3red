@@ -6,9 +6,12 @@ import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 export const SCENE_SERVER = 'scene'
 
 /** Full tool names as the SDK reports them: mcp__<server>__<tool>. */
-export const SCENE_TOOL_NAMES: readonly string[] = ['add_primitive'].map(
-  (tool) => `mcp__${SCENE_SERVER}__${tool}`
-)
+export const SCENE_TOOL_NAMES: readonly string[] = [
+  'add_primitive',
+  'transform_object',
+  'remove_object',
+  'list_objects'
+].map((tool) => `mcp__${SCENE_SERVER}__${tool}`)
 
 /**
  * Not enough on its own: the SDK skips canUseTool for tools already allowed by settings, allowedTools

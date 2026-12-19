@@ -126,6 +126,14 @@ export type SceneDocument = z.infer<typeof sceneDocumentSchema>
 export type SceneAction =
   | { readonly type: 'add'; readonly object: SceneObject }
   | { readonly type: 'remove'; readonly id: string }
+  | {
+      readonly type: 'transform'
+      readonly id: string
+      /** Absolute values; a field left out keeps its value (task 4.2). */
+      readonly position?: SceneObject['position']
+      readonly rotation?: SceneObject['rotation']
+      readonly scale?: SceneObject['scale']
+    }
 
 export const emptyScene: SceneDocument = { objects: [] }
 
@@ -134,18 +142,56 @@ export class SceneActionError extends Error {
   override name = 'SceneActionError'
 }
 
+/** Names compare without case and outer spaces: the agent refers to objects by name (4.2). */
+function nameKey(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+/**
+ * The object with that name, or undefined. Throws SceneActionError when several share it: scenes
+ * saved before names became unique (4.2) may hold duplicates, and guessing could edit the wrong one.
+ */
+export function findObjectByName(doc: SceneDocument, name: string): SceneObject | undefined {
+  const matches = doc.objects.filter((o) => nameKey(o.name) === nameKey(name))
+  if (matches.length > 1) {
+    throw new SceneActionError(`Several objects are named "${name.trim()}"; cannot tell which one.`)
+  }
+  return matches[0]
+}
+
+function parseObject(object: SceneObject): SceneObject {
+  const parsed = sceneObjectSchema.safeParse(object)
+  if (!parsed.success) {
+    throw new SceneActionError(`Invalid object: ${z.prettifyError(parsed.error)}`)
+  }
+  return parsed.data
+}
+
 /** Returns the next document; never mutates `doc`. Throws SceneActionError on an invalid action. */
 export function applySceneAction(doc: SceneDocument, action: SceneAction): SceneDocument {
   switch (action.type) {
     case 'add': {
-      const parsed = sceneObjectSchema.safeParse(action.object)
-      if (!parsed.success) {
-        throw new SceneActionError(`Invalid object: ${z.prettifyError(parsed.error)}`)
+      const object = parseObject(action.object)
+      if (doc.objects.some((o) => o.id === object.id)) {
+        throw new SceneActionError(`An object with id "${object.id}" already exists.`)
       }
-      if (doc.objects.some((o) => o.id === parsed.data.id)) {
-        throw new SceneActionError(`An object with id "${parsed.data.id}" already exists.`)
+      if (doc.objects.some((o) => nameKey(o.name) === nameKey(object.name))) {
+        throw new SceneActionError(
+          `An object named "${object.name}" already exists; pick another name.`
+        )
       }
-      return { ...doc, objects: [...doc.objects, parsed.data] }
+      return { ...doc, objects: [...doc.objects, object] }
+    }
+    case 'transform': {
+      const current = doc.objects.find((o) => o.id === action.id)
+      if (!current) throw new SceneActionError(`No object with id "${action.id}".`)
+      const next = parseObject({
+        ...current,
+        ...(action.position ? { position: action.position } : {}),
+        ...(action.rotation ? { rotation: action.rotation } : {}),
+        ...(action.scale ? { scale: action.scale } : {})
+      })
+      return { ...doc, objects: doc.objects.map((o) => (o.id === action.id ? next : o)) }
     }
     case 'remove': {
       if (!doc.objects.some((o) => o.id === action.id)) {

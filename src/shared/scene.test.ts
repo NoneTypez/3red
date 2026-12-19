@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applySceneAction,
   emptyScene,
+  findObjectByName,
   type Geometry,
   minorSegments,
   restingHeight,
@@ -68,6 +69,64 @@ describe('applySceneAction: add', () => {
       expect(() => applySceneAction(emptyScene, { type: 'add', object: invalid })).toThrow(
         SceneActionError
       )
+    }
+  })
+})
+
+describe('applySceneAction: unique names', () => {
+  it('rejects a name already in the scene, case and spaces aside', () => {
+    const doc = applySceneAction(emptyScene, { type: 'add', object: box('a', { name: 'Crate' }) })
+    expect(() =>
+      applySceneAction(doc, { type: 'add', object: box('b', { name: ' crate ' }) })
+    ).toThrow('An object named "crate" already exists; pick another name.')
+  })
+
+  it('finds an object by name, case and spaces aside', () => {
+    const doc: SceneDocument = { objects: [box('a', { name: 'Crate' }), box('b', { name: 'Lid' })] }
+    expect(findObjectByName(doc, ' lid')?.id).toBe('b')
+    expect(findObjectByName(doc, 'Chest')).toBeUndefined()
+  })
+
+  it('refuses to guess between objects that share a name (scenes saved before 4.2)', () => {
+    const doc: SceneDocument = { objects: [box('a', { name: 'Cube' }), box('b', { name: 'Cube' })] }
+    expect(() => findObjectByName(doc, 'Cube')).toThrow(SceneActionError)
+  })
+})
+
+describe('applySceneAction: transform', () => {
+  it('sets only the given fields and keeps the order', () => {
+    const doc: SceneDocument = { objects: [box('a'), box('b'), box('c')] }
+    const next = applySceneAction(doc, { type: 'transform', id: 'b', position: [2, 0, -1] })
+    expect(next.objects.map((o) => o.id)).toEqual(['a', 'b', 'c'])
+    expect(next.objects[1]).toEqual(box('b', { position: [2, 0, -1] }))
+
+    const turned = applySceneAction(next, {
+      type: 'transform',
+      id: 'b',
+      rotation: [0, 1.5, 0],
+      scale: [2, 1, 1]
+    })
+    expect(turned.objects[1]).toEqual(
+      box('b', { position: [2, 0, -1], rotation: [0, 1.5, 0], scale: [2, 1, 1] })
+    )
+    expect(doc.objects[1]).toEqual(box('b'))
+  })
+
+  it('rejects an unknown id', () => {
+    expect(() =>
+      applySceneAction(emptyScene, { type: 'transform', id: 'missing', position: [0, 0, 0] })
+    ).toThrow('No object with id "missing".')
+  })
+
+  it('rejects invalid values', () => {
+    const doc: SceneDocument = { objects: [box('a')] }
+    for (const action of [
+      { type: 'transform', id: 'a', scale: [1, 0, 1] },
+      { type: 'transform', id: 'a', scale: [1, -2, 1] },
+      { type: 'transform', id: 'a', position: [0, Number.POSITIVE_INFINITY, 0] },
+      { type: 'transform', id: 'a', rotation: [Number.NaN, 0, 0] }
+    ] as const) {
+      expect(() => applySceneAction(doc, action)).toThrow(SceneActionError)
     }
   })
 })

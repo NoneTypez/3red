@@ -65,7 +65,9 @@
         "plane": "add plane"
       },
       "setMaterial": "set material",
-      "transform": "transform"
+      "transform": "transform",
+      "remove": "remove",
+      "list": "list objects"
     },
     "ask": "ask, question in the chat",
     "stopped": "stopped by you",

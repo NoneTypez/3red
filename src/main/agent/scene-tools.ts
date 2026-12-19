@@ -1,4 +1,4 @@
-// The agent's scene tools (task 1.6; add_primitive since 4.1), served in-process through the Agent SDK's MCP transport.
+// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2), served in-process through the Agent SDK's MCP transport.
 // A tool call turns into a SceneAction, goes through the reducer and is announced as a scene event.
 
 import { randomUUID } from 'node:crypto'
@@ -12,10 +12,12 @@ import {
   cylinderGeometrySchema,
   DEFAULT_SEGMENTS,
   emptyScene,
+  findObjectByName,
   type Geometry,
   planeGeometrySchema,
   primitiveKinds,
   restingHeight,
+  type SceneAction,
   SceneActionError,
   type SceneDocument,
   type SceneObject,
@@ -83,7 +85,7 @@ export function resolveGeometry(geometry: ToolGeometry): Geometry {
 }
 
 const addPrimitiveShape = {
-  name: object.name.describe('Short human-readable name, e.g. "Crate"'),
+  name: object.name.describe('Short human-readable name, unique in the scene, e.g. "Crate"'),
   geometry: toolGeometrySchema.describe(
     `Shape and size; kind is one of ${primitiveKinds.join(', ')}`
   ),
@@ -100,8 +102,27 @@ const addPrimitiveShape = {
   color: object.color.describe('sRGB hex colour, e.g. #8a9a5b')
 }
 
+/** The object a tool edits: an existing scene object's name (task 4.2). */
+const nameField = object.name.describe(
+  'Name of an object in the scene, as given to add_primitive or shown by list_objects'
+)
+
+const transformObjectShape = {
+  name: nameField,
+  position: object.position.unwrap().optional().describe('New centre [x, y, z], world units'),
+  rotation: object.rotation.unwrap().optional().describe('New Euler XYZ in radians'),
+  scale: object.scale
+    .unwrap()
+    .optional()
+    .describe('New scale [x, y, z], each above 0; 1 is the built size')
+}
+
 function text(message: string) {
   return { content: [{ type: 'text' as const, text: message }] }
+}
+
+function failure(message: string) {
+  return { ...text(message), isError: true }
 }
 
 export function createSceneTools({
@@ -111,9 +132,39 @@ export function createSceneTools({
 }: SceneToolsDeps) {
   let doc = initial
 
+  /** Applies the action and announces the new scene; a SceneActionError message is returned. */
+  function commit(action: SceneAction): string | null {
+    try {
+      doc = applySceneAction(doc, action)
+    } catch (error) {
+      if (error instanceof SceneActionError) return error.message
+      throw error
+    }
+    try {
+      emit({ type: 'scene', scene: doc })
+    } catch (error) {
+      // The scene did change; a closed window must not make the agent retry the action.
+      console.error('3red: could not emit the scene event', error)
+    }
+    return null
+  }
+
+  /** The named object, or the message for the agent when there is none or several. */
+  function named(name: string): SceneObject | string {
+    try {
+      return (
+        findObjectByName(doc, name) ??
+        `No object named "${name.trim()}". Call list_objects to see the scene.`
+      )
+    } catch (error) {
+      if (error instanceof SceneActionError) return error.message
+      throw error
+    }
+  }
+
   const addPrimitive = tool(
     'add_primitive',
-    `Add a primitive shape (${primitiveKinds.join(', ')}) to the 3D scene. Returns the id of the new object.`,
+    `Add a primitive shape (${primitiveKinds.join(', ')}) to the 3D scene. Names are unique in the scene; other tools refer to the object by its name.`,
     addPrimitiveShape,
     async (args) => {
       const geometry = resolveGeometry(args.geometry)
@@ -128,25 +179,66 @@ export function createSceneTools({
         scale: [1, 1, 1],
         color: args.color
       }
-      try {
-        doc = applySceneAction(doc, { type: 'add', object: added })
-      } catch (error) {
-        if (error instanceof SceneActionError) return { ...text(error.message), isError: true }
-        throw error
-      }
-      try {
-        emit({ type: 'scene', scene: doc })
-      } catch (error) {
-        // The scene did change; a closed window must not make the agent retry and add a duplicate.
-        console.error('3red: could not emit the scene event', error)
-      }
-      return text(`Added ${geometry.kind} "${added.name}" with id "${added.id}".`)
+      const error = commit({ type: 'add', object: added })
+      if (error) return failure(error)
+      return text(`Added ${geometry.kind} "${added.name}".`)
     }
   )
 
+  const transformObject = tool(
+    'transform_object',
+    'Move, rotate or scale an object in the 3D scene. Values are absolute; a field left out keeps its value.',
+    transformObjectShape,
+    async (args) => {
+      if (!args.position && !args.rotation && !args.scale) {
+        return failure('Give at least one of position, rotation or scale.')
+      }
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      const error = commit({
+        type: 'transform',
+        id: target.id,
+        ...(args.position ? { position: args.position } : {}),
+        ...(args.rotation ? { rotation: args.rotation } : {}),
+        ...(args.scale ? { scale: args.scale } : {})
+      })
+      if (error) return failure(error)
+      return text(`Transformed "${target.name}".`)
+    }
+  )
+
+  const removeObject = tool(
+    'remove_object',
+    'Remove an object from the 3D scene.',
+    { name: nameField },
+    async (args) => {
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      const error = commit({ type: 'remove', id: target.id })
+      if (error) return failure(error)
+      return text(`Removed "${target.name}".`)
+    }
+  )
+
+  const listObjects = tool(
+    'list_objects',
+    'List the objects in the 3D scene with their shape, size, position, rotation, scale and colour.',
+    {},
+    async () => {
+      if (doc.objects.length === 0) return text('The scene is empty.')
+      // Ids stay internal: the agent refers to objects by name.
+      const objects = doc.objects.map(({ id: _id, ...rest }) => rest)
+      return text(JSON.stringify(objects))
+    }
+  )
+
+  const tools = [addPrimitive, transformObject, removeObject, listObjects]
   return {
     addPrimitive,
-    server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools: [addPrimitive] }),
+    transformObject,
+    removeObject,
+    listObjects,
+    server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }
 }
