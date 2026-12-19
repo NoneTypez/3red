@@ -9,11 +9,10 @@ import { LanguageSwitch } from './i18n/LanguageSwitch'
 import { loadLanguage, saveLanguage } from './i18n/language'
 import { AppLayout } from './layout/AppLayout'
 import { ConversationList } from './layout/ConversationList'
-import { SceneView } from './scene/SceneView'
+import { RightPanel } from './panel/RightPanel'
 import './styles/app.css'
 
 function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
-  const scene = useStore(store, (state) => state.scene)
   const status = useStore(store, (state) => state.status)
   const conversationId = useStore(store, (state) => state.conversationId)
   const conversations = useStore(store, (state) => state.conversations)
@@ -64,12 +63,7 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
           stopRun={async () => window.threeRed.stop()}
         />
       }
-      panel={
-        // The 3D view card (DESIGN.md Card on the viewport tone); status and tabs cards come in 3.7.
-        <div className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-hairline bg-viewport">
-          <SceneView document={scene} label={t('scene.label')} />
-        </div>
-      }
+      panel={<RightPanel store={store} t={t} />}
     />
   )
 }

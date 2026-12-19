@@ -63,6 +63,7 @@
     "ask": "ask, question in the chat",
     "stopped": "stopped by you",
     "error": "error, scene tool failed",
+    "runFailed": "error, run failed",
     "limit": "limit, subscription limit reached"
   },
   "subagents": {

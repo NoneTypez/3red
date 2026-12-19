@@ -155,8 +155,8 @@ right panel with the 3D view, feed and status area; RU / EN switch; the Stage 1 
 | 3.4 | Conversation storage: JSON in `Application Support/3red` | Save, load, list | Unit tests on a temp directory | 1.3 | TDD | 25 | done (#74) |
 | 3.5 | Sidebar: conversation list, New, switching | Conversations survive a restart | Live: restart → conversation still there | 3.2, 3.4 | run | 25 | done (#75) |
 | 3.6 | Chat column per mockup (markdown messages, input); move the chat from 1.7 | Chat as in the mockup | Live plus a message-rendering test | 3.2 | frontend-design | 30 | done (#76) |
-| 3.7 | Right panel per mockup: 3D view, feed, status area (move 1.5 and 1.7) | Panel as in the mockup | Live: the Stage 1 slice works in the new window | 3.2 | frontend-design | 25 | in progress |
-| 3.8 | Side-by-side comparison with the mockup (lesson C1) and fixes | No visible differences | Two screenshots side by side in the PR | 3.5, 3.6, 3.7 | impeccable | 20 | todo |
+| 3.7 | Right panel per mockup: 3D view, feed, status area (move 1.5 and 1.7) | Panel as in the mockup | Live: the Stage 1 slice works in the new window | 3.2 | frontend-design | 25 | done (#77) |
+| 3.8 | Side-by-side comparison with the mockup (lesson C1) and fixes | No visible differences | Two screenshots side by side in the PR | 3.5, 3.6, 3.7 | impeccable | 20 | in progress |
 
 ### Stage 4 — Scene tools and live visualization
 **Result:** the agent builds an asset from primitives, transforms, materials, groups and boolean operations,

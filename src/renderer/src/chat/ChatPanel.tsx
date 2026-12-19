@@ -1,15 +1,9 @@
 import type { TFunction } from 'i18next'
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState
-} from 'react'
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { AgentStatus } from '../../../shared/ipc'
 import type { AgentStore, FeedLine } from '../agent/store'
+import { AlertIcon, Icon } from '../ui/Icon'
 import { type ChatBlock, chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
 
@@ -248,26 +242,4 @@ export function Block({ block, t }: { block: ChatBlock; t: TFunction }) {
         </p>
       )
   }
-}
-
-/** A mockup B line icon: 16 px, stroke 1.6, round caps and joins. */
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-4 flex-none fill-none stroke-current stroke-[1.6] [stroke-linecap:round] [stroke-linejoin:round]"
-    >
-      {children}
-    </svg>
-  )
-}
-
-function AlertIcon() {
-  return (
-    <Icon>
-      <circle cx="8" cy="8" r="6" />
-      <path d="M8 5v3.5M8 11v.01" />
-    </Icon>
-  )
 }

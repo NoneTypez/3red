@@ -61,7 +61,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.transform` | Action in a feed row | all but idle | 279 |
 | `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |
 | `feed.stopped` | Feed row: the owner stopped the run | stopped | 286 |
-| `feed.error` | Feed row: the run failed | error | 287 |
+| `feed.error` | Feed row: a scene tool failed (not used until tool failures are reported) | error | 287 |
+| `feed.runFailed` | Feed row: the run failed, for any reason (owner-approved 2026-12-19) | error | — |
 | `feed.limit` | Feed row: the limit was reached | limit | 288 |
 | `subagents.summary_*` | Count above the subagent list, `{{count}}` running and `{{queued}}` queued | subagents | 272 |
 | `subagents.queued` | Status of a queued subagent | subagents | 292 |

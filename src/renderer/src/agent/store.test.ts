@@ -53,6 +53,36 @@ describe('agent store', () => {
     const shown = (store: ReturnType<typeof createAgentStore>) =>
       store.getState().lines.map(({ kind, text, runMs }) => [kind, text, runMs])
 
+    it('times tool calls from the run start and keeps their target', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'tool', name: 'Skill' })
+      apply({ type: 'status', status: 'running' })
+      advance(5_000)
+      apply({ type: 'tool', name: 'mcp__scene__add_box', target: 'Lid' })
+      const [outside, inside] = store.getState().lines
+      expect(outside).toMatchObject({ kind: 'tool', text: 'Skill' })
+      expect(outside).not.toHaveProperty('runMs')
+      expect(inside).toMatchObject({ kind: 'tool', runMs: 5_000, target: 'Lid' })
+    })
+
+    it('publishes the run start, its first line and the last run time', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'text', text: 'before' })
+      expect(store.getState()).toMatchObject({ runStartedAt: null, runFirstLineId: null })
+      apply({ type: 'status', status: 'running' })
+      expect(store.getState()).toMatchObject({ runStartedAt: 1_000, runFirstLineId: 1 })
+      advance(69_000)
+      apply({ type: 'status', status: 'done' })
+      expect(store.getState()).toMatchObject({
+        runStartedAt: null,
+        runFirstLineId: null,
+        lastRunMs: 69_000
+      })
+      // Another chat has no run time of its own yet.
+      apply({ type: 'conversation', id: 'b0000000-0000-4000-8000-000000000000', messages: [] })
+      expect(store.getState().lastRunMs).toBeNull()
+    })
+
     it('adds a stopped line with the run time', () => {
       const { store, apply, advance } = timed()
       apply({ type: 'status', status: 'running' })

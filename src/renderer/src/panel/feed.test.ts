@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import type { FeedLine } from '../agent/store'
+import { feedRows } from './feed'
+
+const line = (id: number, kind: FeedLine['kind'], text = '', extra: Partial<FeedLine> = {}) => ({
+  id,
+  kind,
+  text,
+  ...extra
+})
+
+describe('feed rows', () => {
+  it('keeps tool calls and run ends, and leaves chat lines out', () => {
+    const rows = feedRows(
+      [
+        line(0, 'user', 'add a chest'),
+        line(1, 'tool', 'mcp__scene__add_box', { runMs: 5_000, target: 'Chest base' }),
+        line(2, 'text', 'Adding.'),
+        line(3, 'error', 'Boom'),
+        line(4, 'stopped', '', { runMs: 41_000 }),
+        line(5, 'failed', 'Boom', { runMs: 2_000 })
+      ],
+      null
+    )
+    expect(rows.map((row) => [row.id, row.kind])).toEqual([
+      [1, 'tool'],
+      [4, 'stopped'],
+      [5, 'failed']
+    ])
+    expect(rows[0]).toMatchObject({
+      tool: { key: 'addBox', icon: 'box' },
+      target: 'Chest base',
+      runMs: 5_000,
+      current: false
+    })
+    expect(rows[1]).toMatchObject({ runMs: 41_000 })
+  })
+
+  it('names the scene tools from the dictionary and other tools by their SDK name', () => {
+    const rows = feedRows(
+      [
+        line(0, 'tool', 'mcp__scene__set_material'),
+        line(1, 'tool', 'mcp__scene__transform'),
+        line(2, 'tool', 'Skill'),
+        line(3, 'tool', 'toString')
+      ],
+      null
+    )
+    expect(
+      rows.map((row) => (row.kind === 'tool' ? [row.tool?.key ?? null, row.name] : []))
+    ).toEqual([
+      ['setMaterial', 'mcp__scene__set_material'],
+      ['transform', 'mcp__scene__transform'],
+      [null, 'Skill'],
+      [null, 'toString']
+    ])
+  })
+
+  it('marks the last tool of the running run as the current step', () => {
+    const lines = [line(0, 'tool', 'mcp__scene__add_box'), line(1, 'tool', 'mcp__scene__add_box')]
+    const current = (runFirstLineId: number | null, all = lines) =>
+      feedRows(all, runFirstLineId).map((row) => row.kind === 'tool' && row.current)
+    expect(current(0)).toEqual([false, true])
+    // No run, or a run with no tool yet: the last tool belongs to an earlier run.
+    expect(current(null)).toEqual([false, false])
+    expect(current(2)).toEqual([false, false])
+    // A run end after the tool: no current step.
+    expect(current(0, [...lines, line(2, 'stopped')])).toEqual([false, false, false])
+  })
+})

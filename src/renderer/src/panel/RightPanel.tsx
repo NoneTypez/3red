@@ -1,0 +1,244 @@
+import type { TFunction } from 'i18next'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import type { AgentStatus } from '../../../shared/ipc'
+import type { SceneDocument } from '../../../shared/scene'
+import type { AgentStore, FeedLine } from '../agent/store'
+import { formatRunTime } from '../chat/blocks'
+import { SceneView } from '../scene/SceneView'
+import { AlertIcon, BoxIcon, CheckIcon, MoveIcon, PaintIcon, SquareIcon } from '../ui/Icon'
+import { type FeedRow, feedRows } from './feed'
+
+/**
+ * The right panel (task 3.7, mockup B): the status card, the 3D view card and the action feed card.
+ * The limit bar and the Subagents tab wait for their data in stage 5; object tags over the 3D view
+ * come in stage 4 (owner, 2026-12-19).
+ */
+export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
+  const status = useStore(store, (state) => state.status)
+  const lines = useStore(store, (state) => state.lines)
+  const scene = useStore(store, (state) => state.scene)
+  const runStartedAt = useStore(store, (state) => state.runStartedAt)
+  const runFirstLineId = useStore(store, (state) => state.runFirstLineId)
+  const lastRunMs = useStore(store, (state) => state.lastRunMs)
+  const runMs = useRunTime(runStartedAt, lastRunMs)
+  return (
+    <PanelView
+      t={t}
+      status={status}
+      runMs={runMs}
+      scene={scene}
+      lines={lines}
+      runFirstLineId={runFirstLineId}
+    />
+  )
+}
+
+/** The run time to show: counting each second while a run goes on, else the last run's. */
+function useRunTime(runStartedAt: number | null, lastRunMs: number | null): number | null {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (runStartedAt === null) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [runStartedAt])
+  return runStartedAt === null ? lastRunMs : Math.max(0, now - runStartedAt)
+}
+
+export interface PanelViewProps {
+  t: TFunction
+  status: AgentStatus
+  /** The run time to show; null when there is none (no run yet in this chat). */
+  runMs: number | null
+  scene: SceneDocument
+  lines: readonly FeedLine[]
+  runFirstLineId: number | null
+}
+
+/** The panel as a pure view of its props. */
+export function PanelView({ t, status, runMs, scene, lines, runFirstLineId }: PanelViewProps) {
+  const rows = useMemo(() => feedRows(lines, runFirstLineId), [lines, runFirstLineId])
+  const count = scene.objects.length
+  return (
+    <>
+      <StatusCard t={t} status={status} runMs={runMs} />
+      <div
+        data-card="scene"
+        className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-hairline bg-viewport"
+      >
+        <SceneView document={scene} label={t('scene.label')} />
+        <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
+          {t('scene.title', { count })}
+        </span>
+        {count === 0 && (
+          <p className="pointer-events-none absolute inset-x-0 top-[43%] text-center text-body-small text-text-muted">
+            {t('scene.empty')}
+          </p>
+        )}
+      </div>
+      <FeedCard t={t} rows={rows} />
+    </>
+  )
+}
+
+const pillStyles: Record<AgentStatus, string> = {
+  idle: 'bg-surface-raised text-text-muted',
+  running: 'bg-indigo/14 text-indigo-text',
+  done: 'bg-surface-raised text-text',
+  stopped: 'bg-surface-raised text-text-muted',
+  error: 'bg-red/16 text-red-text'
+}
+
+const pillTexts: Record<AgentStatus, string> = {
+  idle: 'status.ready',
+  running: 'status.running',
+  done: 'status.done',
+  stopped: 'status.stopped',
+  error: 'status.error'
+}
+
+function StatusCard({
+  t,
+  status,
+  runMs
+}: {
+  t: TFunction
+  status: AgentStatus
+  runMs: number | null
+}) {
+  const failed = status === 'error'
+  return (
+    <div
+      data-card="status"
+      className={`flex h-12 flex-none items-center gap-md rounded-card border px-md text-body-small tabular-nums ${
+        failed ? 'border-red/50 bg-red-card' : 'border-hairline bg-surface'
+      }`}
+    >
+      <span
+        data-status={status}
+        className={`inline-flex h-6 items-center gap-1.5 rounded-card px-2.5 text-label ${pillStyles[status]}`}
+      >
+        {status === 'done' ? (
+          <CheckIcon size="size-3" />
+        ) : (
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+        )}
+        {t(pillTexts[status])}
+      </span>
+      <span aria-hidden="true" className="h-5 w-px bg-hairline" />
+      {runMs === null ? (
+        <span className="text-text-muted">{t('status.noRun')}</span>
+      ) : (
+        <span>
+          <span className="text-text-muted">{t('status.runTime')}</span> {formatRunTime(runMs)}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function FeedCard({ t, rows }: { t: TFunction; rows: readonly FeedRow[] }) {
+  const listRef = useRef<HTMLOListElement>(null)
+  // The newest step stays in sight, as in a log.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows change.
+  useEffect(() => {
+    const list = listRef.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [rows])
+  return (
+    <div
+      data-card="feed"
+      className="flex h-[226px] flex-none flex-col overflow-hidden rounded-card border border-hairline bg-surface"
+    >
+      <div className="flex h-10 flex-none items-center gap-lg border-b border-hairline px-md text-body-small">
+        <span className="flex h-10 items-center border-b-2 border-indigo font-semibold text-text">
+          {t('feed.tab')}
+        </span>
+        {rows.length > 0 && (
+          <span className="ml-auto text-label font-normal text-text-muted tabular-nums">
+            {t('feed.steps', { count: rows.length })}
+          </span>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="m-auto text-body-small text-text-muted">{t('feed.empty')}</p>
+      ) : (
+        <ol
+          ref={listRef}
+          aria-label={t('feed.tab')}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-1.5 tabular-nums"
+        >
+          {rows.map((row, index) => (
+            <FeedRowView key={row.id} t={t} row={row} first={index === 0} />
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boolean }) {
+  // The first row takes the free space above it, so a short feed sits at the bottom.
+  const base = `flex h-[27px] flex-none items-center gap-row-gap rounded-feed-row px-sm text-body-small ${
+    first ? 'mt-auto' : ''
+  }`
+  const time = (
+    <span className="w-10 flex-none">
+      {row.runMs === undefined ? '' : formatRunTime(row.runMs)}
+    </span>
+  )
+  if (row.kind === 'stopped')
+    return (
+      <li data-row="stopped" className={`${base} bg-surface-raised text-text`}>
+        {time}
+        <SquareIcon />
+        <span>{t('feed.stopped')}</span>
+      </li>
+    )
+  if (row.kind === 'failed')
+    return (
+      <li data-row="failed" className={`${base} bg-red/10 text-red-text`}>
+        {time}
+        <AlertIcon />
+        <span>{t('feed.runFailed')}</span>
+      </li>
+    )
+  return (
+    <li
+      data-row="tool"
+      aria-current={row.current ? 'step' : undefined}
+      className={`${base} ${row.current ? 'bg-indigo/12 text-text' : 'text-text-muted'}`}
+    >
+      {time}
+      <ToolIcon icon={row.tool?.icon} className={row.current ? 'text-indigo' : ''} />
+      <span className="min-w-0 truncate">
+        {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}
+        {row.tool ? t(`feed.tools.${row.tool.key}`) : row.name}
+        {row.target !== undefined && (
+          <>
+            {' '}
+            <b className="font-medium text-text">{row.target}</b>
+          </>
+        )}
+      </span>
+      {row.current && (
+        <span className="ml-auto flex-none text-micro text-indigo-text">{t('feed.now')}</span>
+      )}
+    </li>
+  )
+}
+
+function ToolIcon({
+  icon,
+  className
+}: {
+  icon?: 'box' | 'paint' | 'move'
+  className: string
+}): ReactNode {
+  if (icon === 'box') return <BoxIcon className={className} />
+  if (icon === 'paint') return <PaintIcon className={className} />
+  if (icon === 'move') return <MoveIcon className={className} />
+  // No mockup icon for other tools: keep the column.
+  return <span aria-hidden="true" className="size-4 flex-none" />
+}
