@@ -166,8 +166,8 @@ is saved with the conversation.
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
 | 4.1 | `add_primitive`: box, sphere, cylinder, cone, torus, plane with parameters and a name | Agent builds from primitives | Unit test per type | 1.6 | threejs-skills, TDD | 25 | done (#79) |
-| 4.2 | Object edit tools: `transform_object`, `remove_object` | Move, rotate, scale, delete | Unit tests | 4.1 | TDD | 20 | in progress |
-| 4.3 | `set_material`: colour, roughness, metalness, flat shading | Materials | Unit tests | 4.1 | threejs-skills | 20 | todo |
+| 4.2 | Object edit tools: `transform_object`, `remove_object` | Move, rotate, scale, delete | Unit tests | 4.1 | TDD | 20 | done (#80) |
+| 4.3 | `set_material`: colour, roughness, metalness, flat shading | Materials | Unit tests | 4.1 | threejs-skills | 20 | in progress |
 | 4.4 | Hierarchy tools: `group`, `ungroup`, `set_parent` | Object hierarchy | Unit tests | 4.2 | TDD | 25 | todo |
 | 4.5 | `boolean`: union, subtract, intersect (three-bvh-csg) | Cut-outs and compound shapes | Test: box minus cylinder → valid mesh | 4.1 | threejs-skills | 30 | todo |
 | 4.6 | `render_view`: PNG snapshot of the 3D view returned to the agent | Agent sees its own result | Test: tool returns an image; the feed shows the snapshot | 3.7 | threejs-skills | 30 | todo |
