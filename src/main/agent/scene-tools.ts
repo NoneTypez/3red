@@ -187,7 +187,8 @@ export function createSceneTools({
 
   const transformObject = tool(
     'transform_object',
-    'Move, rotate or scale an object in the 3D scene. Values are absolute; a field left out keeps its value.',
+    'Move, rotate or scale an object in the 3D scene. Values are absolute; a field left out keeps its value. ' +
+      "Rotation and scale are about the object's centre: an object resting on the grid sinks into it or lifts off unless you also set position.",
     transformObjectShape,
     async (args) => {
       if (!args.position && !args.rotation && !args.scale) {

@@ -353,6 +353,14 @@ describe('the scene server', () => {
     expect(names).toEqual(SCENE_TOOL_NAMES)
   })
 
+  it('tells the model that rotation and scale are about the centre', () => {
+    const { tools } = setup()
+    expect(tools.transformObject.description).toContain(
+      "Rotation and scale are about the object's centre"
+    )
+    expect(tools.transformObject.description).toContain('unless you also set position')
+  })
+
   it('marks no transform field readOnly, so the model may set them', () => {
     const { tools } = setup()
     const json = JSON.stringify(z.toJSONSchema(z.object(tools.transformObject.inputSchema)))
