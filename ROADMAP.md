@@ -80,7 +80,7 @@ The Agent SDK is pre-1.0 and released almost daily: versions are pinned exactly 
 |---|---|---|---|
 | all | superpowers:test-driven-development | Tests in the same task as the code | installed |
 | all | superpowers:verification-before-completion, superpowers:systematic-debugging | "Done" only with evidence; root-cause debugging | installed |
-| all | code-review, superpowers:requesting-code-review | Review every PR before merge | installed |
+| all | grill-review | Review every PR before merge, until `VERDICT: SATISFIED` | installed |
 | 1, 4, 5, 6 | claude-api | Agent SDK reference | installed |
 | 2, 3 | impeccable, frontend-design | Mockup variants, then UI built to the mockup | installed |
 | 1, 4, 7 | threejs-skills (CloudAI-X) | Current three.js API (geometry, materials, loaders, asset pipeline) | install: `npx skills add cloudai-x/threejs-skills` (github.com/CloudAI-X/threejs-skills) |
@@ -90,7 +90,7 @@ The Agent SDK is pre-1.0 and released almost daily: versions are pinned exactly 
 ## 7. Stages and tasks
 
 ### Stage 0 — Foundation
-**Result:** an empty 3red window opens; lint, type check and tests run locally and in CI on a PR; direct
+**Result:** an empty 3red window opens; lint, type check and tests run locally (CI removed 2026-12-19); direct
 pushes to `main` are refused.
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
@@ -98,7 +98,7 @@ pushes to `main` are refused.
 | 0.1 | Scaffold electron-vite (React + TS), exact versions (`save-exact`) | Empty 3red window opens | `npm run dev` shows a window titled 3red; `npm run build` passes | — | verification | 25 | done (#4) |
 | 0.2 | Biome lint and format | `lint` and `format` scripts | `npm run lint` exits 0 | 0.1 | — | 15 | done (#6) |
 | 0.3 | Vitest and an aggregate `check` script (lint + types + tests) | First passing test | `npm run check` shows 1 passed | 0.2 | TDD | 20 | done (#8) |
-| 0.4 | CI on pull requests (ubuntu, Node 26, npm cache), Dependabot alerts, `npm audit` | Checks run on PRs only | A PR shows a green check in under 10 minutes | 0.3 | — | 20 | done (#10) |
+| 0.4 | CI on pull requests (ubuntu, Node 26, npm cache), Dependabot alerts, `npm audit` | Checks run on PRs only | A PR shows a green check in under 10 minutes | 0.3 | — | 20 | done (#10); CI removed 2026-12-19 (#68) |
 | 0.5 | PR and issue templates (English, acceptance-criteria checklist) | `.github/` templates | A new issue shows the template | — | — | 15 | done (#12) |
 | 0.6 | Protect `main` (API; on the free plan a pre-push hook) | Direct pushes to `main` refused | `gh api …/protection` shows rules, or `git push origin HEAD:main` is refused | 0.4 | — | 10 | done (#16) |
 | 0.7 | Electron isolation baseline: `contextIsolation`, `sandbox`, no `nodeIntegration`, CSP | Renderer isolated from Node | Unit test asserts `webPreferences` | 0.3 | TDD | 20 | done (#18) |
@@ -237,7 +237,8 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
   `canUseTool`; isolated renderer.
 - ADR-006 — Local file storage (JSON / JSONL), no database, no accounts.
 - ADR-007 — Every request goes through `byte-prompt` before the agent runs.
-- ADR-008 — Merge policy: Claude merges after green checks and review (standing permission, 2026-12-17).
+- ADR-008 — Merge policy: Claude merges after `npm run check` passes locally and `grill-review` ends with
+  `VERDICT: SATISFIED` (standing permission, 2026-12-17; changed by ADR-011, 2026-12-19).
 - ADR-009 — Mockup first; UI is built and checked against the approved mockup.
 
 ## 9. Risks
@@ -255,13 +256,14 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
 
 ## 10. Security and secrets
 - `.env` is never committed; `.env.example` lists every variable with a placeholder (task 0.8).
-- No API keys in the project: the SDK uses the login stored by Claude Code. CI needs no secrets. No hosting.
+- No API keys in the project: the SDK uses the login stored by Claude Code. No CI, no hosting.
 - Personal data stored: conversations, scenes, action logs and reference images, only locally in
   `~/Library/Application Support/3red/`; deleted by removing the conversation folder (UI deletion is after
   the MVP).
 - The agent cannot read or write files, run commands or use the network beyond the SDK itself (ADR-005).
 - Licences: private repository, no licence; dependency licences checked in task 7.4.
-- Dependency vulnerabilities: Dependabot alerts and `npm audit`, set up in task 0.4.
+- Dependency vulnerabilities: Dependabot alerts; run `npm audit --audit-level=high` locally before a release
+  (it ran in the CI removed on 2026-12-19).
 
 ## 11. Open questions
 | Question | Decide before | Notes |

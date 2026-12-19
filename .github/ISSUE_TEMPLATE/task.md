@@ -15,5 +15,5 @@ Task <N.N> from ROADMAP.md (Stage <N> — <stage name>).
 - [ ] Verify: <the task's Verify column>
 - [ ] Tests for the change pass locally (`npm run check`)
 - [ ] Lint and format are clean (Biome); no secrets in the diff
-- [ ] The PR uses Conventional Commits, closes this issue and passed `grill-review`
+- [ ] The PR uses Conventional Commits, closes this issue, and `grill-review` ended with `VERDICT: SATISFIED` on the head
 - [ ] ROADMAP.md: this task done, the next task in progress
