@@ -47,7 +47,7 @@ the saved GLB opens in Blender (or Godot) without errors.
 - No secrets in the diff; `.env.example` updated if a new variable appeared.
 - The issue's acceptance criteria (the task's Result and Verify columns plus this list) are checked one by one
   in the PR description.
-- PR is one coherent change, uses Conventional Commits, links its issue when there is one, and `grill-review`
+- PR is one coherent change, uses Conventional Commits, links its issue when there is one, and `byte-grill-review`
   ended with `VERDICT: SATISFIED` on its head.
 - UI changes are compared side by side with the approved mockup; Electron windows in tests are not shown
   (`show: false`) so they do not take focus.
@@ -80,7 +80,7 @@ The Agent SDK is pre-1.0 and released almost daily: versions are pinned exactly 
 |---|---|---|---|
 | all | superpowers:test-driven-development | Tests in the same task as the code | installed |
 | all | superpowers:verification-before-completion, superpowers:systematic-debugging | "Done" only with evidence; root-cause debugging | installed |
-| all | grill-review | Review every PR before merge, until `VERDICT: SATISFIED` | installed |
+| all | byte-grill-review | Review every PR before merge, until `VERDICT: SATISFIED` | installed |
 | 1, 4, 5, 6 | claude-api | Agent SDK reference | installed |
 | 2, 3 | impeccable, frontend-design | Mockup variants, then UI built to the mockup | installed |
 | 1, 4, 7 | threejs-skills (CloudAI-X) | Current three.js API (geometry, materials, loaders, asset pipeline) | install: `npx skills add cloudai-x/threejs-skills` (github.com/CloudAI-X/threejs-skills) |
@@ -237,9 +237,13 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
   `canUseTool`; isolated renderer.
 - ADR-006 — Local file storage (JSON / JSONL), no database, no accounts.
 - ADR-007 — Every request goes through `byte-prompt` before the agent runs.
-- ADR-008 — Merge policy: Claude merges after `npm run check` passes locally and `grill-review` ends with
+- ADR-008 — Merge policy: Claude merges after `npm run check` passes locally and `byte-grill-review` ends with
   `VERDICT: SATISFIED` (standing permission, 2026-12-17; changed by ADR-011, 2026-12-19).
 - ADR-009 — Mockup first; UI is built and checked against the approved mockup.
+- ADR-010 — Mockup B and its design tokens are the UI baseline; a new color or component only through
+  `DESIGN.md` with the owner's consent.
+- ADR-011 — Theater-style process: no GitHub Actions CI, `npm run check` locally before a PR, one coherent
+  PR per task (issue optional), one `byte-grill-review` loop until `VERDICT: SATISFIED`; changes ADR-008.
 
 ## 9. Risks
 | Risk | Probability | Impact | Mitigation | Task |

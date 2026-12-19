@@ -17,7 +17,7 @@ Task <N.N> from ROADMAP.md (or n/a).
 - [ ] Tests for the change are in this PR and pass locally (`npm run check`)
 - [ ] Lint and format are clean (Biome)
 - [ ] No secrets in the diff; `.env.example` updated if a new variable appeared
-- [ ] One coherent change; Conventional Commits; `grill-review` ended with `VERDICT: SATISFIED` on the head
+- [ ] One coherent change; Conventional Commits; `byte-grill-review` ended with `VERDICT: SATISFIED` on the head
 - [ ] UI changes compared side by side with the approved mockup; Electron test windows use `show: false` (or n/a)
 - [ ] ROADMAP.md: this task `done (#<PR>)`, the next task `in progress`
 
