@@ -10,7 +10,7 @@ import {
 import { useStore } from 'zustand'
 import type { AgentStatus } from '../../../shared/ipc'
 import type { AgentStore, FeedLine } from '../agent/store'
-import { type ChatBlock, chatBlocks, formatRunTime } from './blocks'
+import { type ChatBlock, chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
 
 /**
@@ -104,9 +104,9 @@ export function ChatView({
     setDraft('')
     onSend(text)
   }
-  // Enter sends, Shift+Enter breaks the line; Enter that confirms an IME composition does neither.
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    const { key, shiftKey } = event
+    if (!submitsOnEnter({ key, shiftKey, isComposing: event.nativeEvent.isComposing })) return
     event.preventDefault()
     event.currentTarget.form?.requestSubmit()
   }

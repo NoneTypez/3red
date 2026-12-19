@@ -57,3 +57,15 @@ export function formatRunTime(ms: number): string {
     ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
     : `${minutes}:${seconds}`
 }
+
+/**
+ * Whether a key press in the composer sends the draft: Enter does; Shift+Enter breaks the line, and
+ * Enter that confirms an IME composition only ends the composition.
+ */
+export function submitsOnEnter(key: {
+  key: string
+  shiftKey: boolean
+  isComposing: boolean
+}): boolean {
+  return key.key === 'Enter' && !key.shiftKey && !key.isComposing
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine } from '../agent/store'
-import { chatBlocks, formatRunTime } from './blocks'
+import { chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
 
 let id = 0
 const line = (kind: FeedLine['kind'], text = '', runMs?: number): FeedLine => ({
@@ -70,5 +70,16 @@ describe('formatRunTime', () => {
     [-5, '0:00']
   ])('%i ms reads %s', (ms, text) => {
     expect(formatRunTime(ms)).toBe(text)
+  })
+})
+
+describe('submitsOnEnter', () => {
+  it.each([
+    [{ key: 'Enter', shiftKey: false, isComposing: false }, true],
+    [{ key: 'Enter', shiftKey: true, isComposing: false }, false],
+    [{ key: 'Enter', shiftKey: false, isComposing: true }, false],
+    [{ key: 'a', shiftKey: false, isComposing: false }, false]
+  ])('%o sends: %s', (press, sends) => {
+    expect(submitsOnEnter(press)).toBe(sends)
   })
 })
