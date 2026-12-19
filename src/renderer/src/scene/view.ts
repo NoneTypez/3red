@@ -149,14 +149,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
 
   // Hoisted: resize calls it before this line runs.
   function frame(sceneChange: boolean) {
-    const mode = framing.next(objects.children.length === 0, sceneChange)
+    // Empty groups (task 4.4) have no size: only meshes count.
+    const bounds = new Box3().setFromObject(objects)
+    const mode = framing.next(bounds.isEmpty(), sceneChange)
     if (mode === 'keep') return
     if (mode === 'default') {
       controls.target.set(0, 0, 0)
       camera.position.copy(DEFAULT_POSITION)
       return
     }
-    const sphere = new Box3().setFromObject(objects).getBoundingSphere(new Sphere())
+    const sphere = bounds.getBoundingSphere(new Sphere())
     const direction = camera.position.clone().sub(controls.target).normalize()
     const distance = frameDistance(sphere.radius, camera.fov, camera.aspect)
     controls.target.copy(sphere.center)

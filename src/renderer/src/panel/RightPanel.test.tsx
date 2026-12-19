@@ -73,6 +73,23 @@ describe('right panel', () => {
     expect(two).not.toContain(en.scene.empty)
   })
 
+  it('counts shapes only: a group is an empty node (4.4)', () => {
+    const scene: SceneDocument = {
+      objects: [
+        {
+          id: 'g',
+          name: 'Chest',
+          kind: 'group',
+          position: [0, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1]
+        },
+        { ...box('a'), parent: 'g' }
+      ]
+    }
+    expect(card(panel({ scene }), 'scene')).toContain('Scene · 1 object<')
+  })
+
   it('lists the steps with time, action, target and the current mark', () => {
     const html = card(
       panel({

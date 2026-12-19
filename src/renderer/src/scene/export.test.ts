@@ -1,6 +1,6 @@
 import { validateBytes } from 'gltf-validator'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { SceneDocument } from '../../../shared/scene'
+import type { Geometry, SceneDocument } from '../../../shared/scene'
 import { exportGlb } from './export'
 
 // GLTFExporter reads blobs with FileReader, which the renderer (Chromium) has and Node does not.
@@ -64,7 +64,7 @@ describe('exportGlb', () => {
   })
 
   it('exports every primitive kind as a valid GLB', async () => {
-    const shapes: SceneDocument['objects'][number]['geometry'][] = [
+    const shapes: Geometry[] = [
       { kind: 'box', width: 1, height: 1, depth: 1 },
       { kind: 'sphere', radius: 0.5, segments: 12 },
       { kind: 'cylinder', radius: 0.5, height: 1, segments: 12 },
@@ -112,5 +112,34 @@ describe('exportGlb', () => {
   it('exports an empty scene as a valid GLB', async () => {
     const report = await validateBytes(await exportGlb({ objects: [] }))
     expect(report.issues.numErrors).toBe(0)
+  })
+
+  it('exports a group as an empty node with its objects as children (4.4)', async () => {
+    const bytes = await exportGlb({
+      objects: [
+        {
+          id: 'g',
+          name: 'Chest',
+          kind: 'group',
+          position: [1, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1]
+        },
+        {
+          ...doc.objects[0],
+          parent: 'g',
+          position: [0, 1.5, 0]
+        } as SceneDocument['objects'][number],
+        doc.objects[1] as SceneDocument['objects'][number]
+      ]
+    })
+    expect((await validateBytes(bytes)).issues.numErrors).toBe(0)
+    const json = glbJson(bytes)
+    const names = json.nodes.map((n: { name: string }) => n.name)
+    const chest = json.nodes[names.indexOf('Chest')]
+    expect(chest.mesh).toBeUndefined()
+    expect(chest.translation).toEqual([1, 0, 0])
+    expect(chest.children.map((i: number) => json.nodes[i].name)).toEqual(['Tower'])
+    expect(json.scenes[0].nodes.map((i: number) => json.nodes[i].name)).toEqual(['Chest', 'Wall'])
   })
 })

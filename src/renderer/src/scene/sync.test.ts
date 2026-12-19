@@ -10,14 +10,15 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   emptyScene,
   type Geometry,
-  type SceneDocument,
-  type SceneObject
+  type GroupObject,
+  type MeshObject,
+  type SceneDocument
 } from '../../../shared/scene'
 import { syncScene } from './sync'
 
 type BoxMesh = Mesh<BoxGeometry, MeshStandardMaterial>
 
-function box(id: string, overrides: Partial<SceneObject> = {}): SceneObject {
+function box(id: string, overrides: Partial<MeshObject> = {}): MeshObject {
   return {
     id,
     name: `Box ${id}`,
@@ -186,5 +187,64 @@ describe('syncScene', () => {
 
     syncScene(root, emptyScene)
     expect(root.children).toHaveLength(0)
+  })
+
+  it('builds groups as empty nodes and nests objects under their parents (4.4)', () => {
+    const root = new Group()
+    const chest: GroupObject = {
+      id: 'g',
+      name: 'Chest',
+      kind: 'group',
+      position: [0, 1, 0],
+      rotation: [0, 0, 0],
+      scale: [2, 2, 2]
+    }
+    syncScene(root, { objects: [box('a', { parent: 'g' }), chest, box('b', { parent: 'a' })] })
+
+    expect(root.children.map((n) => n.name)).toEqual(['Chest'])
+    const node = root.children[0] as Group
+    expect(node.type).toBe('Group')
+    expect(node.scale.toArray()).toEqual([2, 2, 2])
+    expect(node.children.map((n) => n.name)).toEqual(['Box a'])
+    expect(node.children[0]?.children.map((n) => n.name)).toEqual(['Box b'])
+  })
+
+  it('moves a node to its new parent, keeping the same mesh', () => {
+    const root = new Group()
+    const chest: GroupObject = {
+      id: 'g',
+      name: 'Chest',
+      kind: 'group',
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1]
+    }
+    syncScene(root, { objects: [chest, box('a')] })
+    const mesh = root.children[1]
+    syncScene(root, { objects: [chest, box('a', { parent: 'g' })] })
+    expect(root.children.map((n) => n.name)).toEqual(['Chest'])
+    expect(root.children[0]?.children[0]).toBe(mesh)
+
+    syncScene(root, { objects: [chest, box('a')] })
+    expect(root.children.map((n) => n.name)).toEqual(['Chest', 'Box a'])
+    expect(root.children[1]).toBe(mesh)
+  })
+
+  it('disposes the meshes inside a removed group', () => {
+    const root = new Group()
+    const chest: GroupObject = {
+      id: 'g',
+      name: 'Chest',
+      kind: 'group',
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1]
+    }
+    syncScene(root, { objects: [chest, box('a', { parent: 'g' })] })
+    const inner = (root.children[0] as Group).children[0] as BoxMesh
+    const dispose = vi.spyOn(inner.geometry, 'dispose')
+    syncScene(root, emptyScene)
+    expect(root.children).toHaveLength(0)
+    expect(dispose).toHaveBeenCalled()
   })
 })

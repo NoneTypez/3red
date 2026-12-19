@@ -67,7 +67,10 @@
       "setMaterial": "set material",
       "transform": "transform",
       "remove": "remove",
-      "list": "list objects"
+      "list": "list objects",
+      "group": "group",
+      "ungroup": "ungroup",
+      "setParent": "set parent"
     },
     "ask": "ask, question in the chat",
     "stopped": "stopped by you",
