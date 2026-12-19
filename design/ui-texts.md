@@ -13,6 +13,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 
 | Key | Shown | States | Line |
 |---|---|---|---|
+| `sidebar.hide` | Label and tooltip of the sidebar button in the chat header (not in mockup B; owner-approved 2026-12-19) | sidebar shown | — |
+| `sidebar.show` | Same button while the sidebar is hidden | sidebar hidden | — |
 | `sidebar.newChat` | Sidebar button; chat header before the first message | all; header in idle | 153, 165 |
 | `sidebar.recent` | Heading of the chat list | all | 154 |
 | `chat.empty.title` | Centre of the empty chat | idle | 167 |

@@ -8,7 +8,7 @@ import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { streamingRun } from './agent/stream'
-import { shouldOpenDevTools } from './dev-flags'
+import { shouldOpenDevTools, shouldShowWindow } from './dev-flags'
 import { broadcastAgentEvent, registerAgentIpc, syncAgentState } from './ipc'
 import { guardNavigation } from './navigation'
 import { mainWindowOptions } from './window-options'
@@ -32,7 +32,11 @@ function createWindow(onLoad: (window: BrowserWindow) => void): void {
   )
 
   window.once('ready-to-show', () => {
-    window.show()
+    if (
+      shouldShowWindow({ isPackaged: app.isPackaged, hideFlag: process.env.THREERED_HIDE_WINDOW })
+    ) {
+      window.show()
+    }
     if (
       shouldOpenDevTools({
         isPackaged: app.isPackaged,

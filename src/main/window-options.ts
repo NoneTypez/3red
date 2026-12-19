@@ -4,8 +4,9 @@ import type { BrowserWindowConstructorOptions } from 'electron'
 export function mainWindowOptions(preloadPath: string): BrowserWindowConstructorOptions {
   return {
     title: '3red',
-    width: 1280,
-    height: 800,
+    // DESIGN.md layout: the visible screen of the target Mac, 232 + 520 + 760 px wide.
+    width: 1512,
+    height: 868,
     show: false,
     // Security baseline (task 0.7): the renderer gets no Node access.
     webPreferences: {

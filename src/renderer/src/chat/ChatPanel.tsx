@@ -32,7 +32,7 @@ const statusKeys = {
   stopped: 'status.stopped'
 } as const
 
-/** Right-hand chat column: run status, feed lines, prompt input; Stop replaces Send during a run. */
+/** Chat column content: run status, feed lines, prompt input; Stop replaces Send during a run. */
 export function ChatPanel({
   store,
   t,
@@ -65,9 +65,9 @@ export function ChatPanel({
     void store.getState().send(text, sendPrompt)
   }
   return (
-    // Colours, type, radii and spacing are DESIGN.md tokens (styles/app.css). The 360 px width
-    // stays an assumption until the layout of 3.2.
-    <aside className="flex w-90 flex-col border-l border-hairline bg-ground text-body-small text-text">
+    // Colours, type, radii and spacing are DESIGN.md tokens (styles/app.css). Fills the chat
+    // column of AppLayout; the mockup B chat itself comes in 3.6.
+    <div className="flex min-h-0 flex-1 flex-col text-body-small text-text">
       <div role="status" className="min-h-5 px-panel py-sm text-text-muted">
         {status === 'idle' ? '' : t(statusKeys[status])}
       </div>
@@ -115,6 +115,6 @@ export function ChatPanel({
           </button>
         )}
       </form>
-    </aside>
+    </div>
   )
 }

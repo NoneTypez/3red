@@ -1,5 +1,7 @@
 {
   "sidebar": {
+    "hide": "Hide sidebar",
+    "show": "Show sidebar",
     "newChat": "New chat",
     "recent": "Recent"
   },
