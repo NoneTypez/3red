@@ -45,17 +45,23 @@ describe('feed rows', () => {
     const rows = feedRows(
       [
         line(0, 'tool', 'mcp__scene__set_material'),
-        line(1, 'tool', 'mcp__scene__transform'),
-        line(2, 'tool', 'Skill'),
-        line(3, 'tool', 'toString')
+        line(1, 'tool', 'mcp__scene__transform_object'),
+        line(2, 'tool', 'mcp__scene__remove_object'),
+        line(3, 'tool', 'mcp__scene__list_objects'),
+        line(4, 'tool', 'Skill'),
+        line(5, 'tool', 'toString')
       ],
       null
     )
-    expect(rows.map((row) => (row.kind === 'tool' ? [row.action, row.name] : []))).toEqual([
-      ['setMaterial', 'mcp__scene__set_material'],
-      ['transform', 'mcp__scene__transform'],
-      [null, 'Skill'],
-      [null, 'toString']
+    expect(
+      rows.map((row) => (row.kind === 'tool' ? [row.action, row.icon, row.name] : []))
+    ).toEqual([
+      ['setMaterial', 'paint', 'mcp__scene__set_material'],
+      ['transform', 'move', 'mcp__scene__transform_object'],
+      ['remove', undefined, 'mcp__scene__remove_object'],
+      ['list', undefined, 'mcp__scene__list_objects'],
+      [null, undefined, 'Skill'],
+      [null, undefined, 'toString']
     ])
   })
 
