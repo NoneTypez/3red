@@ -12,10 +12,11 @@ const lineClasses = {
 
 /**
  * Send and Stop share the DESIGN.md button shape (mockup B `.act`): 34 px high, 14 px side
- * padding, control radius, 1 px border, weight 500, colour transitions of .15 s.
+ * padding, control radius, 1 px border, Body 14 px at weight 500, pointer cursor, colour
+ * transitions of .15 s.
  */
 const buttonClasses =
-  'flex h-8.5 flex-none items-center gap-sm rounded-control border px-3.5 font-medium transition-colors duration-150 ease-[ease-out] motion-reduce:transition-none'
+  'flex h-8.5 flex-none items-center gap-sm rounded-control border px-3.5 text-body font-medium enabled:cursor-pointer transition-colors duration-150 ease-[ease-out] motion-reduce:transition-none'
 
 /** Send: indigo fill and border; disabled is transparent with a hairline border, muted, weight 400. */
 const sendClasses =
