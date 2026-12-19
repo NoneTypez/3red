@@ -168,8 +168,8 @@ is saved with the conversation.
 | 4.1 | `add_primitive`: box, sphere, cylinder, cone, torus, plane with parameters and a name | Agent builds from primitives | Unit test per type | 1.6 | threejs-skills, TDD | 25 | done (#79) |
 | 4.2 | Object edit tools: `transform_object`, `remove_object` | Move, rotate, scale, delete | Unit tests | 4.1 | TDD | 20 | done (#80) |
 | 4.3 | `set_material`: colour, roughness, metalness, flat shading | Materials | Unit tests | 4.1 | threejs-skills | 20 | done (#81) |
-| 4.4 | Hierarchy tools: `group`, `ungroup`, `set_parent` | Object hierarchy | Unit tests | 4.2 | TDD | 25 | in progress |
-| 4.5 | `boolean`: union, subtract, intersect (three-bvh-csg) | Cut-outs and compound shapes | Test: box minus cylinder → valid mesh | 4.1 | threejs-skills | 30 | todo |
+| 4.4 | Hierarchy tools: `group`, `ungroup`, `set_parent` | Object hierarchy | Unit tests | 4.2 | TDD | 25 | done (#82) |
+| 4.5 | `boolean`: union, subtract, intersect (three-bvh-csg) | Cut-outs and compound shapes | Test: box minus cylinder → valid mesh | 4.1 | threejs-skills | 30 | in progress |
 | 4.6 | `render_view`: PNG snapshot of the 3D view returned to the agent | Agent sees its own result | Test: tool returns an image; the feed shows the snapshot | 3.7 | threejs-skills | 30 | todo |
 | 4.7 | Live visualization: added objects fade in highlighted, removed ones fade out, transforms animate | Every action is visible | Live plus a test that durations come from tokens | 4.2 | frontend-design | 30 | todo |
 | 4.8 | A feed line per action (RU / EN, object name); clicking selects the object in 3D | Feed linked to the scene | Formatter test; live click → selection | 4.7, 3.3 | TDD | 25 | todo |
