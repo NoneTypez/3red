@@ -1,0 +1,157 @@
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Conversation } from '../../shared/conversation'
+import { emptyScene } from '../../shared/scene'
+import { ConversationNotFoundError, createConversationStore } from './store'
+
+const ID_A = '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f'
+const ID_B = '7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f'
+
+function conversation(overrides: Partial<Conversation> = {}): Conversation {
+  return {
+    version: 1,
+    id: ID_A,
+    title: 'Low-poly tree',
+    createdAt: '2026-12-19T20:00:00.000Z',
+    updatedAt: '2026-12-19T20:05:00.000Z',
+    messages: [
+      { role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' },
+      { role: 'assistant', text: 'Added a cube.', at: '2026-12-19T20:00:03.000Z' }
+    ],
+    scene: {
+      objects: [
+        {
+          id: 'box-1',
+          name: 'Cube',
+          geometry: { kind: 'box', width: 1, height: 1, depth: 1 },
+          position: [0, 0.5, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+          color: '#8a9a5b'
+        }
+      ]
+    },
+    ...overrides
+  }
+}
+
+let root: string
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), '3red-conversations-'))
+})
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+describe('conversation store', () => {
+  it('loads back exactly what was saved', async () => {
+    const store = createConversationStore(root)
+    const saved = conversation()
+    await store.save(saved)
+    expect(await store.load(ID_A)).toEqual(saved)
+  })
+
+  it('keeps conversations in a conversations folder, one JSON file per id', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation())
+    expect(await readdir(join(root, 'conversations'))).toEqual([`${ID_A}.json`])
+    const raw = JSON.parse(await readFile(join(root, 'conversations', `${ID_A}.json`), 'utf8'))
+    expect(raw.id).toBe(ID_A)
+  })
+
+  it('overwrites a conversation saved again and leaves no temporary files', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation())
+    await store.save(conversation({ title: 'Renamed', updatedAt: '2026-12-19T21:00:00.000Z' }))
+    expect((await store.load(ID_A)).title).toBe('Renamed')
+    expect(await readdir(join(root, 'conversations'))).toEqual([`${ID_A}.json`])
+  })
+
+  it('lists summaries, most recently updated first', async () => {
+    const store = createConversationStore(root)
+    await store.save(
+      conversation({ id: ID_A, title: 'Older', updatedAt: '2026-12-19T20:00:00.000Z' })
+    )
+    await store.save(
+      conversation({ id: ID_B, title: 'Newer', updatedAt: '2026-12-19T22:00:00.000Z' })
+    )
+    expect(await store.list()).toEqual([
+      { id: ID_B, title: 'Newer', updatedAt: '2026-12-19T22:00:00.000Z' },
+      { id: ID_A, title: 'Older', updatedAt: '2026-12-19T20:00:00.000Z' }
+    ])
+  })
+
+  it('orders by time, not by text, when timestamps differ in precision', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation({ id: ID_A, updatedAt: '2026-12-19T20:00:00.500Z' }))
+    await store.save(conversation({ id: ID_B, updatedAt: '2026-12-19T20:00:00Z' }))
+    expect((await store.list()).map((s) => s.id)).toEqual([ID_A, ID_B])
+  })
+
+  it('lists nothing before the first save', async () => {
+    expect(await createConversationStore(root).list()).toEqual([])
+  })
+
+  it('skips damaged and foreign files when listing', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation())
+    const dir = join(root, 'conversations')
+    await writeFile(join(dir, `${ID_B}.json`), '{ not json')
+    await writeFile(join(dir, 'notes.txt'), 'hello')
+    await writeFile(
+      join(dir, '11111111-2222-4333-8444-555555555555.json'),
+      JSON.stringify({ version: 1, id: 'x' })
+    )
+    expect((await store.list()).map((s) => s.id)).toEqual([ID_A])
+  })
+
+  it('skips a file whose content id does not match its name', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation())
+    const dir = join(root, 'conversations')
+    await writeFile(join(dir, `${ID_B}.json`), JSON.stringify(conversation({ id: ID_A })))
+    expect((await store.list()).map((s) => s.id)).toEqual([ID_A])
+  })
+
+  it('reports a missing conversation as not found', async () => {
+    await expect(createConversationStore(root).load(ID_B)).rejects.toBeInstanceOf(
+      ConversationNotFoundError
+    )
+  })
+
+  it('rejects an invalid conversation on save and writes nothing', async () => {
+    const store = createConversationStore(root)
+    const bad = { ...conversation(), messages: [{ role: 'system', text: 'x', at: 'now' }] }
+    await expect(store.save(bad as unknown as Conversation)).rejects.toThrow()
+    expect(await store.list()).toEqual([])
+  })
+
+  it('rejects damaged content on load', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation())
+    await writeFile(join(root, 'conversations', `${ID_A}.json`), '{ not json')
+    await expect(store.load(ID_A)).rejects.toThrow()
+  })
+
+  it.each(['../escape', '..', 'a/b', '', 'not-a-uuid'])(
+    'refuses the id %j so nothing leaves the folder',
+    async (id) => {
+      const store = createConversationStore(root)
+      await writeFile(join(root, 'escape.json'), JSON.stringify(conversation()))
+      await expect(store.load(id)).rejects.toThrow(/^Invalid conversation id/)
+      await expect(store.save(conversation({ id }))).rejects.toThrow()
+      expect(await readdir(root)).toEqual(['escape.json'])
+    }
+  )
+
+  it('stores an empty conversation with an empty scene', async () => {
+    const store = createConversationStore(root)
+    const fresh = conversation({ messages: [], scene: emptyScene })
+    await store.save(fresh)
+    expect(await store.load(ID_A)).toEqual(fresh)
+  })
+})
