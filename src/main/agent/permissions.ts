@@ -6,7 +6,7 @@ import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 export const SCENE_SERVER = 'scene'
 
 /** Full tool names as the SDK reports them: mcp__<server>__<tool>. */
-export const SCENE_TOOL_NAMES: readonly string[] = ['add_box'].map(
+export const SCENE_TOOL_NAMES: readonly string[] = ['add_primitive'].map(
   (tool) => `mcp__${SCENE_SERVER}__${tool}`
 )
 

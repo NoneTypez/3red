@@ -56,7 +56,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.steps_*` | Step count above the feed | running, waiting, done, stopped, error, warning, limit | 272 |
 | `feed.empty` | Empty feed | idle | 274 |
 | `feed.now` | Mark on the current feed row | running, warning | 281 |
-| `feed.tools.addBox` | Action in a feed row (`add_box`); current step of a subagent | all but idle | 276-284, 291 |
+| `feed.tools.add.box` | Action in a feed row (`add_primitive`, box); current step of a subagent | all but idle | 276-284, 291 |
+| `feed.tools.add.sphere`, `.cylinder`, `.cone`, `.torus`, `.plane` | Action in a feed row (`add_primitive` with that shape; approved in 4.1) | all but idle | — |
 | `feed.tools.setMaterial` | Action in a feed row | all but idle | 277, 285 |
 | `feed.tools.transform` | Action in a feed row | all but idle | 279 |
 | `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |

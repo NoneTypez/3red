@@ -1,13 +1,24 @@
 import type { FeedLine } from '../agent/store'
 
-/** Scene tools with a dictionary action (`feed.tools.*`) and a mockup B icon. */
+/**
+ * Scene tools with a dictionary action (`feed.tools.*`) and a mockup B icon. add_primitive names
+ * its shape: `feed.tools.add.<shape>`.
+ */
 export const sceneTools = {
-  mcp__scene__add_box: { key: 'addBox', icon: 'box' },
+  mcp__scene__add_primitive: { key: 'add', icon: 'box' },
   mcp__scene__set_material: { key: 'setMaterial', icon: 'paint' },
   mcp__scene__transform: { key: 'transform', icon: 'move' }
 } as const
 
-type SceneTool = (typeof sceneTools)[keyof typeof sceneTools]
+export type ToolIconName = (typeof sceneTools)[keyof typeof sceneTools]['icon']
+
+/** The dictionary key under `feed.tools` for a tool line, or null when it has none. */
+function actionKey(line: FeedLine): string | null {
+  if (!Object.hasOwn(sceneTools, line.text)) return null
+  const { key } = sceneTools[line.text as keyof typeof sceneTools]
+  if (key !== 'add') return key
+  return line.shape === undefined ? null : `add.${line.shape}`
+}
 
 /** One row of the action feed. */
 export type FeedRow =
@@ -16,8 +27,10 @@ export type FeedRow =
       kind: 'tool'
       /** Milliseconds since its run started; undefined when it is unknown. */
       runMs?: number
-      /** The dictionary action and icon, or null: then `name` is shown as it is. */
-      tool: SceneTool | null
+      /** The dictionary key under `feed.tools`, or null: then `name` is shown as it is. */
+      action: string | null
+      /** The mockup B icon of a known scene tool, else undefined (a generic icon). */
+      icon?: ToolIconName
       name: string
       target?: string
       /** The step the running agent is on: the last row, when it is a tool of the running run. */
@@ -41,14 +54,13 @@ export function feedRows(
   const rows: FeedRow[] = []
   for (const line of lines) {
     if (line.kind === 'tool') {
-      const tool = Object.hasOwn(sceneTools, line.text)
-        ? sceneTools[line.text as keyof typeof sceneTools]
-        : null
+      const action = actionKey(line)
       rows.push({
         id: line.id,
         kind: 'tool',
         runMs: line.runMs,
-        tool,
+        action,
+        icon: action === null ? undefined : sceneTools[line.text as keyof typeof sceneTools].icon,
         name: line.text,
         target: line.target,
         current: false,

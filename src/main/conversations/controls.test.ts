@@ -145,7 +145,7 @@ describe('recordAgentEvent', () => {
 
   it.each<AgentEvent>([
     { type: 'status', status: 'done' },
-    { type: 'tool', name: 'mcp__scene__add_box' },
+    { type: 'tool', name: 'mcp__scene__add_primitive' },
     { type: 'error', message: 'Login expired' }
   ])('does not store a $type event', (event) => {
     const session = fakeSession()

@@ -21,7 +21,8 @@ describe('IPC contract', () => {
       { type: 'text', text: 'Added a cube.' },
       { type: 'error', message: 'Login expired' },
       { type: 'scene', scene: { objects: [] } },
-      { type: 'tool', name: 'mcp__scene__add_box' },
+      { type: 'tool', name: 'mcp__scene__add_primitive' },
+      { type: 'tool', name: 'mcp__scene__add_primitive', target: 'Lid', shape: 'cone' },
       {
         type: 'conversation',
         id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
@@ -50,6 +51,7 @@ describe('IPC contract', () => {
       { type: 'text', text: 'hi', html: '<img onerror=alert(1)>' },
       { type: 'scene', scene: { objects: [{ id: 'a' }] } },
       { type: 'tool', name: '' },
+      { type: 'tool', name: 'mcp__scene__add_primitive', shape: 'capsule' },
       { type: 'conversation', id: '../x', messages: [] },
       {
         type: 'conversation',

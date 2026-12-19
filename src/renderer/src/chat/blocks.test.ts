@@ -20,7 +20,7 @@ describe('chatBlocks', () => {
       [
         line('user', 'Make a chest'),
         line('text', 'Starting with the base.'),
-        line('tool', 'mcp__scene__add_box'),
+        line('tool', 'mcp__scene__add_primitive'),
         line('text', 'The chest is ready.'),
         line('user', 'Thanks')
       ],

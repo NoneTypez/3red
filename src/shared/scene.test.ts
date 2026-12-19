@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   applySceneAction,
   emptyScene,
+  type Geometry,
+  minorSegments,
+  restingHeight,
   SceneActionError,
   type SceneDocument,
   type SceneObject
@@ -53,7 +56,14 @@ describe('applySceneAction: add', () => {
       box('a', { scale: [1, 0, 1] }),
       box('a', { color: 'green' }),
       box('a', { name: '' }),
-      box('')
+      box(''),
+      box('a', { geometry: { kind: 'sphere', radius: 1, segments: 2 } }),
+      box('a', { geometry: { kind: 'sphere', radius: 1, segments: 65 } }),
+      box('a', { geometry: { kind: 'cylinder', radius: 1, height: 1, segments: 6.5 } }),
+      box('a', { geometry: { kind: 'cone', radius: -1, height: 1, segments: 6 } }),
+      box('a', { geometry: { kind: 'torus', radius: 1, segments: 6 } as unknown as Geometry }),
+      box('a', { geometry: { kind: 'plane', width: 1, height: 1 } as unknown as Geometry }),
+      box('a', { geometry: { kind: 'capsule', radius: 1 } as unknown as Geometry })
     ]) {
       expect(() => applySceneAction(emptyScene, { type: 'add', object: invalid })).toThrow(
         SceneActionError
@@ -74,5 +84,27 @@ describe('applySceneAction: remove', () => {
     expect(() => applySceneAction(emptyScene, { type: 'remove', id: 'missing' })).toThrow(
       SceneActionError
     )
+  })
+})
+
+describe('primitives', () => {
+  // One valid geometry per primitive kind, with the height its centre rests at on the grid.
+  it.each([
+    [{ kind: 'box', width: 1, height: 2, depth: 3 }, 1],
+    [{ kind: 'sphere', radius: 0.5, segments: 12 }, 0.5],
+    [{ kind: 'cylinder', radius: 0.3, height: 2, segments: 6 }, 1],
+    [{ kind: 'cone', radius: 1, height: 3, segments: 3 }, 1.5],
+    [{ kind: 'torus', radius: 1, tube: 0.25, segments: 64 }, 1.25],
+    [{ kind: 'plane', width: 4, depth: 2 }, 0.01]
+  ] as const)('adds a %o and rests it on the grid', (geometry: Geometry, y) => {
+    const next = applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
+    expect(next.objects[0]?.geometry).toEqual(geometry)
+    expect(restingHeight(geometry)).toBeCloseTo(y)
+  })
+
+  it('gives the second direction of a sphere or torus two thirds of the segments, at least 3', () => {
+    expect(minorSegments(12)).toBe(8)
+    expect(minorSegments(3)).toBe(3)
+    expect(minorSegments(64)).toBe(43)
   })
 })

@@ -28,7 +28,7 @@ describe('agent store', () => {
     const store = createAgentStore()
     const { apply } = store.getState()
     apply({ type: 'status', status: 'running' })
-    apply({ type: 'tool', name: 'mcp__scene__add_box' })
+    apply({ type: 'tool', name: 'mcp__scene__add_primitive' })
     apply({ type: 'scene', scene: cube })
     apply({ type: 'text', text: 'Added a cube.' })
     apply({ type: 'error', message: 'Boom' })
@@ -38,7 +38,7 @@ describe('agent store', () => {
     expect(state.status).toBe('done')
     expect(state.scene).toBe(cube)
     expect(state.lines.map(({ kind, text }) => [kind, text])).toEqual([
-      ['tool', 'mcp__scene__add_box'],
+      ['tool', 'mcp__scene__add_primitive'],
       ['text', 'Added a cube.'],
       ['error', 'Boom']
     ])
@@ -53,16 +53,17 @@ describe('agent store', () => {
     const shown = (store: ReturnType<typeof createAgentStore>) =>
       store.getState().lines.map(({ kind, text, runMs }) => [kind, text, runMs])
 
-    it('times tool calls from the run start and keeps their target', () => {
+    it('times tool calls from the run start and keeps their target and shape', () => {
       const { store, apply, advance } = timed()
       apply({ type: 'tool', name: 'Skill' })
       apply({ type: 'status', status: 'running' })
       advance(5_000)
-      apply({ type: 'tool', name: 'mcp__scene__add_box', target: 'Lid' })
+      apply({ type: 'tool', name: 'mcp__scene__add_primitive', target: 'Lid', shape: 'box' })
       const [outside, inside] = store.getState().lines
       expect(outside).toMatchObject({ kind: 'tool', text: 'Skill' })
       expect(outside).not.toHaveProperty('runMs')
-      expect(inside).toMatchObject({ kind: 'tool', runMs: 5_000, target: 'Lid' })
+      expect(outside).not.toHaveProperty('shape')
+      expect(inside).toMatchObject({ kind: 'tool', runMs: 5_000, target: 'Lid', shape: 'box' })
     })
 
     it('publishes the run start, its first line and the last run time', () => {
@@ -175,7 +176,7 @@ describe('agent store', () => {
   it('shows an opened conversation: its messages replace the feed', () => {
     const store = createAgentStore()
     const { apply } = store.getState()
-    apply({ type: 'tool', name: 'mcp__scene__add_box' })
+    apply({ type: 'tool', name: 'mcp__scene__add_primitive' })
     apply({
       type: 'conversation',
       id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',

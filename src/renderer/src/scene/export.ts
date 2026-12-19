@@ -1,10 +1,10 @@
 // GLB export spike (task 1.9): the scene document becomes binary glTF through three's GLTFExporter.
 // The meshes are built by the same `syncScene` the live view uses, so the file matches the screen.
 
-import { type BoxGeometry, Group, type Mesh, type MeshStandardMaterial } from 'three'
+import { Group } from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { SceneDocument } from '../../../shared/scene'
-import { syncScene } from './sync'
+import { type SceneMesh, syncScene } from './sync'
 
 /**
  * GLB bytes for the document: one top-level node per object, with translation, rotation and scale
@@ -19,7 +19,7 @@ export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
     return new Uint8Array(result)
   } finally {
     for (const child of root.children) {
-      const mesh = child as Mesh<BoxGeometry, MeshStandardMaterial>
+      const mesh = child as SceneMesh
       mesh.geometry.dispose()
       mesh.material.dispose()
     }

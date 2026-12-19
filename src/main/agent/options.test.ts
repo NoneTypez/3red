@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createSceneTools } from './add-box'
 import { agentEnv, agentOptions } from './options'
 import { SCENE_SERVER, sceneToolsOnly } from './permissions'
+import { createSceneTools } from './scene-tools'
 
 const { server } = createSceneTools({ emit: () => {} })
 

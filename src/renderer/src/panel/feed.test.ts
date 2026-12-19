@@ -14,7 +14,11 @@ describe('feed rows', () => {
     const rows = feedRows(
       [
         line(0, 'user', 'add a chest'),
-        line(1, 'tool', 'mcp__scene__add_box', { runMs: 5_000, target: 'Chest base' }),
+        line(1, 'tool', 'mcp__scene__add_primitive', {
+          runMs: 5_000,
+          target: 'Chest base',
+          shape: 'box'
+        }),
         line(2, 'text', 'Adding.'),
         line(3, 'error', 'Boom'),
         line(4, 'stopped', '', { runMs: 41_000 }),
@@ -28,7 +32,8 @@ describe('feed rows', () => {
       [5, 'failed']
     ])
     expect(rows[0]).toMatchObject({
-      tool: { key: 'addBox', icon: 'box' },
+      action: 'add.box',
+      icon: 'box',
       target: 'Chest base',
       runMs: 5_000,
       current: false
@@ -46,9 +51,7 @@ describe('feed rows', () => {
       ],
       null
     )
-    expect(
-      rows.map((row) => (row.kind === 'tool' ? [row.tool?.key ?? null, row.name] : []))
-    ).toEqual([
+    expect(rows.map((row) => (row.kind === 'tool' ? [row.action, row.name] : []))).toEqual([
       ['setMaterial', 'mcp__scene__set_material'],
       ['transform', 'mcp__scene__transform'],
       [null, 'Skill'],
@@ -56,8 +59,24 @@ describe('feed rows', () => {
     ])
   })
 
+  it.each(['box', 'sphere', 'cylinder', 'cone', 'torus', 'plane'] as const)(
+    'names add_primitive by its shape: %s',
+    (shape) => {
+      const [row] = feedRows([line(0, 'tool', 'mcp__scene__add_primitive', { shape })], null)
+      expect(row).toMatchObject({ action: `add.${shape}`, icon: 'box' })
+    }
+  )
+
+  it('shows add_primitive without a known shape by its SDK name', () => {
+    const [row] = feedRows([line(0, 'tool', 'mcp__scene__add_primitive')], null)
+    expect(row).toMatchObject({ action: null, icon: undefined, name: 'mcp__scene__add_primitive' })
+  })
+
   it('marks the last tool of a run that ended done', () => {
-    const lines = [line(0, 'tool', 'mcp__scene__add_box'), line(1, 'tool', 'mcp__scene__add_box')]
+    const lines = [
+      line(0, 'tool', 'mcp__scene__add_primitive'),
+      line(1, 'tool', 'mcp__scene__add_primitive')
+    ]
     const last = (doneFirstLineId: number | null, all = lines) =>
       feedRows(all, null, doneFirstLineId).map((row) => row.kind === 'tool' && row.last)
     expect(last(0)).toEqual([false, true])
@@ -72,7 +91,10 @@ describe('feed rows', () => {
   })
 
   it('marks the last tool of the running run as the current step', () => {
-    const lines = [line(0, 'tool', 'mcp__scene__add_box'), line(1, 'tool', 'mcp__scene__add_box')]
+    const lines = [
+      line(0, 'tool', 'mcp__scene__add_primitive'),
+      line(1, 'tool', 'mcp__scene__add_primitive')
+    ]
     const current = (runFirstLineId: number | null, all = lines) =>
       feedRows(all, runFirstLineId).map((row) => row.kind === 'tool' && row.current)
     expect(current(0)).toEqual([false, true])

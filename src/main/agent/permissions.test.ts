@@ -9,14 +9,14 @@ const context = {
 
 describe('sceneToolsOnly', () => {
   it('allows the scene tools', async () => {
-    expect(SCENE_TOOL_NAMES).toContain('mcp__scene__add_box')
+    expect(SCENE_TOOL_NAMES).toContain('mcp__scene__add_primitive')
     for (const name of SCENE_TOOL_NAMES) {
       expect((await sceneToolsOnly(name, {}, context))?.behavior).toBe('allow')
     }
   })
 
   it('denies Bash, Write and every other tool', async () => {
-    for (const name of ['Bash', 'Write', 'Edit', 'Read', 'WebFetch', 'mcp__other__add_box']) {
+    for (const name of ['Bash', 'Write', 'Edit', 'Read', 'WebFetch', 'mcp__other__add_primitive']) {
       const decision = await sceneToolsOnly(name, {}, context)
       expect(decision).toEqual({
         behavior: 'deny',

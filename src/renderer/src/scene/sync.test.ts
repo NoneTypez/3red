@@ -1,6 +1,18 @@
-import { type BoxGeometry, Group, type Mesh, type MeshStandardMaterial } from 'three'
+import {
+  type BoxGeometry,
+  DoubleSide,
+  FrontSide,
+  Group,
+  type Mesh,
+  type MeshStandardMaterial
+} from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { emptyScene, type SceneDocument, type SceneObject } from '../../../shared/scene'
+import {
+  emptyScene,
+  type Geometry,
+  type SceneDocument,
+  type SceneObject
+} from '../../../shared/scene'
 import { syncScene } from './sync'
 
 type BoxMesh = Mesh<BoxGeometry, MeshStandardMaterial>
@@ -65,6 +77,80 @@ describe('syncScene', () => {
     expect(mesh.geometry).not.toBe(oldGeometry)
     expect(mesh.geometry.parameters.width).toBe(4)
     expect(dispose).toHaveBeenCalled()
+  })
+
+  // One case per primitive: the three.js geometry type and the parameters it was built with.
+  it.each([
+    [
+      { kind: 'box', width: 1, height: 2, depth: 3 },
+      'BoxGeometry',
+      { width: 1, height: 2, depth: 3 }
+    ],
+    [
+      { kind: 'sphere', radius: 0.5, segments: 12 },
+      'SphereGeometry',
+      { radius: 0.5, widthSegments: 12, heightSegments: 8 }
+    ],
+    [
+      { kind: 'cylinder', radius: 0.3, height: 2, segments: 6 },
+      'CylinderGeometry',
+      { radiusTop: 0.3, radiusBottom: 0.3, height: 2, radialSegments: 6 }
+    ],
+    [
+      { kind: 'cone', radius: 1, height: 3, segments: 5 },
+      'ConeGeometry',
+      { radius: 1, height: 3, radialSegments: 5 }
+    ],
+    [
+      { kind: 'torus', radius: 1, tube: 0.25, segments: 12 },
+      'TorusGeometry',
+      { radius: 1, tube: 0.25, radialSegments: 8, tubularSegments: 12 }
+    ],
+    [{ kind: 'plane', width: 4, depth: 2 }, 'PlaneGeometry', { width: 4, height: 2 }]
+  ] as const)('builds a %o as a three.js mesh', (geometry: Geometry, type, parameters) => {
+    const root = new Group()
+    syncScene(root, { objects: [box('a', { geometry })] })
+    const mesh = meshes(root)[0] as unknown as Mesh
+    expect(mesh.geometry.type).toBe(type)
+    expect((mesh.geometry as unknown as { parameters: object }).parameters).toMatchObject(
+      parameters
+    )
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(0)
+  })
+
+  it('lays a plane flat, facing up, and shows it from both sides', () => {
+    const root = new Group()
+    syncScene(root, { objects: [box('a', { geometry: { kind: 'plane', width: 4, depth: 2 } })] })
+    const mesh = meshes(root)[0] as unknown as Mesh<BoxGeometry, MeshStandardMaterial>
+    mesh.geometry.computeBoundingBox()
+    const size = mesh.geometry.boundingBox?.getSize(mesh.position.clone())
+    expect(size?.x).toBeCloseTo(4)
+    expect(size?.y).toBeCloseTo(0)
+    expect(size?.z).toBeCloseTo(2)
+    expect(mesh.geometry.getAttribute('normal').getY(0)).toBeCloseTo(1)
+    expect(mesh.material.side).toBe(DoubleSide)
+
+    // Turned into a box, the mesh gets one-sided again.
+    syncScene(root, { objects: [box('a')] })
+    expect(mesh.material.side).toBe(FrontSide)
+    expect(mesh.geometry.type).toBe('BoxGeometry')
+  })
+
+  it('replaces the geometry when the shape changes, and only then', () => {
+    const root = new Group()
+    syncScene(root, {
+      objects: [box('a', { geometry: { kind: 'sphere', radius: 1, segments: 12 } })]
+    })
+    const mesh = meshes(root)[0] as BoxMesh
+    const sphere = mesh.geometry
+    syncScene(root, {
+      objects: [box('a', { geometry: { kind: 'sphere', radius: 1, segments: 12 } })]
+    })
+    expect(mesh.geometry).toBe(sphere)
+    syncScene(root, {
+      objects: [box('a', { geometry: { kind: 'sphere', radius: 1, segments: 6 } })]
+    })
+    expect(mesh.geometry).not.toBe(sphere)
   })
 
   it('removes and disposes meshes whose objects are gone', () => {

@@ -3,6 +3,7 @@
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { type AgentEvent, type AgentStatus, TARGET_LENGTH } from '../../shared/ipc'
+import { type PrimitiveKind, primitiveKinds } from '../../shared/scene'
 import type { RunQuery } from './stream'
 
 /** Starts one SDK run; in the app it builds fresh options and opens a streaming query. */
@@ -27,6 +28,15 @@ export function targetOf(input: unknown): string | undefined {
   return trimmed ? trimmed.slice(0, TARGET_LENGTH) : undefined
 }
 
+/** The primitive a tool input adds (`geometry.kind`), when it is one of the known shapes. */
+export function shapeOf(input: unknown): PrimitiveKind | undefined {
+  if (typeof input !== 'object' || input === null || !('geometry' in input)) return undefined
+  const { geometry } = input
+  if (typeof geometry !== 'object' || geometry === null || !('kind' in geometry)) return undefined
+  const { kind } = geometry
+  return primitiveKinds.find((known) => known === kind)
+}
+
 /** Events for one SDK message; `failed` marks a result that ended the run with an error. */
 function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean } {
   if (message.type === 'assistant') {
@@ -36,7 +46,13 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
         events.push({ type: 'text', text: block.text })
       if (block.type === 'tool_use') {
         const target = targetOf(block.input)
-        events.push({ type: 'tool', name: block.name, ...(target ? { target } : {}) })
+        const shape = shapeOf(block.input)
+        events.push({
+          type: 'tool',
+          name: block.name,
+          ...(target ? { target } : {}),
+          ...(shape ? { shape } : {})
+        })
       }
     }
     return { events, failed: false }
