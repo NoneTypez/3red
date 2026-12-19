@@ -1,13 +1,70 @@
 {
+  "sidebar": {
+    "newChat": "New chat",
+    "recent": "Recent"
+  },
   "chat": {
+    "empty": {
+      "title": "What should the agent build?",
+      "hint": "Describe a low-poly asset. The agent builds it in the scene on the right, step by step."
+    },
+    "working": "Working in the scene",
+    "stoppedAt": "You stopped the run at {{time}}. The scene is kept as it is.",
+    "failedAt": "The run failed at {{time}}: {{reason}}. The scene is kept. Send a message to try again.",
+    "errors": {
+      "sceneTool": "a scene tool returned an error"
+    },
+    "limitReached": "The subscription limit is reached. You can write again after {{time}}.",
     "placeholder": "Describe what to add…",
+    "enterHint": "Enter to send",
     "send": "Send",
-    "stop": "Stop"
+    "replyPlaceholder": "Reply to the agent…",
+    "runningHint": "The agent is working. Stop keeps the scene as it is.",
+    "waitingHint": "Pick an answer above or type one. Enter sends it.",
+    "stop": "Stop",
+    "closedPlaceholder": "Input is closed until the limit resets",
+    "opensAt": "Opens at {{time}}"
   },
   "status": {
+    "ready": "Ready",
     "running": "Running",
     "done": "Done",
+    "stopped": "Stopped",
+    "waiting": "Waiting for your answer",
     "error": "Error",
-    "stopped": "Stopped"
+    "limitReached": "Limit reached",
+    "noRun": "No run yet",
+    "runTime": "Run time",
+    "limit": "Limit",
+    "used": "{{percent}}% used",
+    "nearLimit": "{{percent}}% used, close to the limit",
+    "resets": "resets {{time}}"
+  },
+  "scene": {
+    "title_one": "Scene · {{count}} object",
+    "title_other": "Scene · {{count}} objects",
+    "empty": "The scene is empty. Objects appear here as the agent adds them."
+  },
+  "feed": {
+    "tab": "Feed",
+    "subagentsTab": "Subagents",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "empty": "No steps yet. Every action of the agent appears here as a line.",
+    "now": "current",
+    "tools": {
+      "addBox": "add box",
+      "setMaterial": "set material",
+      "transform": "transform"
+    },
+    "ask": "ask, question in the chat",
+    "stopped": "stopped by you",
+    "error": "error, scene tool failed",
+    "limit": "limit, subscription limit reached"
+  },
+  "subagents": {
+    "summary": "{{running}} running, {{queued}} queued",
+    "queued": "Queued",
+    "startsAfter": "Starts after {{name}}"
   }
 }
