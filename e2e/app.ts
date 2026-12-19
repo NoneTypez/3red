@@ -24,7 +24,13 @@ export async function launchApp(
     args: ['.'],
     env: { ...process.env, THREERED_HIDE_WINDOW: '1', THREERED_USER_DATA: userData }
   })
-  const page = await app.firstWindow()
-  await page.waitForLoadState('domcontentloaded')
-  return { app, page }
+  try {
+    const page = await app.firstWindow()
+    await page.waitForLoadState('domcontentloaded')
+    return { app, page }
+  } catch (error) {
+    // No window: close Electron so a failed launch leaves no process behind.
+    await app.close()
+    throw error
+  }
 }
