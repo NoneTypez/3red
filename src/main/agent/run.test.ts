@@ -1,7 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
-import { createAgentRunner, type StartRun, targetOf } from './run'
+import { createAgentRunner, type StartRun, shapeOf, targetOf } from './run'
 import type { RunQuery } from './stream'
 
 const assistant = (content: unknown[]) =>
@@ -39,8 +39,15 @@ describe('createAgentRunner', () => {
         { type: 'system', subtype: 'init' } as SDKMessage,
         assistant([
           { type: 'text', text: 'Adding a cube.' },
-          { type: 'tool_use', name: 'mcp__scene__add_box', input: {} },
-          { type: 'tool_use', name: 'mcp__scene__add_box', input: { name: ' Chest  base ' } }
+          { type: 'tool_use', name: 'mcp__scene__add_primitive', input: {} },
+          {
+            type: 'tool_use',
+            name: 'mcp__scene__add_primitive',
+            input: {
+              name: ' Chest  base ',
+              geometry: { kind: 'box', width: 1, height: 1, depth: 1 }
+            }
+          }
         ]),
         result({ subtype: 'success', is_error: false, result: 'Done.' })
       ])
@@ -50,8 +57,8 @@ describe('createAgentRunner', () => {
     expect(events).toEqual([
       { type: 'status', status: 'running' },
       { type: 'text', text: 'Adding a cube.' },
-      { type: 'tool', name: 'mcp__scene__add_box' },
-      { type: 'tool', name: 'mcp__scene__add_box', target: 'Chest base' },
+      { type: 'tool', name: 'mcp__scene__add_primitive' },
+      { type: 'tool', name: 'mcp__scene__add_primitive', target: 'Chest base', shape: 'box' },
       { type: 'status', status: 'done' }
     ])
   })
@@ -65,6 +72,18 @@ describe('createAgentRunner', () => {
     [{ name: 'x'.repeat(100) }, 'x'.repeat(TARGET_LENGTH)]
   ])('takes the target of a tool call from its input name: %o', (input, target) => {
     expect(targetOf(input)).toBe(target)
+  })
+
+  it.each([
+    [undefined, undefined],
+    [{}, undefined],
+    [{ geometry: null }, undefined],
+    [{ geometry: {} }, undefined],
+    [{ geometry: { kind: 'capsule' } }, undefined],
+    [{ geometry: { kind: 'torus', radius: 1 } }, 'torus'],
+    [{ geometry: { kind: 'plane' } }, 'plane']
+  ])('takes the added shape from its input geometry: %o', (input, shape) => {
+    expect(shapeOf(input)).toBe(shape)
   })
 
   it('reports a failed result as an error', async () => {
@@ -122,7 +141,9 @@ describe('createAgentRunner', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const seen: AgentEvent[] = []
     const runner = createAgentRunner({
-      start: fakeStart([assistant([{ type: 'tool_use', name: 'mcp__scene__add_box', input: {} }])]),
+      start: fakeStart([
+        assistant([{ type: 'tool_use', name: 'mcp__scene__add_primitive', input: {} }])
+      ]),
       emit: (e) => {
         seen.push(e)
         throw new Error('Object has been destroyed')

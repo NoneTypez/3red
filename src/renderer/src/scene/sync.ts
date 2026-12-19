@@ -1,22 +1,68 @@
-import { BoxGeometry, type Group, Mesh, MeshStandardMaterial, type Object3D } from 'three'
-import type { SceneDocument, SceneObject } from '../../../shared/scene'
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  FrontSide,
+  type Group,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  PlaneGeometry,
+  SphereGeometry,
+  TorusGeometry
+} from 'three'
+import { type Geometry, minorSegments, type SceneDocument } from '../../../shared/scene'
 
-type BoxMesh = Mesh<BoxGeometry, MeshStandardMaterial>
+export type SceneMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
 function sceneId(object: Object3D): unknown {
   return object.userData.sceneId
 }
 
-function boxGeometry({ geometry }: SceneObject): BoxGeometry {
-  return new BoxGeometry(geometry.width, geometry.height, geometry.depth)
+/** The three.js geometry for a scene geometry (task 4.1); `userData.geometryKey` records its source. */
+export function buildGeometry(geometry: Geometry): BufferGeometry {
+  const built = (() => {
+    switch (geometry.kind) {
+      case 'box':
+        return new BoxGeometry(geometry.width, geometry.height, geometry.depth)
+      case 'sphere':
+        return new SphereGeometry(
+          geometry.radius,
+          geometry.segments,
+          minorSegments(geometry.segments)
+        )
+      case 'cylinder':
+        return new CylinderGeometry(
+          geometry.radius,
+          geometry.radius,
+          geometry.height,
+          geometry.segments
+        )
+      case 'cone':
+        return new ConeGeometry(geometry.radius, geometry.height, geometry.segments)
+      case 'torus':
+        return new TorusGeometry(
+          geometry.radius,
+          geometry.tube,
+          minorSegments(geometry.segments),
+          geometry.segments
+        )
+      case 'plane':
+        // Lies flat on the ground plane, facing up: the object's own rotation stays the agent's.
+        return new PlaneGeometry(geometry.width, geometry.depth).rotateX(-Math.PI / 2)
+    }
+  })()
+  built.userData.geometryKey = geometryKey(geometry)
+  return built
 }
 
-function sameSize(mesh: BoxMesh, { geometry }: SceneObject): boolean {
-  const { width, height, depth } = mesh.geometry.parameters
-  return width === geometry.width && height === geometry.height && depth === geometry.depth
+function geometryKey(geometry: Geometry): string {
+  return JSON.stringify(geometry)
 }
 
-function disposeMesh(mesh: BoxMesh): void {
+function disposeMesh(mesh: SceneMesh): void {
   mesh.geometry.dispose()
   mesh.material.dispose()
 }
@@ -27,10 +73,10 @@ function disposeMesh(mesh: BoxMesh): void {
  */
 export function syncScene(root: Group, doc: SceneDocument): void {
   const wanted = new Set(doc.objects.map((o) => o.id))
-  const existing = new Map<unknown, BoxMesh>()
+  const existing = new Map<unknown, SceneMesh>()
 
   for (const child of [...root.children]) {
-    const mesh = child as BoxMesh
+    const mesh = child as SceneMesh
     if (wanted.has(sceneId(mesh) as string)) {
       existing.set(sceneId(mesh), mesh)
     } else {
@@ -43,12 +89,18 @@ export function syncScene(root: Group, doc: SceneDocument): void {
     let mesh = existing.get(object.id)
     if (!mesh) {
       // Fog fades only the floor grid; the model keeps its true colours (task 3.8).
-      mesh = new Mesh(boxGeometry(object), new MeshStandardMaterial({ fog: false }))
+      mesh = new Mesh(buildGeometry(object.geometry), new MeshStandardMaterial({ fog: false }))
       mesh.userData.sceneId = object.id
       root.add(mesh)
-    } else if (!sameSize(mesh, object)) {
+    } else if (mesh.geometry.userData.geometryKey !== geometryKey(object.geometry)) {
       mesh.geometry.dispose()
-      mesh.geometry = boxGeometry(object)
+      mesh.geometry = buildGeometry(object.geometry)
+    }
+    // A plane has one face; it stays visible from below.
+    const side = object.geometry.kind === 'plane' ? DoubleSide : FrontSide
+    if (mesh.material.side !== side) {
+      mesh.material.side = side
+      mesh.material.needsUpdate = true
     }
     mesh.name = object.name
     mesh.position.set(...object.position)

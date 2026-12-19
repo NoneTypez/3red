@@ -7,7 +7,7 @@ import {
   conversationMessageSchema,
   conversationSummarySchema
 } from './conversation'
-import { sceneDocumentSchema } from './scene'
+import { primitiveKinds, sceneDocumentSchema } from './scene'
 
 export const IPC = {
   /** renderer → main (invoke): start an agent run with the owner's prompt */
@@ -37,13 +37,14 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('text'), text: z.string() }),
   z.strictObject({ type: z.literal('error'), message: z.string().min(1) }),
   /**
-   * The agent called a tool (full SDK name, e.g. mcp__scene__add_box); `target` is the name of the
-   * object it works on, when its input names one.
+   * The agent called a tool (full SDK name, e.g. mcp__scene__add_primitive); `target` is the name
+   * of the object it works on, when its input names one; `shape` the primitive it adds, if any.
    */
   z.strictObject({
     type: z.literal('tool'),
     name: z.string().min(1),
-    target: z.string().min(1).max(TARGET_LENGTH).optional()
+    target: z.string().min(1).max(TARGET_LENGTH).optional(),
+    shape: z.enum(primitiveKinds).optional()
   }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),

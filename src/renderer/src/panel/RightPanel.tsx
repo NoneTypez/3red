@@ -7,7 +7,7 @@ import type { AgentStore, FeedLine } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
 import { SceneView } from '../scene/SceneView'
 import { AlertIcon, BoxIcon, CheckIcon, MoveIcon, PaintIcon, SquareIcon } from '../ui/Icon'
-import { type FeedRow, feedRows } from './feed'
+import { type FeedRow, feedRows, type ToolIconName } from './feed'
 
 /**
  * The right panel (task 3.7, mockup B): the status card, the 3D view card and the action feed card.
@@ -240,10 +240,10 @@ function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boo
       }`}
     >
       {time}
-      <ToolIcon icon={row.tool?.icon} className={row.current ? 'text-indigo' : ''} />
+      <ToolIcon icon={row.icon} className={row.current ? 'text-indigo' : ''} />
       <span className="min-w-0 truncate">
         {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}
-        {row.tool ? t(`feed.tools.${row.tool.key}`) : row.name}
+        {row.action === null ? row.name : t(`feed.tools.${row.action}`)}
         {row.target !== undefined && (
           <>
             {' '}
@@ -258,13 +258,7 @@ function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boo
   )
 }
 
-function ToolIcon({
-  icon,
-  className
-}: {
-  icon?: 'box' | 'paint' | 'move'
-  className: string
-}): ReactNode {
+function ToolIcon({ icon, className }: { icon?: ToolIconName; className: string }): ReactNode {
   if (icon === 'box') return <BoxIcon className={className} />
   if (icon === 'paint') return <PaintIcon className={className} />
   if (icon === 'move') return <MoveIcon className={className} />

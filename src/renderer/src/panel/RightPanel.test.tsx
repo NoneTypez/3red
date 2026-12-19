@@ -79,7 +79,14 @@ describe('right panel', () => {
         status: 'running',
         runFirstLineId: 0,
         lines: [
-          { id: 0, kind: 'tool', text: 'mcp__scene__add_box', runMs: 5_000, target: 'Chest base' },
+          {
+            id: 0,
+            kind: 'tool',
+            text: 'mcp__scene__add_primitive',
+            runMs: 5_000,
+            target: 'Chest base',
+            shape: 'sphere'
+          },
           { id: 1, kind: 'text', text: 'Adding.' },
           { id: 2, kind: 'tool', text: 'Skill', runMs: 41_000 }
         ]
@@ -89,7 +96,7 @@ describe('right panel', () => {
     expect(html).toContain('2 steps')
     expect(html).toContain('0:05')
     expect(html).toContain(
-      `${en.feed.tools.addBox} <b class="font-medium text-text">Chest base</b>`
+      `${en.feed.tools.add.sphere} <b class="font-medium text-text">Chest base</b>`
     )
     expect(html).toContain('Skill')
     expect(html).not.toContain('Adding.')
@@ -103,8 +110,8 @@ describe('right panel', () => {
         status: 'done',
         doneFirstLineId: 0,
         lines: [
-          { id: 0, kind: 'tool', text: 'mcp__scene__add_box', runMs: 1_000, target: 'Lid' },
-          { id: 1, kind: 'tool', text: 'mcp__scene__add_box', runMs: 2_000, target: 'Lock' }
+          { id: 0, kind: 'tool', text: 'mcp__scene__add_primitive', runMs: 1_000, target: 'Lid' },
+          { id: 1, kind: 'tool', text: 'mcp__scene__add_primitive', runMs: 2_000, target: 'Lock' }
         ]
       }),
       'feed'

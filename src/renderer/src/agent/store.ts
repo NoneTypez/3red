@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla'
 import type { ConversationSummary } from '../../../shared/conversation'
 import type { AgentEvent, AgentStatus } from '../../../shared/ipc'
-import { emptyScene, type SceneDocument } from '../../../shared/scene'
+import { emptyScene, type PrimitiveKind, type SceneDocument } from '../../../shared/scene'
 
 /** One line of the activity feed. */
 export interface FeedLine {
@@ -20,6 +20,8 @@ export interface FeedLine {
   runMs?: number
   /** `tool`: the object the call works on, when its input names one. */
   target?: string
+  /** `tool`: the primitive the call adds, when it adds one. */
+  shape?: PrimitiveKind
 }
 
 export interface AgentState {
@@ -66,7 +68,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
     const addLine = (
       kind: FeedLine['kind'],
       text: string,
-      extra: { runMs?: number; target?: string } = {}
+      extra: { runMs?: number; target?: string; shape?: PrimitiveKind } = {}
     ) =>
       set((state) => ({
         lines: [
@@ -76,7 +78,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             kind,
             text,
             ...(extra.runMs === undefined ? {} : { runMs: extra.runMs }),
-            ...(extra.target === undefined ? {} : { target: extra.target })
+            ...(extra.target === undefined ? {} : { target: extra.target }),
+            ...(extra.shape === undefined ? {} : { shape: extra.shape })
           }
         ]
       }))
@@ -141,7 +144,11 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             addLine('text', event.text)
             return
           case 'tool':
-            addLine('tool', event.name, { runMs: sinceStart(), target: event.target })
+            addLine('tool', event.name, {
+              runMs: sinceStart(),
+              target: event.target,
+              shape: event.shape
+            })
             return
           case 'error':
             // A run's errors wait for its end, where the last one becomes the reason of its line.

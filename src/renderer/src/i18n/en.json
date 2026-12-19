@@ -56,7 +56,14 @@
     "empty": "No steps yet. Every action of the agent appears here as a line.",
     "now": "current",
     "tools": {
-      "addBox": "add box",
+      "add": {
+        "box": "add box",
+        "sphere": "add sphere",
+        "cylinder": "add cylinder",
+        "cone": "add cone",
+        "torus": "add torus",
+        "plane": "add plane"
+      },
       "setMaterial": "set material",
       "transform": "transform"
     },

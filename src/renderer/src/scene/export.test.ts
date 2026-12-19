@@ -63,6 +63,33 @@ describe('exportGlb', () => {
     expect(report.info?.totalVertexCount).toBeGreaterThan(0)
   })
 
+  it('exports every primitive kind as a valid GLB', async () => {
+    const shapes: SceneDocument['objects'][number]['geometry'][] = [
+      { kind: 'box', width: 1, height: 1, depth: 1 },
+      { kind: 'sphere', radius: 0.5, segments: 12 },
+      { kind: 'cylinder', radius: 0.5, height: 1, segments: 12 },
+      { kind: 'cone', radius: 0.5, height: 1, segments: 12 },
+      { kind: 'torus', radius: 0.5, tube: 0.2, segments: 12 },
+      { kind: 'plane', width: 1, depth: 1 }
+    ]
+    const bytes = await exportGlb({
+      objects: shapes.map((geometry, i) => ({
+        id: `s${i}`,
+        name: geometry.kind,
+        geometry,
+        position: [i * 2, 0.5, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: '#8a9a5b'
+      }))
+    })
+    const report = await validateBytes(bytes)
+    expect(report.issues.numErrors).toBe(0)
+    expect(glbJson(bytes).nodes.map((node: { name: string }) => node.name)).toEqual(
+      shapes.map((shape) => shape.kind)
+    )
+  })
+
   it('keeps node names, transforms and colours', async () => {
     const json = glbJson(await exportGlb(doc))
 
