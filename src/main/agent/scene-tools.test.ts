@@ -21,7 +21,10 @@ const box: Args = {
   geometry: { kind: 'box', width: 1, height: 2, depth: 1 },
   position: undefined,
   rotation: undefined,
-  color: '#8a9a5b'
+  color: '#8a9a5b',
+  roughness: undefined,
+  metalness: undefined,
+  flatShading: undefined
 }
 
 describe('add_primitive', () => {
@@ -36,7 +39,10 @@ describe('add_primitive', () => {
       position: [0, 1, 0],
       rotation: [0, 0, 0],
       scale: [1, 1, 1],
-      color: '#8a9a5b'
+      color: '#8a9a5b',
+      roughness: 1,
+      metalness: 0,
+      flatShading: true
     }
     expect(tools.scene().objects).toEqual([added])
     expect(events).toEqual([{ type: 'scene', scene: { objects: [added] } }])
@@ -335,7 +341,10 @@ describe('list_objects', () => {
       position: [0, 1, 0],
       rotation: [0, 0, 0],
       scale: [1, 1, 1],
-      color: '#8a9a5b'
+      color: '#8a9a5b',
+      roughness: 1,
+      metalness: 0,
+      flatShading: true
     })
     expect(events).toHaveLength(0)
   })
@@ -348,7 +357,8 @@ describe('the scene server', () => {
       tools.addPrimitive,
       tools.transformObject,
       tools.removeObject,
-      tools.listObjects
+      tools.listObjects,
+      tools.setMaterial
     ].map((t) => `mcp__${SCENE_SERVER}__${t.name}`)
     expect(names).toEqual(SCENE_TOOL_NAMES)
   })
@@ -364,6 +374,110 @@ describe('the scene server', () => {
   it('marks no transform field readOnly, so the model may set them', () => {
     const { tools } = setup()
     const json = JSON.stringify(z.toJSONSchema(z.object(tools.transformObject.inputSchema)))
+    expect(json).not.toContain('readOnly')
+  })
+})
+
+describe('material on add_primitive', () => {
+  it('stores the given material fields', async () => {
+    const { tools } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, roughness: 0.3, metalness: 1, flatShading: false },
+      undefined
+    )
+    expect(tools.scene().objects[0]).toMatchObject({
+      roughness: 0.3,
+      metalness: 1,
+      flatShading: false
+    })
+  })
+})
+
+describe('set_material', () => {
+  type MaterialArgs = Parameters<ReturnType<typeof createSceneTools>['setMaterial']['handler']>[0]
+  const none: MaterialArgs = {
+    name: 'Crate',
+    color: undefined,
+    roughness: undefined,
+    metalness: undefined,
+    flatShading: undefined
+  }
+
+  it('sets the given fields by name, keeps the rest and emits the new scene', async () => {
+    const { tools, events } = await built()
+    const result = await tools.setMaterial.handler(
+      { ...none, name: 'crate', color: '#c0c0c0', metalness: 1, flatShading: false },
+      undefined
+    )
+    expect(result.isError).toBeUndefined()
+    expect(result.content).toEqual([{ type: 'text', text: 'Set the material of "Crate".' }])
+    expect(tools.scene().objects[0]).toMatchObject({
+      color: '#c0c0c0',
+      roughness: 1,
+      metalness: 1,
+      flatShading: false
+    })
+    expect(events).toEqual([{ type: 'scene', scene: tools.scene() }])
+  })
+
+  it.each([
+    ['nothing to change', none, 'Give at least one of color, roughness, metalness or flatShading.'],
+    [
+      'an unknown name',
+      { ...none, name: 'Chest', roughness: 0.5 },
+      'No object named "Chest". Call list_objects to see the scene.'
+    ],
+    ['a roughness above 1', { ...none, roughness: 1.5 }, 'Invalid object']
+  ] as const)(
+    'returns %s to the agent and leaves the scene unchanged',
+    async (_, args, message) => {
+      const { tools, events } = await built()
+      const before = tools.scene()
+      const result = await tools.setMaterial.handler(args, undefined)
+      expect(result.isError).toBe(true)
+      expect((result.content[0] as { text: string }).text).toContain(message)
+      expect(tools.scene()).toBe(before)
+      expect(events).toHaveLength(0)
+    }
+  )
+
+  it('lists the default material for an object saved before 4.3', async () => {
+    const tools = createSceneTools({
+      emit: () => {},
+      initial: {
+        objects: [
+          {
+            id: 'a',
+            name: 'Cube',
+            geometry: { kind: 'box', width: 1, height: 1, depth: 1 },
+            position: [0, 0.5, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            color: '#8a9a5b'
+          }
+        ]
+      }
+    })
+    const result = await tools.listObjects.handler({}, undefined)
+    const [listed] = JSON.parse((result.content[0] as { text: string }).text)
+    expect(listed).toMatchObject({ roughness: 1, metalness: 0, flatShading: true })
+  })
+
+  it('tells the model a left-out field keeps its value here, and takes the default on add', () => {
+    const { tools } = setup()
+    type Described = { properties: Record<string, { description: string }> }
+    const set = z.toJSONSchema(z.object(tools.setMaterial.inputSchema)) as unknown as Described
+    const add = z.toJSONSchema(z.object(tools.addPrimitive.inputSchema)) as unknown as Described
+    for (const field of ['roughness', 'metalness', 'flatShading']) {
+      expect(set.properties[field]?.description).toContain('left out keeps the current value')
+      expect(set.properties[field]?.description).not.toContain('default')
+      expect(add.properties[field]?.description).toContain('default')
+    }
+  })
+
+  it('marks no field readOnly, so the model may set them', () => {
+    const { tools } = setup()
+    const json = JSON.stringify(z.toJSONSchema(z.object(tools.setMaterial.inputSchema)))
     expect(json).not.toContain('readOnly')
   })
 })

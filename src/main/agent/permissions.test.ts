@@ -13,7 +13,8 @@ describe('sceneToolsOnly', () => {
       'mcp__scene__add_primitive',
       'mcp__scene__transform_object',
       'mcp__scene__remove_object',
-      'mcp__scene__list_objects'
+      'mcp__scene__list_objects',
+      'mcp__scene__set_material'
     ])
     for (const name of SCENE_TOOL_NAMES) {
       expect((await sceneToolsOnly(name, {}, context))?.behavior).toBe('allow')

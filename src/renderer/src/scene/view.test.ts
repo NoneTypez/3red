@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createFraming, fogRange, frameDistance } from './view'
+import { createFraming, fogRange, frameDistance, sceneLights } from './view'
 
 describe('scene view framing', () => {
   it('fits the bounding sphere with a margin, the narrower field of view deciding', () => {
@@ -43,5 +43,12 @@ describe('scene view framing', () => {
     framing.userMoved()
     framing.reset()
     expect(framing.next(false, false)).toBe('fit')
+  })
+})
+
+describe('scene lights', () => {
+  it('lights the scene with an environment, so metals reflect something (4.3)', () => {
+    // Tuned by eye on design/compare/material-*.png: gold reads as gold, olive stays olive.
+    expect(sceneLights).toEqual({ environment: 0.4, sky: 0.8, sun: 2 })
   })
 })

@@ -1,4 +1,4 @@
-// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2), served in-process through the Agent SDK's MCP transport.
+// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3), served in-process through the Agent SDK's MCP transport.
 // A tool call turns into a SceneAction, goes through the reducer and is announced as a scene event.
 
 import { randomUUID } from 'node:crypto'
@@ -10,10 +10,14 @@ import {
   boxGeometrySchema,
   coneGeometrySchema,
   cylinderGeometrySchema,
+  DEFAULT_FLAT_SHADING,
+  DEFAULT_METALNESS,
+  DEFAULT_ROUGHNESS,
   DEFAULT_SEGMENTS,
   emptyScene,
   findObjectByName,
   type Geometry,
+  materialOf,
   planeGeometrySchema,
   primitiveKinds,
   restingHeight,
@@ -84,6 +88,24 @@ export function resolveGeometry(geometry: ToolGeometry): Geometry {
   return { ...geometry, segments: geometry.segments ?? DEFAULT_SEGMENTS }
 }
 
+/**
+ * Material fields beyond colour (task 4.3), all optional. On a new object a field left out takes
+ * its default; on set_material it keeps the object's current value.
+ */
+function materialFields(use: 'add' | 'set') {
+  const left = (value: number | boolean) =>
+    use === 'add' ? `default ${value}` : 'left out keeps the current value'
+  return {
+    roughness: object.roughness.describe(
+      `0 = mirror-smooth, 1 = fully rough; ${left(DEFAULT_ROUGHNESS)}`
+    ),
+    metalness: object.metalness.describe(`0 = not metal, 1 = metal; ${left(DEFAULT_METALNESS)}`),
+    flatShading: object.flatShading.describe(
+      `Faceted low-poly look; ${left(DEFAULT_FLAT_SHADING)}. false shades round shapes smoothly`
+    )
+  }
+}
+
 const addPrimitiveShape = {
   name: object.name.describe('Short human-readable name, unique in the scene, e.g. "Crate"'),
   geometry: toolGeometrySchema.describe(
@@ -99,7 +121,8 @@ const addPrimitiveShape = {
         'Give a position when you rotate the shape'
     ),
   rotation: object.rotation.unwrap().optional().describe('Euler XYZ in radians; default [0, 0, 0]'),
-  color: object.color.describe('sRGB hex colour, e.g. #8a9a5b')
+  color: object.color.describe('sRGB hex colour, e.g. #8a9a5b'),
+  ...materialFields('add')
 }
 
 /** The object a tool edits: an existing scene object's name (task 4.2). */
@@ -177,7 +200,10 @@ export function createSceneTools({
         position: args.position ?? [0, restingHeight(geometry), 0],
         rotation: args.rotation ?? [0, 0, 0],
         scale: [1, 1, 1],
-        color: args.color
+        color: args.color,
+        roughness: args.roughness ?? DEFAULT_ROUGHNESS,
+        metalness: args.metalness ?? DEFAULT_METALNESS,
+        flatShading: args.flatShading ?? DEFAULT_FLAT_SHADING
       }
       const error = commit({ type: 'add', object: added })
       if (error) return failure(error)
@@ -228,17 +254,48 @@ export function createSceneTools({
     async () => {
       if (doc.objects.length === 0) return text('The scene is empty.')
       // Ids stay internal: the agent refers to objects by name.
-      const objects = doc.objects.map(({ id: _id, ...rest }) => rest)
+      // Objects saved before 4.3 have no material fields: show the defaults they are drawn with.
+      const objects = doc.objects.map(({ id: _id, ...rest }) => ({
+        ...rest,
+        ...materialOf({ id: _id, ...rest })
+      }))
       return text(JSON.stringify(objects))
     }
   )
 
-  const tools = [addPrimitive, transformObject, removeObject, listObjects]
+  const setMaterial = tool(
+    'set_material',
+    'Change the material of an object in the 3D scene: colour, roughness, metalness, flat shading. A field left out keeps its value.',
+    {
+      name: nameField,
+      color: object.color.optional().describe('New sRGB hex colour, e.g. #8a9a5b'),
+      ...materialFields('set')
+    },
+    async (args) => {
+      const changes = {
+        ...(args.color !== undefined ? { color: args.color } : {}),
+        ...(args.roughness !== undefined ? { roughness: args.roughness } : {}),
+        ...(args.metalness !== undefined ? { metalness: args.metalness } : {}),
+        ...(args.flatShading !== undefined ? { flatShading: args.flatShading } : {})
+      }
+      if (Object.keys(changes).length === 0) {
+        return failure('Give at least one of color, roughness, metalness or flatShading.')
+      }
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      const error = commit({ type: 'material', id: target.id, ...changes })
+      if (error) return failure(error)
+      return text(`Set the material of "${target.name}".`)
+    }
+  )
+
+  const tools = [addPrimitive, transformObject, removeObject, listObjects, setMaterial]
   return {
     addPrimitive,
     transformObject,
     removeObject,
     listObjects,
+    setMaterial,
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }

@@ -63,6 +63,23 @@ describe('syncScene', () => {
     expect(before?.material.color.getHexString()).toBe('00ff00')
   })
 
+  it('applies the material: defaults flat, rough and not metal; changes rebuild the shader', () => {
+    const root = new Group()
+    syncScene(root, { objects: [box('a')] })
+    const mesh = meshes(root)[0] as BoxMesh
+    expect(mesh.material).toMatchObject({ roughness: 1, metalness: 0, flatShading: true })
+
+    const version = mesh.material.version
+    syncScene(root, { objects: [box('a', { roughness: 0.3, metalness: 1, flatShading: false })] })
+    expect(mesh.material).toMatchObject({ roughness: 0.3, metalness: 1, flatShading: false })
+    // flatShading is compiled into the shader: three.js needs needsUpdate to pick it up.
+    expect(mesh.material.version).toBeGreaterThan(version)
+
+    const after = mesh.material.version
+    syncScene(root, { objects: [box('a', { roughness: 0.3, metalness: 1, flatShading: false })] })
+    expect(mesh.material.version).toBe(after)
+  })
+
   it('replaces the geometry when the box size changes', () => {
     const root = new Group()
     syncScene(root, { objects: [box('a')] })

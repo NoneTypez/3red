@@ -4,6 +4,7 @@ import {
   emptyScene,
   findObjectByName,
   type Geometry,
+  materialOf,
   minorSegments,
   restingHeight,
   SceneActionError,
@@ -128,6 +129,58 @@ describe('applySceneAction: transform', () => {
     ] as const) {
       expect(() => applySceneAction(doc, action)).toThrow(SceneActionError)
     }
+  })
+})
+
+describe('applySceneAction: material', () => {
+  it('sets only the given material fields', () => {
+    const doc: SceneDocument = { objects: [box('a'), box('b')] }
+    const next = applySceneAction(doc, { type: 'material', id: 'b', roughness: 0.4 })
+    expect(next.objects[1]).toEqual(box('b', { roughness: 0.4 }))
+
+    const metal = applySceneAction(next, {
+      type: 'material',
+      id: 'b',
+      color: '#c0c0c0',
+      metalness: 1,
+      flatShading: false
+    })
+    expect(metal.objects[1]).toEqual(
+      box('b', { color: '#c0c0c0', roughness: 0.4, metalness: 1, flatShading: false })
+    )
+    expect(doc.objects[1]).toEqual(box('b'))
+  })
+
+  it('rejects an unknown id and values out of range', () => {
+    const doc: SceneDocument = { objects: [box('a')] }
+    expect(() => applySceneAction(emptyScene, { type: 'material', id: 'x', roughness: 1 })).toThrow(
+      'No object with id "x".'
+    )
+    for (const action of [
+      { type: 'material', id: 'a', roughness: 1.5 },
+      { type: 'material', id: 'a', roughness: -0.1 },
+      { type: 'material', id: 'a', metalness: 2 },
+      { type: 'material', id: 'a', color: 'silver' }
+    ] as const) {
+      expect(() => applySceneAction(doc, action)).toThrow(SceneActionError)
+    }
+  })
+})
+
+describe('materialOf', () => {
+  it('fills the defaults for objects saved before 4.3: rough, not metal, flat', () => {
+    expect(materialOf(box('a'))).toEqual({
+      color: '#8a9a5b',
+      roughness: 1,
+      metalness: 0,
+      flatShading: true
+    })
+    expect(materialOf(box('a', { roughness: 0.2, metalness: 1, flatShading: false }))).toEqual({
+      color: '#8a9a5b',
+      roughness: 0.2,
+      metalness: 1,
+      flatShading: false
+    })
   })
 })
 

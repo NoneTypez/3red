@@ -13,7 +13,7 @@ import {
   SphereGeometry,
   TorusGeometry
 } from 'three'
-import { type Geometry, minorSegments, type SceneDocument } from '../../../shared/scene'
+import { type Geometry, materialOf, minorSegments, type SceneDocument } from '../../../shared/scene'
 
 export type SceneMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
@@ -106,6 +106,14 @@ export function syncScene(root: Group, doc: SceneDocument): void {
     mesh.position.set(...object.position)
     mesh.rotation.set(...object.rotation)
     mesh.scale.set(...object.scale)
-    mesh.material.color.set(object.color)
+    const material = materialOf(object)
+    mesh.material.color.set(material.color)
+    mesh.material.roughness = material.roughness
+    mesh.material.metalness = material.metalness
+    if (mesh.material.flatShading !== material.flatShading) {
+      // Compiled into the shader: three.js rebuilds it only after needsUpdate.
+      mesh.material.flatShading = material.flatShading
+      mesh.material.needsUpdate = true
+    }
   }
 }
