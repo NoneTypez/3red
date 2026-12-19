@@ -140,7 +140,7 @@ GLB that passes the validator; spike findings (auth, limits, byte-prompt in the 
 | 2.4 | Mockup variant C | `design/mockup-c.html` | Same | 2.1 | impeccable | 25 | done (#62) |
 | 2.5a | Choice and lock-in: mockup B chosen; colour, type and spacing tokens in `DESIGN.md` | `DESIGN.md` | Owner's "yes" in chat; linked from an ADR | 2.2, 2.3, 2.4 | impeccable | 20 | done (#64) |
 | 2.5b | All UI texts (EN + RU) approved by the owner | Text table for the window | Owner's "yes" on every text | 2.5a | impeccable | 20 | in progress |
-| 2.5c | impeccable sidecar for `DESIGN.md` (split from 2.5a for the size limit) | `.impeccable/design.json` | `npm run check` green; values match `DESIGN.md` | 2.5a | impeccable | 10 | todo |
+| 2.5c | impeccable sidecar for `DESIGN.md` (split from 2.5a for the size limit) | `.impeccable/design.json` | `npm run check` green; values match `DESIGN.md` | 2.5a | impeccable | 10 | done (#66) |
 
 ### Stage 3 — Window built to the mockup
 **Result:** the app looks like the approved mockup: three columns, saved conversations in the sidebar, chat,
