@@ -36,7 +36,10 @@ export interface ConversationSessionDeps {
 }
 
 export interface ConversationSession {
-  /** Opens the most recently updated conversation, or a new chat when none can be read. */
+  /**
+   * Opens the most recently updated conversation, or a new chat when none can be read. When the
+   * list itself cannot be read, it opens a new chat with an empty list and then throws.
+   */
   start(): Promise<void>
   current(): Conversation
   /** The sidebar list, most recently updated first; unsaved chats are not in it. */
@@ -96,7 +99,14 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
 
   return {
     async start() {
-      list = await store.list()
+      try {
+        list = await store.list()
+      } catch (error) {
+        list = []
+        deps.onList(list)
+        show(fresh())
+        throw error
+      }
       deps.onList(list)
       for (const { id } of list.slice(0, 1)) {
         try {

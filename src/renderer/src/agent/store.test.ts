@@ -97,6 +97,27 @@ describe('agent store', () => {
     expect(new Set(state.lines.map((line) => line.id)).size).toBe(2)
   })
 
+  it.each(['done', 'stopped', 'error'] as const)(
+    'resets a finished run status (%s) to idle when another conversation opens',
+    (status) => {
+      const store = createAgentStore()
+      store.getState().apply({ type: 'status', status })
+      store
+        .getState()
+        .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+      expect(store.getState().status).toBe('idle')
+    }
+  )
+
+  it('keeps a running status when the conversation arrives (reload during a run)', () => {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store
+      .getState()
+      .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+    expect(store.getState().status).toBe('running')
+  })
+
   it('keeps the sidebar list from conversations events', () => {
     const store = createAgentStore()
     const list = [

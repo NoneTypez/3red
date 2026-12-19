@@ -17,21 +17,38 @@ export function createConversationControls(deps: {
   run: (prompt: string) => void
 }) {
   const { session } = deps
-  const refuseDuringRun = () => {
+  // A switch is in progress: it awaits saves and a load, so the open conversation is about to change.
+  let switching = false
+  // The conversation the latest run started in; its events are stored only there.
+  let runConversationId: string | null = null
+
+  const switchTo = async (action: () => Promise<void>) => {
     if (deps.isRunning()) throw new Error('Wait for the agent run to end before switching chats.')
+    if (switching) throw new Error('Another chat is still opening.')
+    switching = true
+    try {
+      await action()
+    } finally {
+      switching = false
+    }
   }
+
   return {
     sendPrompt(text: string): void {
-      if (!deps.isRunning()) session.addMessage('user', text)
+      if (switching) throw new Error('Wait for the chat to open before sending a prompt.')
+      if (!deps.isRunning()) {
+        session.addMessage('user', text)
+        runConversationId = session.current().id
+      }
       deps.run(text)
     },
-    async newConversation(): Promise<void> {
-      refuseDuringRun()
-      await session.newChat()
+    /** Stores an agent event in the conversation its run started in, and nowhere else. */
+    record(event: AgentEvent): void {
+      if (runConversationId !== null && session.current().id === runConversationId) {
+        recordAgentEvent(session, event)
+      }
     },
-    async openConversation(id: string): Promise<void> {
-      refuseDuringRun()
-      await session.open(id)
-    }
+    newConversation: () => switchTo(() => session.newChat()),
+    openConversation: (id: string) => switchTo(() => session.open(id))
   }
 }

@@ -115,6 +115,19 @@ describe('conversation session', () => {
     expect(session.current().messages).toEqual([])
   })
 
+  it('opens a new chat with an empty list, then throws, when the list cannot be read', async () => {
+    const broken: ConversationStore = {
+      ...store,
+      list: () => Promise.reject(Object.assign(new Error('EACCES'), { code: 'EACCES' }))
+    }
+    const { session, onConversation, onList } = setup({ storeOverride: broken })
+    await expect(session.start()).rejects.toThrow('EACCES')
+    expect(session.current()).toMatchObject({ id: IDS[0], messages: [], scene: emptyScene })
+    expect(onConversation).toHaveBeenCalledOnce()
+    expect(onList).toHaveBeenCalledWith([])
+    expect(session.list()).toEqual([])
+  })
+
   it('saves on the first message, titled after it, and lists it', async () => {
     const { session, onList } = setup()
     await session.start()

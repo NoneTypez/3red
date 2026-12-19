@@ -76,6 +76,11 @@ export function createAgentStore() {
             addLine('error', event.message)
             return
           case 'conversation':
+            // A finished run's Done / Stopped / Error belongs to the chat it ran in. A running status
+            // stays: after a reload during a run, the status arrives before the conversation.
+            set((state) =>
+              state.status === 'running' ? {} : { status: 'idle' as const, stopping: false }
+            )
             set({
               conversationId: event.id,
               lines: event.messages.map((message) => ({

@@ -8,7 +8,7 @@ import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { streamingRun } from './agent/stream'
-import { createConversationControls, recordAgentEvent } from './conversations/controls'
+import { createConversationControls } from './conversations/controls'
 import { createConversationSession } from './conversations/session'
 import { createConversationStore } from './conversations/store'
 import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
@@ -81,7 +81,14 @@ app.whenReady().then(async () => {
       })
     }
   })
-  await session.start()
+  // The window opens even when the saved conversations cannot be read; it shows why once loaded.
+  let startError: string | null = null
+  try {
+    await session.start()
+  } catch (error) {
+    console.error('3red: could not read the saved conversations', error)
+    startError = `Could not read the saved conversations: ${error instanceof Error ? error.message : String(error)}`
+  }
 
   // The in-process MCP server is built per run, because an MCP server instance cannot connect to
   // a second transport while the first one is open.
@@ -90,7 +97,7 @@ app.whenReady().then(async () => {
       const tools = createSceneTools({
         initial: session.current().scene,
         emit: (event) => {
-          recordAgentEvent(session, event)
+          controls.record(event)
           broadcast(event)
         }
       })
@@ -98,7 +105,7 @@ app.whenReady().then(async () => {
       return streamingRun(prompt, (input) => query({ prompt: input, options }))
     },
     emit: (event) => {
-      recordAgentEvent(session, event)
+      controls.record(event)
       broadcast(event)
     }
   })
@@ -127,6 +134,10 @@ app.whenReady().then(async () => {
       messages: conversation.messages
     })
     broadcastAgentEvent([window], appUrl, { type: 'conversations', list: session.list() })
+    if (startError !== null) {
+      broadcastAgentEvent([window], appUrl, { type: 'error', message: startError })
+      startError = null
+    }
   }
   createWindow(syncWindow)
   app.on('activate', () => {

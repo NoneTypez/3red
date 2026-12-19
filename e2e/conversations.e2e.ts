@@ -109,3 +109,24 @@ test('a new install starts on an empty, unsaved New chat with no list', async ()
     removeUserData(userData)
   }
 })
+
+test('the window opens on a New chat and shows why when saved conversations cannot be read', async () => {
+  const userData = freshUserData()
+  try {
+    // A file where the conversations folder should be: listing it fails with ENOTDIR.
+    mkdirSync(userData, { recursive: true })
+    writeFileSync(join(userData, 'conversations'), 'not a folder')
+    const { app, page } = await launchApp(userData)
+    try {
+      await expect(title(page)).toHaveText(await newChatText(page))
+      await expect(rows(page)).toHaveCount(0)
+      await expect(feed(page).locator('p[data-kind="error"]')).toContainText(
+        'Could not read the saved conversations'
+      )
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})
