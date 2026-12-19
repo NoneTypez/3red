@@ -20,10 +20,9 @@ export function LanguageSwitch({
   onChange: (language: Language) => void
 }) {
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label={t('language.label')}
-      className="flex w-fit gap-xs rounded-control border border-hairline p-0.5"
+      className="flex w-fit min-w-0 gap-xs rounded-control border border-hairline p-0.5"
     >
       {LANGUAGES.map((option) => {
         const checked = option === language
@@ -45,6 +44,6 @@ export function LanguageSwitch({
           </button>
         )
       })}
-    </div>
+    </fieldset>
   )
 }
