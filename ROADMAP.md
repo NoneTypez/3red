@@ -42,16 +42,16 @@ the saved GLB opens in Blender (or Godot) without errors.
 
 ## 4. Definition of Done (every task)
 - The result described in the task is visible or runnable, and its verification step was run with output.
-- Tests for the change are in the same PR and pass locally (`npm run check`); CI passes on the PR.
+- Tests for the change are in the same PR and pass locally (`npm run check`); no GitHub Actions CI (removed 2026-12-19).
 - Lint and format are clean (Biome).
 - No secrets in the diff; `.env.example` updated if a new variable appeared.
 - The issue's acceptance criteria (the task's Result and Verify columns plus this list) are checked one by one
   in the PR description.
-- PR is small (one logical change, within the byte-standard-guard limits: ≤300 lines, ≤8 files), uses
-  Conventional Commits, and closes its issue.
+- PR is one coherent change, uses Conventional Commits, links its issue when there is one, and `grill-review`
+  ended with `VERDICT: SATISFIED` on its head.
 - UI changes are compared side by side with the approved mockup; Electron windows in tests are not shown
   (`show: false`) so they do not take focus.
-- Project memory updated: stage checklist, journal entry, ADR if a decision was made, "Current status".
+- Project memory updated at session end: stage checklist, journal entry, ADR if a decision was made, "Current status".
 
 ## 5. Stack
 | Layer | Choice | Version | Why | Alternative — why not |
@@ -68,7 +68,7 @@ the saved GLB opens in Blender (or Godot) without errors.
 | Auth | None in the app; the SDK uses the local Claude Code login | — | Single user (ADR-004) | API key — kept as the fallback |
 | Tests | Vitest, Playwright, gltf-validator | 5.1.2, 1.66.0, 2.0.0-dev.3.10 | Unit tests; Electron e2e run locally; official GLB validation | — |
 | Lint / format | Biome | 2.6.11 | One fast tool for lint and format | ESLint + Prettier — two tools and configs |
-| CI | GitHub Actions | — | Checks on pull requests, ubuntu-latest, Node 26 LTS (26.15.0) | macOS runners — 10× minutes |
+| CI | none | — | Removed 2026-12-19: `npm run check` runs locally before a PR | — |
 | Packaging | electron-builder | 26.18.0 | Unsigned arm64 `3red.app` for the owner | — |
 | Hosting | None | — | Local desktop app | — |
 

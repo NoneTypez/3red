@@ -1,6 +1,6 @@
-Closes #
+Closes #<issue, when there is one>
 
-Task <N.N> from ROADMAP.md.
+Task <N.N> from ROADMAP.md (or n/a).
 
 ## What
 - 
@@ -14,10 +14,10 @@ Task <N.N> from ROADMAP.md.
 
 ### Definition of Done
 - [ ] The result is visible or runnable; its verification step was run and the output is above
-- [ ] Tests for the change are in this PR and pass locally (`npm run check`); CI passes on this PR
+- [ ] Tests for the change are in this PR and pass locally (`npm run check`)
 - [ ] Lint and format are clean (Biome)
 - [ ] No secrets in the diff; `.env.example` updated if a new variable appeared
-- [ ] Small PR: one logical change, ≤300 lines, ≤8 files; Conventional Commits; closes its issue
+- [ ] One coherent change; Conventional Commits; `grill-review` ended with `VERDICT: SATISFIED` on the head
 - [ ] UI changes compared side by side with the approved mockup; Electron test windows use `show: false` (or n/a)
 - [ ] ROADMAP.md: this task `done (#<PR>)`, the next task `in progress`
 
