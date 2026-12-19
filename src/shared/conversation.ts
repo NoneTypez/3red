@@ -37,8 +37,10 @@ export type ConversationMessage = z.infer<typeof conversationMessageSchema>
 export type Conversation = z.infer<typeof conversationSchema>
 
 /** What the sidebar list needs about one conversation. */
-export interface ConversationSummary {
-  id: string
-  title: string
-  updatedAt: string
-}
+export const conversationSummarySchema = z.strictObject({
+  id: conversationIdSchema,
+  title: z.string(),
+  updatedAt: timestamp
+})
+
+export type ConversationSummary = z.infer<typeof conversationSummarySchema>

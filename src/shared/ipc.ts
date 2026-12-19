@@ -2,6 +2,11 @@
 // Every payload crossing the boundary is checked with these zod schemas on the receiving side.
 
 import { z } from 'zod'
+import {
+  conversationIdSchema,
+  conversationMessageSchema,
+  conversationSummarySchema
+} from './conversation'
 import { sceneDocumentSchema } from './scene'
 
 export const IPC = {
@@ -10,11 +15,17 @@ export const IPC = {
   /** renderer → main (invoke): stop the current run */
   stop: '3red:agent:stop',
   /** main → renderer (send): one agent event */
-  agentEvent: '3red:agent:event'
+  agentEvent: '3red:agent:event',
+  /** renderer → main (invoke): switch to a new, empty chat */
+  newConversation: '3red:conversations:new',
+  /** renderer → main (invoke): switch to a stored conversation */
+  openConversation: '3red:conversations:open'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
 export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(20_000) })
+
+export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
 
 export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', 'error'])
 
@@ -25,7 +36,18 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   /** The agent called a tool (full SDK name, e.g. mcp__scene__add_box). */
   z.strictObject({ type: z.literal('tool'), name: z.string().min(1) }),
   /** The whole scene after an agent tool changed it. */
-  z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema })
+  z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
+  /** The window shows another conversation: its id and messages (its scene comes as `scene`). */
+  z.strictObject({
+    type: z.literal('conversation'),
+    id: conversationIdSchema,
+    messages: z.array(conversationMessageSchema).readonly()
+  }),
+  /** The sidebar list, most recently updated first. */
+  z.strictObject({
+    type: z.literal('conversations'),
+    list: z.array(conversationSummarySchema).readonly()
+  })
 ])
 
 export type PromptRequest = z.infer<typeof promptSchema>
@@ -36,6 +58,8 @@ export type AgentEvent = z.infer<typeof agentEventSchema>
 export interface ThreeRedApi {
   sendPrompt(text: string): Promise<void>
   stop(): Promise<void>
+  newConversation(): Promise<void>
+  openConversation(id: string): Promise<void>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
 }

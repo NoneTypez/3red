@@ -50,6 +50,23 @@ describe('createThreeRedApi', () => {
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.stop)
   })
 
+  it('asks main for a new chat with no payload', async () => {
+    const { api, ipc } = setup()
+    await api.newConversation()
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.newConversation)
+  })
+
+  it('opens a conversation by a valid id and rejects any other id without calling main', async () => {
+    const { api, ipc } = setup()
+    await api.openConversation('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.openConversation, {
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f'
+    })
+    ipc.invoke.mockClear()
+    await expect(api.openConversation('../escape')).rejects.toThrow()
+    expect(ipc.invoke).not.toHaveBeenCalled()
+  })
+
   it('delivers valid agent events and drops invalid ones', () => {
     const { api, emit, onInvalid } = setup()
     const listener = vi.fn()

@@ -1,0 +1,157 @@
+// The open conversation (task 3.5): which conversation the window shows, its messages and scene,
+// and when it is saved. Runs in the main process, which owns the scene the agent edits.
+
+import type {
+  Conversation,
+  ConversationMessage,
+  ConversationSummary
+} from '../../shared/conversation'
+import { emptyScene, type SceneDocument } from '../../shared/scene'
+import type { ConversationStore } from './store'
+
+/** Longest title, in characters, ellipsis included. */
+const TITLE_LENGTH = 40
+
+/** The title of a conversation: the first non-empty line of its first message, cut to 40 characters. */
+export function titleFrom(text: string): string {
+  const line =
+    text
+      .split('\n')
+      .map((part) => part.replace(/\s+/g, ' ').trim())
+      .find((part) => part !== '') ?? ''
+  return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…` : line
+}
+
+export interface ConversationSessionDeps {
+  store: ConversationStore
+  /** A new lower-case UUID. */
+  newId: () => string
+  now: () => Date
+  /** The window must show another conversation (start, new chat, open). */
+  onConversation: (conversation: Conversation) => void
+  /** The sidebar list changed. */
+  onList: (list: ConversationSummary[]) => void
+  /** A save failed; the conversation stays in memory and the next change tries again. */
+  onSaveError: (error: unknown) => void
+}
+
+export interface ConversationSession {
+  /**
+   * Opens the most recently updated conversation, or a new chat when none can be read. When the
+   * list itself cannot be read, it opens a new chat with an empty list and then throws.
+   */
+  start(): Promise<void>
+  current(): Conversation
+  /** The sidebar list, most recently updated first; unsaved chats are not in it. */
+  list(): ConversationSummary[]
+  /** Switches to a new, empty chat; it is saved with its first message. */
+  newChat(): Promise<void>
+  /** Switches to a stored conversation; throws and keeps the current one when it cannot be read. */
+  open(id: string): Promise<void>
+  addMessage(role: ConversationMessage['role'], text: string): void
+  setScene(scene: SceneDocument): void
+  /** Resolves once every save started so far has finished. */
+  idle(): Promise<void>
+}
+
+export function createConversationSession(deps: ConversationSessionDeps): ConversationSession {
+  const { store } = deps
+  const fresh = (): Conversation => {
+    const at = deps.now().toISOString()
+    return {
+      version: 1,
+      id: deps.newId(),
+      title: '',
+      createdAt: at,
+      updatedAt: at,
+      messages: [],
+      scene: emptyScene
+    }
+  }
+
+  // Set by start(); a new chat only takes an id and a time once it is needed.
+  let current: Conversation = {
+    version: 1,
+    id: '',
+    title: '',
+    createdAt: '',
+    updatedAt: '',
+    messages: [],
+    scene: emptyScene
+  }
+  let list: ConversationSummary[] = []
+  // Saves run one after another, so an older state never overwrites a newer one.
+  let saving: Promise<void> = Promise.resolve()
+
+  const show = (conversation: Conversation) => {
+    current = conversation
+    deps.onConversation(current)
+  }
+
+  const save = () => {
+    if (current.messages.length === 0) return
+    const snapshot = current
+    const summary = { id: snapshot.id, title: snapshot.title, updatedAt: snapshot.updatedAt }
+    list = [summary, ...list.filter((item) => item.id !== snapshot.id)]
+    deps.onList(list)
+    saving = saving.then(() => store.save(snapshot)).catch(deps.onSaveError)
+  }
+
+  return {
+    async start() {
+      try {
+        list = await store.list()
+      } catch (error) {
+        list = []
+        deps.onList(list)
+        show(fresh())
+        throw error
+      }
+      deps.onList(list)
+      for (const { id } of list.slice(0, 1)) {
+        try {
+          show(await store.load(id))
+          return
+        } catch {
+          // Unreadable since it was listed: fall through to a new chat.
+        }
+      }
+      show(fresh())
+    },
+
+    current: () => current,
+
+    list: () => list,
+
+    async newChat() {
+      await saving
+      show(fresh())
+    },
+
+    async open(id) {
+      if (id === current.id) return
+      await saving
+      show(await store.load(id))
+    },
+
+    addMessage(role, text) {
+      const at = deps.now().toISOString()
+      const first = current.messages.length === 0
+      current = {
+        ...current,
+        title: first ? titleFrom(text) : current.title,
+        createdAt: first ? at : current.createdAt,
+        updatedAt: at,
+        messages: [...current.messages, { role, text, at }]
+      }
+      save()
+    },
+
+    setScene(scene) {
+      current = { ...current, scene }
+      save()
+    },
+
+    idle: () => saving
+  }
+}

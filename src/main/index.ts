@@ -1,13 +1,16 @@
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { AgentEvent } from '../shared/ipc'
-import { emptyScene } from '../shared/scene'
 import { createSceneTools } from './agent/add-box'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { streamingRun } from './agent/stream'
+import { createConversationControls } from './conversations/controls'
+import { createConversationSession } from './conversations/session'
+import { createConversationStore } from './conversations/store'
 import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
 import { broadcastAgentEvent, registerAgentIpc, syncAgentState } from './ipc'
 import { guardNavigation } from './navigation'
@@ -59,39 +62,83 @@ function createWindow(onLoad: (window: BrowserWindow) => void): void {
   void window.loadURL(appUrl)
 }
 
-app.whenReady().then(() => {
-  // The scene document outlives runs; the in-process MCP server is built per run, because an
-  // MCP server instance cannot connect to a second transport while the first one is open.
-  let scene = emptyScene
+app.whenReady().then(async () => {
+  // The open conversation owns the scene: it outlives runs and is saved with the conversation.
+  const session = createConversationSession({
+    store: createConversationStore(app.getPath('userData')),
+    newId: randomUUID,
+    now: () => new Date(),
+    onConversation: (conversation) => {
+      broadcast({ type: 'conversation', id: conversation.id, messages: conversation.messages })
+      broadcast({ type: 'scene', scene: conversation.scene })
+    },
+    onList: (list) => broadcast({ type: 'conversations', list }),
+    onSaveError: (error) => {
+      console.error('3red: could not save the conversation', error)
+      broadcast({
+        type: 'error',
+        message: `Could not save the conversation: ${error instanceof Error ? error.message : String(error)}`
+      })
+    }
+  })
+  // The window opens even when the saved conversations cannot be read; it shows why once loaded.
+  let startError: string | null = null
+  try {
+    await session.start()
+  } catch (error) {
+    console.error('3red: could not read the saved conversations', error)
+    startError = `Could not read the saved conversations: ${error instanceof Error ? error.message : String(error)}`
+  }
+
+  // The in-process MCP server is built per run, because an MCP server instance cannot connect to
+  // a second transport while the first one is open.
   const runner = createAgentRunner({
     start: (prompt) => {
       const tools = createSceneTools({
-        initial: scene,
+        initial: session.current().scene,
         emit: (event) => {
-          if (event.type === 'scene') scene = event.scene
+          controls.record(event)
           broadcast(event)
         }
       })
       const options = agentOptions({ sceneServer: tools.server })
       return streamingRun(prompt, (input) => query({ prompt: input, options }))
     },
-    emit: broadcast
+    emit: (event) => {
+      controls.record(event)
+      broadcast(event)
+    }
+  })
+  const controls = createConversationControls({
+    session,
+    isRunning: () => runner.status() === 'running',
+    // The run reports itself through events; the invoke returns as soon as it starts.
+    run: (text) => void runner.run(text)
   })
   registerAgentIpc(
     ipcMain,
     {
-      // The run reports itself through events; the invoke returns as soon as it starts.
-      sendPrompt(text) {
-        void runner.run(text)
-      },
-      stop() {
-        return runner.stop()
-      }
+      sendPrompt: controls.sendPrompt,
+      stop: () => runner.stop(),
+      newConversation: controls.newConversation,
+      openConversation: controls.openConversation
     },
     appUrl
   )
-  const syncWindow = (window: BrowserWindow) =>
-    syncAgentState(window, appUrl, { scene, status: runner.status() })
+  const syncWindow = (window: BrowserWindow) => {
+    const conversation = session.current()
+    syncAgentState(window, appUrl, { scene: conversation.scene, status: runner.status() })
+    broadcastAgentEvent([window], appUrl, {
+      type: 'conversation',
+      id: conversation.id,
+      messages: conversation.messages
+    })
+    broadcastAgentEvent([window], appUrl, { type: 'conversations', list: session.list() })
+    if (startError !== null) {
+      broadcastAgentEvent([window], appUrl, { type: 'error', message: startError })
+      startError = null
+    }
+  }
   createWindow(syncWindow)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(syncWindow)

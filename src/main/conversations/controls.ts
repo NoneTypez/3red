@@ -1,0 +1,54 @@
+// Ties the open conversation to the agent (task 3.5): prompts and agent text become messages,
+// scene changes become the conversation's scene, and switching waits for the run to end.
+
+import type { AgentEvent } from '../../shared/ipc'
+import type { ConversationSession } from './session'
+
+/** Stores what a conversation keeps of an agent event: text replies and the scene. */
+export function recordAgentEvent(session: ConversationSession, event: AgentEvent): void {
+  if (event.type === 'text') session.addMessage('assistant', event.text)
+  else if (event.type === 'scene') session.setScene(event.scene)
+}
+
+export function createConversationControls(deps: {
+  session: ConversationSession
+  isRunning: () => boolean
+  /** Starts an agent run; it refuses (with an error event) while another run is going. */
+  run: (prompt: string) => void
+}) {
+  const { session } = deps
+  // A switch is in progress: it awaits saves and a load, so the open conversation is about to change.
+  let switching = false
+  // The conversation the latest run started in; its events are stored only there.
+  let runConversationId: string | null = null
+
+  const switchTo = async (action: () => Promise<void>) => {
+    if (deps.isRunning()) throw new Error('Wait for the agent run to end before switching chats.')
+    if (switching) throw new Error('Another chat is still opening.')
+    switching = true
+    try {
+      await action()
+    } finally {
+      switching = false
+    }
+  }
+
+  return {
+    sendPrompt(text: string): void {
+      if (switching) throw new Error('Wait for the chat to open before sending a prompt.')
+      if (!deps.isRunning()) {
+        session.addMessage('user', text)
+        runConversationId = session.current().id
+      }
+      deps.run(text)
+    },
+    /** Stores an agent event in the conversation its run started in, and nowhere else. */
+    record(event: AgentEvent): void {
+      if (runConversationId !== null && session.current().id === runConversationId) {
+        recordAgentEvent(session, event)
+      }
+    },
+    newConversation: () => switchTo(() => session.newChat()),
+    openConversation: (id: string) => switchTo(() => session.open(id))
+  }
+}

@@ -57,13 +57,87 @@ describe('agent store', () => {
     const okStore = createAgentStore()
     await okStore.getState().send('add a cube', ok)
     expect(ok).toHaveBeenCalledWith('add a cube')
-    expect(okStore.getState().lines).toEqual([])
+    expect(okStore.getState().lines.map(({ kind, text }) => [kind, text])).toEqual([
+      ['user', 'add a cube']
+    ])
 
     const failing = vi.fn().mockRejectedValue(new Error('Untrusted IPC sender'))
     const store = createAgentStore()
     await store.getState().send('add a cube', failing)
     expect(store.getState().lines.map(({ kind, text }) => [kind, text])).toEqual([
+      ['user', 'add a cube'],
       ['error', 'Untrusted IPC sender']
+    ])
+  })
+
+  it('starts with no conversation and an empty list', () => {
+    const state = createAgentStore().getState()
+    expect(state.conversationId).toBeNull()
+    expect(state.conversations).toEqual([])
+  })
+
+  it('shows an opened conversation: its messages replace the feed', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'tool', name: 'mcp__scene__add_box' })
+    apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [
+        { role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' },
+        { role: 'assistant', text: 'Added a cube.', at: '2026-12-19T20:00:03.000Z' }
+      ]
+    })
+    const state = store.getState()
+    expect(state.conversationId).toBe('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
+    expect(state.lines.map(({ kind, text }) => [kind, text])).toEqual([
+      ['user', 'add a cube'],
+      ['text', 'Added a cube.']
+    ])
+    expect(new Set(state.lines.map((line) => line.id)).size).toBe(2)
+  })
+
+  it.each(['done', 'stopped', 'error'] as const)(
+    'resets a finished run status (%s) to idle when another conversation opens',
+    (status) => {
+      const store = createAgentStore()
+      store.getState().apply({ type: 'status', status })
+      store
+        .getState()
+        .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+      expect(store.getState().status).toBe('idle')
+    }
+  )
+
+  it('keeps a running status when the conversation arrives (reload during a run)', () => {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store
+      .getState()
+      .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+    expect(store.getState().status).toBe('running')
+  })
+
+  it('keeps the sidebar list from conversations events', () => {
+    const store = createAgentStore()
+    const list = [
+      {
+        id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+        title: 'add a cube',
+        updatedAt: '2026-12-19T20:00:00.000Z'
+      }
+    ]
+    store.getState().apply({ type: 'conversations', list })
+    expect(store.getState().conversations).toEqual(list)
+  })
+
+  it('reports a failed switch as an error line', async () => {
+    const store = createAgentStore()
+    const failing = vi.fn().mockRejectedValue(new Error('Wait for the agent run to end'))
+    await store.getState().switchTo(failing)
+    expect(failing).toHaveBeenCalledOnce()
+    expect(store.getState().lines.map(({ kind, text }) => [kind, text])).toEqual([
+      ['error', 'Wait for the agent run to end']
     ])
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEventSchema, IPC, promptSchema } from './ipc'
+import { agentEventSchema, IPC, openConversationSchema, promptSchema } from './ipc'
 
 describe('IPC contract', () => {
   it('uses distinct, namespaced channel names', () => {
@@ -21,7 +21,22 @@ describe('IPC contract', () => {
       { type: 'text', text: 'Added a cube.' },
       { type: 'error', message: 'Login expired' },
       { type: 'scene', scene: { objects: [] } },
-      { type: 'tool', name: 'mcp__scene__add_box' }
+      { type: 'tool', name: 'mcp__scene__add_box' },
+      {
+        type: 'conversation',
+        id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+        messages: [{ role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' }]
+      },
+      {
+        type: 'conversations',
+        list: [
+          {
+            id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+            title: 'add a cube',
+            updatedAt: '2026-12-19T20:00:00.000Z'
+          }
+        ]
+      }
     ]) {
       expect(agentEventSchema.parse(event)).toEqual(event)
     }
@@ -35,9 +50,31 @@ describe('IPC contract', () => {
       { type: 'text', text: 'hi', html: '<img onerror=alert(1)>' },
       { type: 'scene', scene: { objects: [{ id: 'a' }] } },
       { type: 'tool', name: '' },
+      { type: 'conversation', id: '../x', messages: [] },
+      {
+        type: 'conversation',
+        id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+        messages: [{ role: 'system', text: 'x', at: 'now' }]
+      },
+      { type: 'conversations', list: [{ id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', title: 't' }] },
       null
     ]) {
       expect(agentEventSchema.safeParse(event).success).toBe(false)
+    }
+  })
+
+  it('accepts a stored conversation id to open and nothing else', () => {
+    expect(openConversationSchema.parse({ id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })).toEqual({
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f'
+    })
+    for (const payload of [
+      { id: '../x' },
+      { id: '0B6F4C3E-8F1A-4D2B-9C5E-1A2B3C4D5E6F' },
+      {},
+      { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', x: 1 },
+      null
+    ]) {
+      expect(openConversationSchema.safeParse(payload).success).toBe(false)
     }
   })
 })
