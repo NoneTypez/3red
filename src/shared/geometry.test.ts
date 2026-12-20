@@ -108,6 +108,13 @@ describe('booleanParts (4.5)', () => {
     })
   })
 
+  it('shrinks a stretched tool by the gap in the target space, not in its own', () => {
+    // A unit box stretched 100 along x, sunk 0.005 into a unit box: the gap (about 0.001) must not
+    // grow 100 times with the step's scale.
+    const stretched = { position: [50.495, 0, 0], scale: [100, 0.1, 0.1] } as const
+    expect(booleanParts(cube, placed(cube, stretched)).overlap).toBe(true)
+  })
+
   it('finds a small overlap on a small target, with no size floor', () => {
     // A block 0.2 across (scale 100 in the scene) and a pin sunk 0.000003 into its top.
     const small: Geometry = { kind: 'box', width: 0.2, height: 0.2, depth: 0.2 }

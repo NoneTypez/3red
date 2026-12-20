@@ -160,8 +160,10 @@ function isSolid(geometry: BufferGeometry, size: number): boolean {
 }
 
 /**
- * The step's tool with every face moved out by `gap` in the target's space (in when `gap` is
- * negative): scaled about its own centre along its own axes, so the step's scale is accounted for.
+ * The step's tool grown by `gap` in the target's space (shrunk when `gap` is negative): scaled about
+ * its own bounding-box centre along its own axes, with the step's scale accounted for. Faces on the
+ * bounding box move by exactly `gap`; other faces (cone sides, a hole's walls) move by less, which
+ * the sliver check absorbs.
  */
 function offsetTool(step: Omit<BooleanStep, 'operation'>, gap: number): Brush {
   const tool = toolBrush(step)
