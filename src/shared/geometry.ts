@@ -160,34 +160,63 @@ function isSolid(geometry: BufferGeometry, size: number): boolean {
 }
 
 /**
+ * The step's tool with every face moved out by `gap` in the target's space (in when `gap` is
+ * negative): scaled about its own centre along its own axes, so the step's scale is accounted for.
+ */
+function offsetTool(step: Omit<BooleanStep, 'operation'>, gap: number): Brush {
+  const tool = toolBrush(step)
+  const geometry = tool.geometry
+  geometry.computeBoundingBox()
+  const box = geometry.boundingBox ?? new Box3()
+  const centre = box.getCenter(new Vector3())
+  const extent = box.getSize(new Vector3()).toArray()
+  // A tool thinner than the gap shrinks to almost nothing instead of turning inside out.
+  const [x, y, z] = extent.map((length, axis) =>
+    length > 0 ? Math.max((length + (2 * gap) / Math.abs(step.scale[axis])) / length, 1e-3) : 1
+  )
+  geometry
+    .translate(-centre.x, -centre.y, -centre.z)
+    .scale(x, y, z)
+    .translate(centre.x, centre.y, centre.z)
+  return tool
+}
+
+/**
  * Measures a step before it is applied (review, 4.5), so a tool that is apart from the target,
- * only touches it, holds it or sits inside it is told apart at any size.
+ * only touches it, holds it or sits inside it is told apart at any size. Each part is taken with
+ * the tool moved a sliver the way that would remove that part: faces that coincide (a tool that
+ * fills a hole cut before) otherwise leave open shells of CSG noise that look solid.
  */
 export function booleanParts(target: Geometry, step: Omit<BooleanStep, 'operation'>): BooleanParts {
   const csg = evaluator()
   const base = new Brush(build(target))
   base.updateMatrixWorld()
-  const tool = toolBrush(step)
-  const bounds = new Box3().setFromObject(base).union(new Box3().setFromObject(tool))
+  const placed = toolBrush(step)
+  const bounds = new Box3().setFromObject(base).union(new Box3().setFromObject(placed))
+  placed.geometry.dispose()
   const size = Math.max(
     ...bounds.min.toArray().map(Math.abs),
     ...bounds.max.toArray().map(Math.abs)
   )
-  const solid = (a: Brush, b: Brush, operation: number) => {
-    const result = csg.evaluate(a, b, operation)
+  const gap = SLIVER * size
+  const solid = (target: boolean, toolGap: number, operation: number) => {
+    const tool = offsetTool(step, toolGap)
+    const result = target
+      ? csg.evaluate(base, tool, operation)
+      : csg.evaluate(tool, base, operation)
     const found = isSolid(result.geometry, size)
     result.geometry.dispose()
+    tool.geometry.dispose()
     return found
   }
   try {
     return {
-      overlap: solid(base, tool, INTERSECTION),
-      targetOutside: solid(base, tool, SUBTRACTION),
-      toolOutside: solid(tool, base, SUBTRACTION)
+      overlap: solid(true, -gap, INTERSECTION),
+      targetOutside: solid(true, gap, SUBTRACTION),
+      toolOutside: solid(false, -gap, SUBTRACTION)
     }
   } finally {
     base.geometry.dispose()
-    tool.geometry.dispose()
   }
 }
 

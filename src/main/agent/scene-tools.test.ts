@@ -861,6 +861,68 @@ describe('boolean', () => {
     expect(events).toEqual([])
   })
 
+  it.each([
+    [
+      'subtract',
+      '"Rod" does not reach into "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'intersect',
+      '"Crate" and "Rod" do not overlap, so their intersection is empty. Nothing changed.'
+    ]
+  ] as const)('refuses to %s a tool that fills a hole cut before', async (operation, message) => {
+    // The second rod's faces coincide with the hole's walls: the CSG part is an open shell.
+    const { tools, events } = await crateAndRod([0, 1, 0])
+    await tools.boolean.handler({ name: 'Crate', tool: 'Rod', operation: 'subtract' }, undefined)
+    const cut = tools.scene().objects[0]
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Rod',
+        geometry: { kind: 'cylinder', radius: 0.2, height: 3 },
+        position: [0, 1, 0]
+      },
+      undefined
+    )
+    events.length = 0
+    const result = await tools.boolean.handler({ name: 'Crate', tool: 'Rod', operation }, undefined)
+    expect(textOf(result)).toBe(message)
+    expect(tools.scene().objects[0]).toEqual(cut)
+    expect(events).toEqual([])
+  })
+
+  it.each([
+    [
+      'union',
+      '"Rod" is entirely inside "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'subtract',
+      '"Rod" covers all of "Crate": cutting it out would leave nothing. Nothing changed.'
+    ],
+    [
+      'intersect',
+      '"Crate" is entirely inside "Rod", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ]
+  ] as const)(
+    'refuses to %s a tool the same as the target in the same place',
+    async (operation, message) => {
+      const { tools, events } = await crateAndRod([0, 1, 0], {
+        kind: 'box',
+        width: 1,
+        height: 2,
+        depth: 1
+      })
+      const result = await tools.boolean.handler(
+        { name: 'Crate', tool: 'Rod', operation },
+        undefined
+      )
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(message)
+      expect(events).toEqual([])
+    }
+  )
+
   it('keeps a small cut in a small target scaled up', async () => {
     const { tools } = setup()
     await tools.addPrimitive.handler(
@@ -871,13 +933,13 @@ describe('boolean', () => {
       { name: 'Block', position: [0, 10, 0], rotation: undefined, scale: [100, 100, 100] },
       undefined
     )
-    // The block's top is at 20; the pin dips 0.001 into it.
+    // The block's top is at 20; the pin dips 0.0003 into it.
     await tools.addPrimitive.handler(
       {
         ...box,
         name: 'Pin',
         geometry: { kind: 'cylinder', radius: 0.02, height: 1 },
-        position: [0, 20.499, 0]
+        position: [0, 20.4997, 0]
       },
       undefined
     )

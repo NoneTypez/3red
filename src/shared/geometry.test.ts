@@ -109,10 +109,10 @@ describe('booleanParts (4.5)', () => {
   })
 
   it('finds a small overlap on a small target, with no size floor', () => {
-    // A block 0.2 across (scale 100 in the scene) and a pin sunk 0.00001 into its top.
+    // A block 0.2 across (scale 100 in the scene) and a pin sunk 0.000003 into its top.
     const small: Geometry = { kind: 'box', width: 0.2, height: 0.2, depth: 0.2 }
     const thin: Geometry = { kind: 'cylinder', radius: 0.0002, height: 0.01, segments: 12 }
-    expect(booleanParts(small, placed(thin, { position: [0, 0.10499, 0] })).overlap).toBe(true)
+    expect(booleanParts(small, placed(thin, { position: [0, 0.104997, 0] })).overlap).toBe(true)
   })
 
   it('tells a tool inside the target and a tool covering it', () => {
