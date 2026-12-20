@@ -1,12 +1,15 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
-import { createAgentRunner, operationOf, type StartRun, shapeOf, targetOf } from './run'
+import { operationOf, shapeOf, targetOf } from './events'
+import { createAgentRunner, type StartRun } from './run'
 import type { RunQuery } from './stream'
 
 const assistant = (content: unknown[]) =>
   ({ type: 'assistant', message: { content } }) as SDKMessage
-const result = (fields: Record<string, unknown>) => ({ type: 'result', ...fields }) as SDKMessage
+const result = (fields: Record<string, unknown>) =>
+  ({ type: 'result', total_cost_usd: 0.01, duration_ms: 1200, ...fields }) as SDKMessage
+const usage = { type: 'usage', costUsd: 0.01, durationMs: 1200 }
 
 /** Gives a message generator the stop controls of a real run. */
 function controlled(messages: AsyncGenerator<SDKMessage>): RunQuery {
@@ -59,6 +62,7 @@ describe('createAgentRunner', () => {
       { type: 'text', text: 'Adding a cube.' },
       { type: 'tool', name: 'mcp__scene__add_primitive' },
       { type: 'tool', name: 'mcp__scene__add_primitive', target: 'Chest base', shape: 'box' },
+      usage,
       { type: 'status', status: 'done' }
     ])
   })
@@ -143,6 +147,7 @@ describe('createAgentRunner', () => {
     )
     await runner.run('x')
     expect(events.slice(1)).toEqual([
+      usage,
       { type: 'error', message: 'Not logged in' },
       { type: 'status', status: 'error' }
     ])
@@ -250,7 +255,7 @@ describe('createAgentRunner', () => {
       return query
     }
 
-    it('interrupts the run and ends it as stopped, without an error line', async () => {
+    it('interrupts the run and ends it as stopped, with its usage but without an error line', async () => {
       const query = interruptible()
       const { runner, events } = setup(() => query)
       const run = runner.run('build a castle')
@@ -262,6 +267,7 @@ describe('createAgentRunner', () => {
       expect(events).toEqual([
         { type: 'status', status: 'running' },
         { type: 'text', text: 'Working…' },
+        usage,
         { type: 'status', status: 'stopped' }
       ])
       expect(runner.status()).toBe('stopped')
