@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conversationSchema } from './conversation'
+import { conversationSchema, logEntrySchema } from './conversation'
 import { emptyScene } from './scene'
 
 const valid = {
@@ -27,5 +27,40 @@ describe('conversationSchema', () => {
     ['an unknown field', { extra: true }]
   ])('rejects %s', (_, patch) => {
     expect(conversationSchema.safeParse({ ...valid, ...patch }).success).toBe(false)
+  })
+})
+
+describe('logEntrySchema', () => {
+  it.each([
+    [
+      'a tool call',
+      {
+        kind: 'tool',
+        after: 1,
+        runMs: 120,
+        name: 'mcp__scene__add_primitive',
+        target: 'Crate',
+        shape: 'box'
+      }
+    ],
+    [
+      'a boolean call',
+      { kind: 'tool', after: 1, runMs: 5, name: 'mcp__scene__boolean', operation: 'subtract' }
+    ],
+    ['a render_view call', { kind: 'tool', after: 1, runMs: 5, name: 'x', angle: 'top' }],
+    ['a stopped run', { kind: 'stopped', after: 1, runMs: 900 }],
+    ['a failed run', { kind: 'failed', after: 1, runMs: 900, reason: '' }]
+  ])('accepts %s', (_, entry) => {
+    expect(logEntrySchema.safeParse(entry).success).toBe(true)
+  })
+
+  it.each([
+    ['a snapshot', { kind: 'tool', after: 1, runMs: 5, name: 'x', png: 'iVBOR' }],
+    ['a negative run time', { kind: 'stopped', after: 1, runMs: -1 }],
+    ['a fractional message count', { kind: 'stopped', after: 0.5, runMs: 1 }],
+    ['an unknown kind', { kind: 'error', after: 1, runMs: 1 }],
+    ['a failed run without a reason', { kind: 'failed', after: 1, runMs: 1 }]
+  ])('rejects %s', (_, entry) => {
+    expect(logEntrySchema.safeParse(entry).success).toBe(false)
   })
 })

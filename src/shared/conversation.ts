@@ -2,7 +2,8 @@
 // Plain data validated with zod, shared by the main process (storage) and the renderer.
 
 import { z } from 'zod'
-import { sceneDocumentSchema } from './scene'
+import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
+import { viewAngles } from './view'
 
 /**
  * Conversation ids are lower-case UUIDs; they also name the files, so nothing else is accepted.
@@ -44,3 +45,33 @@ export const conversationSummarySchema = z.strictObject({
 })
 
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>
+
+/** Longest object name a tool event or log entry carries; longer names are cut. */
+export const TARGET_LENGTH = 80
+
+const logPlace = {
+  /** How many messages the conversation had when this happened: the entry follows that message. */
+  after: z.int().min(0),
+  /** Milliseconds since its run started. */
+  runMs: z.int().min(0)
+}
+
+/**
+ * One line of the action log `<id>.jsonl` (4.9): a tool call of a run, or the end of a stopped or
+ * failed run with its last error as the reason. Snapshots are not stored.
+ */
+export const logEntrySchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('tool'),
+    ...logPlace,
+    name: z.string().min(1),
+    target: z.string().min(1).max(TARGET_LENGTH).optional(),
+    shape: z.enum(primitiveKinds).optional(),
+    operation: z.enum(booleanOperations).optional(),
+    angle: z.enum(viewAngles).optional()
+  }),
+  z.strictObject({ kind: z.literal('stopped'), ...logPlace }),
+  z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() })
+])
+
+export type LogEntry = z.infer<typeof logEntrySchema>

@@ -5,7 +5,8 @@ import { z } from 'zod'
 import {
   conversationIdSchema,
   conversationMessageSchema,
-  conversationSummarySchema
+  conversationSummarySchema,
+  TARGET_LENGTH
 } from './conversation'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
 import { viewAngles } from './view'
@@ -52,8 +53,7 @@ export const viewRenderReplySchema = z.union([
   z.strictObject({ requestId: z.uuid(), error: z.string().min(1).max(500) })
 ])
 
-/** Longest object name a tool event carries; longer names are cut. */
-export const TARGET_LENGTH = 80
+export { TARGET_LENGTH }
 
 export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', 'error'])
 

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Conversation } from '../../shared/conversation'
+import type { Conversation, LogEntry } from '../../shared/conversation'
 import { emptyScene } from '../../shared/scene'
 import { ConversationNotFoundError, createConversationStore } from './store'
 
@@ -168,5 +168,57 @@ describe('conversation store', () => {
     const fresh = conversation({ messages: [], scene: emptyScene })
     await store.save(fresh)
     expect(await store.load(ID_A)).toEqual(fresh)
+  })
+})
+
+describe('conversation store action log', () => {
+  const tool: LogEntry = {
+    kind: 'tool',
+    after: 1,
+    runMs: 120,
+    name: 'mcp__scene__add_primitive',
+    target: 'Crate',
+    shape: 'box'
+  }
+  const stopped: LogEntry = { kind: 'stopped', after: 1, runMs: 900 }
+
+  it('reads appended entries back in order', async () => {
+    const store = createConversationStore(root)
+    await store.appendLog(ID_A, tool)
+    await store.appendLog(ID_A, stopped)
+    expect(await store.loadLog(ID_A)).toEqual([tool, stopped])
+    expect(await store.loadLog(ID_B)).toEqual([])
+  })
+
+  it('returns an empty log for a conversation that has none', async () => {
+    expect(await createConversationStore(root).loadLog(ID_A)).toEqual([])
+  })
+
+  it('skips damaged and empty lines and keeps the rest', async () => {
+    const dir = join(root, 'conversations')
+    await mkdir(dir, { recursive: true })
+    const lines = [
+      JSON.stringify(tool),
+      '{"kind":"to',
+      '',
+      '{"kind":"nope"}',
+      JSON.stringify(stopped)
+    ]
+    await writeFile(join(dir, `${ID_A}.jsonl`), `${lines.join('\n')}\n`)
+    expect(await createConversationStore(root).loadLog(ID_A)).toEqual([tool, stopped])
+  })
+
+  it('keeps log files out of the list', async () => {
+    const store = createConversationStore(root)
+    await store.save(conversation())
+    await store.appendLog(ID_A, tool)
+    expect((await store.list()).map(({ id }) => id)).toEqual([ID_A])
+  })
+
+  it('refuses an invalid id or entry', async () => {
+    const store = createConversationStore(root)
+    await expect(store.appendLog('../x', tool)).rejects.toThrow()
+    await expect(store.loadLog('../x')).rejects.toThrow()
+    await expect(store.appendLog(ID_A, { ...tool, runMs: -1 })).rejects.toThrow()
   })
 })
