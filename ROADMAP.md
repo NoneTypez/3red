@@ -174,7 +174,7 @@ is saved with the conversation.
 | 4.7 | Live visualization: added objects fade in highlighted, removed ones fade out, transforms animate | Every action is visible | Live plus a test that durations come from tokens | 4.2 | frontend-design | 30 | done (#85) |
 | 4.8 | A feed line per action (RU / EN, object name); clicking selects the object in 3D | Feed linked to the scene | Formatter test; live click → selection | 4.7, 3.3 | TDD | 25 | done (#86) |
 | 4.9 | Save the scene and the action log (JSONL) with the conversation | Scene restored after restart | Save / load unit test; live restart | 3.4, 4.4 | TDD | 25 | done (#87) |
-| 4.10 | Agent system prompt: low-poly game assets, tools only, self-check with `render_view` | Predictable agent behaviour | Live: a chest is built without tool errors | 4.6 | claude-api | 20 | in progress |
+| 4.10 | Agent system prompt: low-poly game assets, tools only, self-check with `render_view` | Predictable agent behaviour | Live: a chest is built without tool errors | 4.6 | claude-api | 20 | done (#88) |
 
 ### Stage 5 — Agent, subagent and limit control
 **Result:** the right panel always shows the main agent's state, every subagent's state, the agent's
@@ -182,7 +182,7 @@ questions (answered in the UI), the limit meter and run cost; Stop halts everyth
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 5.1 | Event model: SDK messages (`task_*`, session state, `result`, `rate_limit_event`) → app events | One clear event stream | Unit tests on logs recorded in spike 1.1 | 1.1, 1.3 | TDD | 30 | todo |
+| 5.1 | Event model: SDK messages (`task_*`, session state, `result`, `rate_limit_event`) → app events | One clear event stream | Unit tests on logs recorded in spike 1.1 | 1.1, 1.3 | TDD | 30 | in progress |
 | 5.2 | Main agent status: running / waiting for answer / done / stopped / error | Always visible | Reducer test; live during a run | 5.1, 3.7 | frontend-design | 20 | todo |
 | 5.3 | Subagent list: started, short progress, done / failed / stopped | Subagents visible | Test on logs; live with a subagent request | 5.1 | TDD | 25 | todo |
 | 5.4 | Agent questions: `AskUserQuestion` → option card in the UI → answer returned | Agent waits, owner answers | `canUseTool` test; live | 5.2 | claude-api | 30 | todo |

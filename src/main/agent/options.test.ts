@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { agentEnv, agentOptions } from './options'
-import { SCENE_SERVER, sceneToolsOnly } from './permissions'
+import { SCENE_SERVER, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
 import { createSceneTools } from './scene-tools'
+import { SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 const { server } = createSceneTools({ emit: () => {} })
 
@@ -27,6 +28,23 @@ describe('agentOptions', () => {
     expect(options.permissionMode).toBe('default')
     expect(options.canUseTool).toBe(sceneToolsOnly)
     expect(options.allowDangerouslySkipPermissions).toBeUndefined()
+  })
+
+  it("replaces Claude Code's system prompt with 3red's own", () => {
+    expect(options.systemPrompt).toBe(SCENE_SYSTEM_PROMPT)
+  })
+})
+
+describe('SCENE_SYSTEM_PROMPT', () => {
+  const tools = SCENE_TOOL_NAMES.map((name) => name.replace(`mcp__${SCENE_SERVER}__`, ''))
+
+  it('names every scene tool', () => {
+    for (const tool of tools) expect(SCENE_SYSTEM_PROMPT).toMatch(new RegExp(`\\b${tool}\\b`))
+  })
+
+  it('names no tool the agent does not have', () => {
+    const snakeCase = SCENE_SYSTEM_PROMPT.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []
+    expect(snakeCase.filter((word) => !tools.includes(word))).toEqual([])
   })
 })
 
