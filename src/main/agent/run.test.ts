@@ -1,7 +1,8 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
-import { createAgentRunner, operationOf, type StartRun, shapeOf, targetOf } from './run'
+import { operationOf, shapeOf, targetOf } from './events'
+import { createAgentRunner, type StartRun } from './run'
 import type { RunQuery } from './stream'
 
 const assistant = (content: unknown[]) =>
