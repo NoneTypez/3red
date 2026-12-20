@@ -4,7 +4,9 @@ import {
   IPC,
   openConversationSchema,
   promptSchema,
-  type ThreeRedApi
+  type ThreeRedApi,
+  type ViewRenderReply,
+  viewRenderRequestSchema
 } from '../shared/ipc'
 
 type IpcRendererLike = Pick<IpcRenderer, 'invoke' | 'on' | 'removeListener'>
@@ -39,6 +41,26 @@ export function createThreeRedApi(
       ipc.on(IPC.agentEvent, handler)
       return () => {
         ipc.removeListener(IPC.agentEvent, handler)
+      }
+    },
+    onRenderRequest(render) {
+      const handler = async (_event: IpcRendererEvent, payload: unknown) => {
+        const parsed = viewRenderRequestSchema.safeParse(payload)
+        if (!parsed.success) return
+        const { requestId } = parsed.data
+        let reply: ViewRenderReply
+        try {
+          reply = { requestId, png: await render(parsed.data) }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          reply = { requestId, error: (message || 'Snapshot failed').slice(0, 500) }
+        }
+        // Main times the request out if this reply cannot reach it.
+        await ipc.invoke(IPC.viewRendered, reply).catch(() => {})
+      }
+      ipc.on(IPC.viewRender, handler)
+      return () => {
+        ipc.removeListener(IPC.viewRender, handler)
       }
     }
   }

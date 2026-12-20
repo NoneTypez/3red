@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import type { AgentStatus } from '../../../shared/ipc'
+import type { AgentStatus, ThreeRedApi } from '../../../shared/ipc'
 import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { AgentStore, FeedLine } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
@@ -36,6 +36,7 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       lines={lines}
       runFirstLineId={runFirstLineId}
       doneFirstLineId={doneFirstLineId}
+      onRenderRequest={window.threeRed.onRenderRequest}
     />
   )
 }
@@ -64,6 +65,8 @@ export interface PanelViewProps {
   runFirstLineId: number | null
   /** The first line id of the run that ended done, whose last step is marked; null otherwise. */
   doneFirstLineId?: number | null
+  /** Answers main's snapshot requests with the 3D view (render_view, 4.6). */
+  onRenderRequest?: ThreeRedApi['onRenderRequest']
 }
 
 /** The panel as a pure view of its props. */
@@ -75,7 +78,8 @@ export function PanelView({
   conversationId = null,
   lines,
   runFirstLineId,
-  doneFirstLineId = null
+  doneFirstLineId = null,
+  onRenderRequest
 }: PanelViewProps) {
   const rows = useMemo(
     () => feedRows(lines, runFirstLineId, doneFirstLineId),
@@ -90,7 +94,12 @@ export function PanelView({
         data-card="scene"
         className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-hairline bg-viewport"
       >
-        <SceneView document={scene} viewKey={conversationId} label={t('scene.label')} />
+        <SceneView
+          document={scene}
+          viewKey={conversationId}
+          label={t('scene.label')}
+          onRenderRequest={onRenderRequest}
+        />
         <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
           {t('scene.title', { count })}
         </span>

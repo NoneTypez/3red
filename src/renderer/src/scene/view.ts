@@ -16,12 +16,19 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
+import { angleCamera, SNAPSHOT_SIZE, type ViewAngle } from '../../../shared/view'
 import { syncScene } from './sync'
 
 export interface SceneView {
   setDocument(doc: SceneDocument): void
   /** Forget the owner's camera move and frame the current model again (a new conversation). */
   resetView(): void
+  /**
+   * A SNAPSHOT_SIZE square PNG (base64, no data-URL prefix) of the shapes from `angle`, framed to fit,
+   * with its own camera (render_view, 4.6). The owner's camera and the visible view stay as they are.
+   * Throws when there are no shapes.
+   */
+  snapshot(angle: ViewAngle): string
   dispose(): void
 }
 
@@ -165,13 +172,51 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     camera.position.copy(sphere.center).addScaledVector(direction, distance)
   }
 
-  renderer.setAnimationLoop(() => {
-    controls.update()
+  const renderOwnerView = () => {
     const { near, far } = fogRange(camera.position.distanceTo(controls.target))
     fog.near = near
     fog.far = far
     renderer.render(scene, camera)
+  }
+  renderer.setAnimationLoop(() => {
+    controls.update()
+    renderOwnerView()
   })
+
+  const snapshotCamera = new PerspectiveCamera(50, 1, 0.1, 1000)
+  /**
+   * One JS task: resize the drawing buffer (not the CSS box), render, read it, restore, and render
+   * the owner's view again. The page is composited after the task, so nothing flickers, and the
+   * buffer is read before it is cleared, so preserveDrawingBuffer is not needed (design, 4.6).
+   */
+  function snapshot(angle: ViewAngle): string {
+    const bounds = new Box3().setFromObject(objects)
+    if (bounds.isEmpty()) throw new Error('The scene has no shapes to show')
+    const sphere = bounds.getBoundingSphere(new Sphere())
+    const { direction, up } = angleCamera(angle)
+    const distance = frameDistance(sphere.radius, snapshotCamera.fov, 1)
+    snapshotCamera.up.set(...up)
+    snapshotCamera.position.copy(sphere.center).addScaledVector(new Vector3(...direction), distance)
+    snapshotCamera.lookAt(sphere.center)
+    snapshotCamera.updateProjectionMatrix()
+    const { near, far } = fogRange(distance)
+
+    const pixelRatio = renderer.getPixelRatio()
+    const { width, height } = canvas
+    try {
+      renderer.setPixelRatio(1)
+      renderer.setSize(SNAPSHOT_SIZE, SNAPSHOT_SIZE, false)
+      fog.near = near
+      fog.far = far
+      renderer.render(scene, snapshotCamera)
+      return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '')
+    } finally {
+      renderer.setPixelRatio(pixelRatio)
+      // Drawing-buffer size back in CSS pixels; setSize multiplies by the pixel ratio again.
+      renderer.setSize(width / pixelRatio, height / pixelRatio, false)
+      renderOwnerView()
+    }
+  }
 
   return {
     setDocument(doc) {
@@ -182,6 +227,7 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       framing.reset()
       frame(false)
     },
+    snapshot,
     dispose() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
