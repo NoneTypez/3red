@@ -215,4 +215,22 @@ describe('right panel', () => {
     expect(html).toContain(`aria-label="${en.feed.snapshot.close}"`)
     expect(html).toContain('w-64')
   })
+
+  it('offers Select in scene on rows whose object is in the scene, and none on others (4.8)', () => {
+    const html = card(
+      panel({
+        scene: { objects: [box('Crate')] },
+        lines: [
+          { id: 0, kind: 'tool', text: 'mcp__scene__add_primitive', target: 'Crate' },
+          { id: 1, kind: 'tool', text: 'mcp__scene__remove_object', target: 'Barrel' },
+          { id: 2, kind: 'tool', text: 'mcp__scene__list_objects' }
+        ]
+      }),
+      'feed'
+    )
+    expect(html.match(/<button/g)).toHaveLength(1)
+    expect(html).toMatch(
+      /<li[^>]*>\s*<button type="button" title="Select in scene" aria-pressed="false"[^>]*>[\s\S]*?Crate[\s\S]*?<\/li>/
+    )
+  })
 })

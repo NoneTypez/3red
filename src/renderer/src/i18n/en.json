@@ -87,6 +87,8 @@
       "top": "top",
       "bottom": "bottom"
     },
+    "select": "Select in scene",
+    "deselect": "Clear selection",
     "snapshot": {
       "show": "Show snapshot",
       "close": "Close snapshot",

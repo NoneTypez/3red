@@ -124,6 +124,13 @@ describe('3D view colours', () => {
   })
 })
 
+describe('3D outline', () => {
+  it('the selection outline is the indigo token', async () => {
+    const { outlineColor } = await import('../scene/outline')
+    expect(outlineColor).toBe(unquote(section('colors').indigo ?? ''))
+  })
+})
+
 describe('3D motion', () => {
   it('durations are the DESIGN.md motion tokens', async () => {
     const { sceneMotion } = await import('../scene/motion')

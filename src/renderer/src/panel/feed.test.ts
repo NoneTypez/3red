@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { SceneDocument, SceneObject } from '../../../shared/scene'
 import type { FeedLine } from '../agent/store'
-import { feedRows } from './feed'
+import { feedRows, objectOfRow } from './feed'
 
 const line = (id: number, kind: FeedLine['kind'], text = '', extra: Partial<FeedLine> = {}) => ({
   id,
@@ -141,5 +142,44 @@ describe('feed rows', () => {
       angle: 'front',
       snapshot: 'data:image/png;base64,AAA'
     })
+  })
+})
+
+describe('objectOfRow', () => {
+  const object = (id: string, name: string): SceneObject => ({
+    id,
+    name,
+    kind: 'group',
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1]
+  })
+  const docOf = (...objects: SceneObject[]): SceneDocument => ({ objects })
+  const rowOf = (extra: Partial<FeedLine>) =>
+    feedRows([line(0, 'tool', 'mcp__scene__transform_object', extra)], null)[0]
+
+  it('finds the object a tool row names, ignoring case and outer spaces', () => {
+    expect(objectOfRow(docOf(object('a', 'Crate')), rowOf({ target: ' crate ' }))).toBe('a')
+  })
+
+  it('gives null when the object is gone, the row names none, or the row is render_view', () => {
+    const doc = docOf(object('a', 'Crate'))
+    expect(objectOfRow(doc, rowOf({ target: 'Barrel' }))).toBeNull()
+    expect(objectOfRow(doc, rowOf({}))).toBeNull()
+    expect(
+      objectOfRow(
+        doc,
+        feedRows(
+          [line(0, 'tool', 'mcp__scene__render_view', { target: 'Crate', angle: 'front' })],
+          null
+        )[0]
+      )
+    ).toBeNull()
+    expect(objectOfRow(doc, feedRows([line(0, 'stopped')], null)[0])).toBeNull()
+  })
+
+  it('gives null when several objects share the name', () => {
+    const doc = docOf(object('a', 'Crate'), object('b', 'Crate'))
+    expect(objectOfRow(doc, rowOf({ target: 'Crate' }))).toBeNull()
   })
 })

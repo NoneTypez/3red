@@ -16,7 +16,7 @@ import {
   PaintIcon,
   SquareIcon
 } from '../ui/Icon'
-import { type FeedRow, feedRows, type ToolIconName } from './feed'
+import { type FeedRow, feedRows, objectOfRow, type ToolIconName } from './feed'
 
 /**
  * The right panel (task 3.7, mockup B): the status card, the 3D view card and the action feed card.
@@ -100,16 +100,32 @@ export function PanelView({
   const [openSnapshot, setOpenSnapshot] = useState<number | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: closes when the conversation changes.
   useEffect(() => setOpenSnapshot(null), [conversationId])
+  // The feed row whose object is outlined in the 3D view (4.8).
+  const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  const selectedObject = useMemo(() => {
+    const row = rows.find((r) => r.id === selectedRow)
+    return row === undefined ? null : objectOfRow(scene, row)
+  }, [scene, rows, selectedRow])
+  // Cleared when the object is gone (removed) and on a conversation switch.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clears when the conversation changes.
+  useEffect(() => setSelectedRow(null), [conversationId])
   useEffect(() => {
-    if (openSnapshot === null) return
+    if (selectedRow !== null && selectedObject === null) setSelectedRow(null)
+  }, [selectedRow, selectedObject])
+  // Esc closes an open snapshot first, else clears the selection.
+  useEffect(() => {
+    if (openSnapshot === null && selectedRow === null) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenSnapshot(null)
+      if (event.key !== 'Escape') return
+      if (openSnapshot !== null) setOpenSnapshot(null)
+      else setSelectedRow(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openSnapshot])
+  }, [openSnapshot, selectedRow])
   const shown = rows.find((row) => row.id === openSnapshot && row.kind === 'tool')
   const toggleSnapshot = (id: number) => setOpenSnapshot((open) => (open === id ? null : id))
+  const toggleSelect = (id: number) => setSelectedRow((row) => (row === id ? null : id))
   // Groups are empty nodes (task 4.4): the title counts the shapes on screen.
   const count = scene.objects.filter((o) => !isGroup(o)).length
   return (
@@ -125,6 +141,7 @@ export function PanelView({
           label={t('scene.label')}
           onRenderRequest={onRenderRequest}
           liveStep={liveStep}
+          selected={selectedObject}
         />
         <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
           {t('scene.title', { count })}
@@ -143,7 +160,15 @@ export function PanelView({
           />
         )}
       </div>
-      <FeedCard t={t} rows={rows} openSnapshot={openSnapshot} onSnapshot={toggleSnapshot} />
+      <FeedCard
+        t={t}
+        rows={rows}
+        scene={scene}
+        openSnapshot={openSnapshot}
+        onSnapshot={toggleSnapshot}
+        selectedRow={selectedRow}
+        onSelect={toggleSelect}
+      />
     </>
   )
 }
@@ -241,13 +266,19 @@ export function SnapshotPanel({
 function FeedCard({
   t,
   rows,
+  scene,
   openSnapshot,
-  onSnapshot
+  onSnapshot,
+  selectedRow,
+  onSelect
 }: {
   t: TFunction
   rows: readonly FeedRow[]
+  scene: SceneDocument
   openSnapshot: number | null
   onSnapshot: (id: number) => void
+  selectedRow: number | null
+  onSelect: (id: number) => void
 }) {
   const listRef = useRef<HTMLOListElement>(null)
   // The newest step stays in sight, as in a log.
@@ -287,6 +318,10 @@ function FeedCard({
               first={index === 0}
               open={openSnapshot === row.id}
               onSnapshot={onSnapshot}
+              selectable={objectOfRow(scene, row) !== null}
+              selected={selectedRow === row.id && objectOfRow(scene, row) !== null}
+              dimLast={selectedRow !== null}
+              onSelect={onSelect}
             />
           ))}
         </ol>
@@ -300,13 +335,23 @@ function FeedRowView({
   row,
   first,
   open,
-  onSnapshot
+  onSnapshot,
+  selectable,
+  selected,
+  dimLast,
+  onSelect
 }: {
   t: TFunction
   row: FeedRow
   first: boolean
   open: boolean
   onSnapshot: (id: number) => void
+  /** The row names an object in the scene: a click selects it in the 3D view (4.8). */
+  selectable: boolean
+  selected: boolean
+  /** A row is selected: the last-step highlight is off, so only the selected row is raised. */
+  dimLast: boolean
+  onSelect: (id: number) => void
 }) {
   // The first row takes the free space above it, so a short feed sits at the bottom.
   const base = `flex h-[27px] flex-none items-center gap-row-gap rounded-feed-row px-sm text-body-small ${
@@ -341,12 +386,22 @@ function FeedRowView({
       className={`${base} ${
         row.current
           ? 'bg-indigo/12 text-text'
-          : row.last
+          : selected || (row.last && !dimLast)
             ? 'bg-surface-raised text-text'
             : 'text-text-muted'
       }`}
     >
-      {row.snapshot === undefined ? (
+      {selectable ? (
+        <button
+          type="button"
+          title={t(selected ? 'feed.deselect' : 'feed.select')}
+          aria-pressed={selected}
+          onClick={() => onSelect(row.id)}
+          className="flex min-w-0 flex-1 items-center gap-row-gap self-stretch text-left"
+        >
+          <ToolRowContent t={t} row={row} time={time} />
+        </button>
+      ) : row.snapshot === undefined ? (
         <ToolRowContent t={t} row={row} time={time} />
       ) : (
         // A row with a snapshot opens it large in the 3D card (4.6).

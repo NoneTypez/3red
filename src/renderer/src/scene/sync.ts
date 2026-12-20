@@ -18,7 +18,8 @@ function sceneId(object: Object3D): unknown {
 }
 
 export function isSceneMesh(node: Object3D): node is SceneMesh {
-  return node instanceof Mesh
+  // Outline lines (LineSegments2) are meshes too, but never scene shapes.
+  return node instanceof Mesh && node.userData.outline !== true
 }
 
 /** Frees the GPU resources of every mesh under `node`, the node included. */
