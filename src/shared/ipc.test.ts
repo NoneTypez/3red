@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { agentEventSchema, IPC, openConversationSchema, promptSchema } from './ipc'
+import {
+  agentEventSchema,
+  IPC,
+  openConversationSchema,
+  promptSchema,
+  viewRenderReplySchema,
+  viewRenderRequestSchema
+} from './ipc'
+
+const REQUEST_ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
 
 describe('IPC contract', () => {
   it('uses distinct, namespaced channel names', () => {
@@ -23,6 +32,8 @@ describe('IPC contract', () => {
       { type: 'scene', scene: { objects: [] } },
       { type: 'tool', name: 'mcp__scene__add_primitive' },
       { type: 'tool', name: 'mcp__scene__add_primitive', target: 'Lid', shape: 'cone' },
+      { type: 'tool', name: 'mcp__scene__render_view', toolUseId: 'toolu_1', angle: 'top' },
+      { type: 'snapshot', toolUseId: 'toolu_1', png: 'iVBORw0KGgo=' },
       {
         type: 'conversation',
         id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
@@ -52,6 +63,11 @@ describe('IPC contract', () => {
       { type: 'scene', scene: { objects: [{ id: 'a' }] } },
       { type: 'tool', name: '' },
       { type: 'tool', name: 'mcp__scene__add_primitive', shape: 'capsule' },
+      { type: 'tool', name: 'mcp__scene__render_view', angle: 'isometric' },
+      { type: 'tool', name: 'mcp__scene__render_view', toolUseId: '' },
+      { type: 'snapshot', toolUseId: 'toolu_1' },
+      { type: 'snapshot', toolUseId: '', png: 'iVBORw0KGgo=' },
+      { type: 'snapshot', toolUseId: 'toolu_1', png: 'iVBORw0KGgo=', extra: 1 },
       { type: 'conversation', id: '../x', messages: [] },
       {
         type: 'conversation',
@@ -77,6 +93,38 @@ describe('IPC contract', () => {
       null
     ]) {
       expect(openConversationSchema.safeParse(payload).success).toBe(false)
+    }
+  })
+
+  it('accepts a render request with an angle and the scene, and nothing else', () => {
+    const request = { requestId: REQUEST_ID, angle: 'front', document: { objects: [] } }
+    expect(viewRenderRequestSchema.parse(request)).toEqual(request)
+    for (const payload of [
+      { ...request, angle: 'isometric' },
+      { ...request, requestId: 'x' },
+      { requestId: REQUEST_ID, angle: 'front' },
+      { ...request, extra: true },
+      null
+    ]) {
+      expect(viewRenderRequestSchema.safeParse(payload).success).toBe(false)
+    }
+  })
+
+  it('accepts a render reply with a png or an error, and nothing else', () => {
+    for (const reply of [
+      { requestId: REQUEST_ID, png: 'iVBORw0KGgo=' },
+      { requestId: REQUEST_ID, error: 'WebGL context lost' }
+    ]) {
+      expect(viewRenderReplySchema.parse(reply)).toEqual(reply)
+    }
+    for (const payload of [
+      { requestId: REQUEST_ID },
+      { requestId: REQUEST_ID, png: 'x', error: 'y' },
+      { requestId: REQUEST_ID, error: '' },
+      { requestId: REQUEST_ID, error: 'x'.repeat(501) },
+      { requestId: 'x', png: 'iVBORw0KGgo=' }
+    ]) {
+      expect(viewRenderReplySchema.safeParse(payload).success).toBe(false)
     }
   })
 })
