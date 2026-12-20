@@ -35,3 +35,29 @@ export async function launchApp(
     throw error
   }
 }
+
+/** Asks the window for a front snapshot of `document` the way main does (4.6), right after `events`. */
+export function snapshotAfter(
+  app: ElectronApplication,
+  events: unknown[],
+  document: unknown
+): Promise<string | undefined> {
+  return app.evaluate(
+    async ({ BrowserWindow, ipcMain }, { events, document }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      const reply = new Promise<{ png?: string }>((resolve) => {
+        // The test takes the reply channel over from the app's broker for this one request.
+        ipcMain.removeHandler('3red:view:rendered')
+        ipcMain.handle('3red:view:rendered', (_event, payload) => resolve(payload))
+      })
+      for (const event of events) window?.webContents.send('3red:agent:event', event)
+      window?.webContents.send('3red:view:render', {
+        requestId: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
+        angle: 'front',
+        document
+      })
+      return (await reply).png
+    },
+    { events, document }
+  )
+}
