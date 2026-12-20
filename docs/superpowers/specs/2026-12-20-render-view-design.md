@@ -161,3 +161,8 @@ All go to `en.json` / `ru.json` and `design/ui-texts.md`, and the vault UI-texts
 Spike first: a minimal `render_view` that returns a fixed PNG, run live with the real agent. Only if the
 agent sees and describes the picture does the rest (IPC, rendering, feed) get built. If it does not, stop
 and ask the owner.
+
+Spike result (2026-12-20): passed. A standalone script on the pinned SDK (same isolation options as
+`agentOptions`) gave an in-process MCP tool returning a 128 × 128 PNG (red left half, blue right half,
+yellow square top-left). The agent called the tool once and described all three correctly. The CLI passes
+image blocks from in-process MCP tools to the model, so the full design gets built.
