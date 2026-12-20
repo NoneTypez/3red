@@ -15,12 +15,43 @@ export function createConversationControls(deps: {
   isRunning: () => boolean
   /** Starts an agent run; it refuses (with an error event) while another run is going. */
   run: (prompt: string) => void
+  /** Milliseconds, for run times in the action log. */
+  now: () => number
 }) {
   const { session } = deps
   // A switch is in progress: it awaits saves and a load, so the open conversation is about to change.
   let switching = false
   // The conversation the latest run started in; its events are stored only there.
   let runConversationId: string | null = null
+  // When the run's `running` status came, and its error messages so far: for the action log (4.9).
+  let runStartedAt: number | null = null
+  let runErrors: string[] = []
+
+  /** Turns a run event into an action log entry: tool calls and how a stopped or failed run ended. */
+  const log = (event: AgentEvent) => {
+    if (event.type === 'status' && event.status === 'running') {
+      if (runStartedAt === null) {
+        runStartedAt = deps.now()
+        runErrors = []
+      }
+      return
+    }
+    if (runStartedAt === null) return
+    const runMs = Math.max(0, Math.round(deps.now() - runStartedAt))
+    if (event.type === 'tool') {
+      const { type: _, toolUseId: __, ...call } = event
+      session.addLog({ kind: 'tool', runMs, ...call })
+    } else if (event.type === 'error') {
+      runErrors.push(event.message)
+    } else if (event.type === 'status') {
+      if (event.status === 'stopped') session.addLog({ kind: 'stopped', runMs })
+      else if (event.status === 'error') {
+        session.addLog({ kind: 'failed', runMs, reason: runErrors.at(-1) ?? '' })
+      }
+      runStartedAt = null
+      runErrors = []
+    }
+  }
 
   const switchTo = async (action: () => Promise<void>) => {
     if (deps.isRunning()) throw new Error('Wait for the agent run to end before switching chats.')
@@ -46,6 +77,7 @@ export function createConversationControls(deps: {
     record(event: AgentEvent): void {
       if (runConversationId !== null && session.current().id === runConversationId) {
         recordAgentEvent(session, event)
+        log(event)
       }
     },
     newConversation: () => switchTo(() => session.newChat()),

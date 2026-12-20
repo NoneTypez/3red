@@ -37,7 +37,8 @@ describe('IPC contract', () => {
       {
         type: 'conversation',
         id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
-        messages: [{ role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' }]
+        messages: [{ role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' }],
+        log: [{ kind: 'stopped', after: 1, runMs: 900 }]
       },
       {
         type: 'conversations',
@@ -68,11 +69,13 @@ describe('IPC contract', () => {
       { type: 'snapshot', toolUseId: 'toolu_1' },
       { type: 'snapshot', toolUseId: '', png: 'iVBORw0KGgo=' },
       { type: 'snapshot', toolUseId: 'toolu_1', png: 'iVBORw0KGgo=', extra: 1 },
-      { type: 'conversation', id: '../x', messages: [] },
+      { type: 'conversation', id: '../x', messages: [], log: [] },
+      { type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] },
       {
         type: 'conversation',
         id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
-        messages: [{ role: 'system', text: 'x', at: 'now' }]
+        messages: [{ role: 'system', text: 'x', at: 'now' }],
+        log: []
       },
       { type: 'conversations', list: [{ id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', title: 't' }] },
       null

@@ -5,7 +5,9 @@ import { z } from 'zod'
 import {
   conversationIdSchema,
   conversationMessageSchema,
-  conversationSummarySchema
+  conversationSummarySchema,
+  logEntrySchema,
+  TARGET_LENGTH
 } from './conversation'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
 import { viewAngles } from './view'
@@ -52,8 +54,7 @@ export const viewRenderReplySchema = z.union([
   z.strictObject({ requestId: z.uuid(), error: z.string().min(1).max(500) })
 ])
 
-/** Longest object name a tool event carries; longer names are cut. */
-export const TARGET_LENGTH = 80
+export { TARGET_LENGTH }
 
 export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', 'error'])
 
@@ -84,11 +85,15 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
-  /** The window shows another conversation: its id and messages (its scene comes as `scene`). */
+  /**
+   * The window shows another conversation: its id, messages and action log (4.9); its scene comes
+   * as `scene`.
+   */
   z.strictObject({
     type: z.literal('conversation'),
     id: conversationIdSchema,
-    messages: z.array(conversationMessageSchema).readonly()
+    messages: z.array(conversationMessageSchema).readonly(),
+    log: z.array(logEntrySchema).readonly()
   }),
   /** The sidebar list, most recently updated first. */
   z.strictObject({

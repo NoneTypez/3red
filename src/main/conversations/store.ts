@@ -8,7 +8,9 @@ import {
   type Conversation,
   type ConversationSummary,
   conversationIdSchema,
-  conversationSchema
+  conversationSchema,
+  type LogEntry,
+  logEntrySchema
 } from '../../shared/conversation'
 
 /** No conversation with this id is stored. */
@@ -23,16 +25,20 @@ export interface ConversationStore {
   load(id: string): Promise<Conversation>
   /** Summaries of every readable conversation, most recently updated first. */
   list(): Promise<ConversationSummary[]>
+  /** Appends one entry to the conversation's action log `<id>.jsonl` (4.9). */
+  appendLog(id: string, entry: LogEntry): Promise<void>
+  /** The action log in file order; [] when there is none. Damaged lines are skipped. */
+  loadLog(id: string): Promise<LogEntry[]>
 }
 
 /** `userDataDir` is `app.getPath('userData')`, i.e. `Application Support/3red` on macOS. */
 export function createConversationStore(userDataDir: string): ConversationStore {
   const dir = join(userDataDir, 'conversations')
 
-  const fileOf = (id: string): string => {
+  const fileOf = (id: string, extension = '.json'): string => {
     const parsed = conversationIdSchema.safeParse(id)
     if (!parsed.success) throw new Error(`Invalid conversation id: ${JSON.stringify(id)}`)
-    return join(dir, `${parsed.data}.json`)
+    return join(dir, `${parsed.data}${extension}`)
   }
 
   const read = async (id: string): Promise<Conversation> => {
@@ -76,6 +82,43 @@ export function createConversationStore(userDataDir: string): ConversationStore 
     },
 
     load: read,
+
+    async appendLog(id, entry) {
+      const file = fileOf(id, '.jsonl')
+      const line = `${JSON.stringify(logEntrySchema.parse(entry))}\n`
+      await mkdir(dir, { recursive: true })
+      const handle = await open(file, 'a+')
+      try {
+        // A crash mid-append can leave a cut line without its newline: start on a fresh line then.
+        const { size } = await handle.stat()
+        const last = Buffer.alloc(1)
+        if (size > 0) await handle.read(last, 0, 1, size - 1)
+        await handle.appendFile(size > 0 && last[0] !== 0x0a ? `\n${line}` : line, 'utf8')
+      } finally {
+        await handle.close()
+      }
+    },
+
+    async loadLog(id) {
+      let raw: string
+      try {
+        raw = await readFile(fileOf(id, '.jsonl'), 'utf8')
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+        throw error
+      }
+      const entries: LogEntry[] = []
+      for (const line of raw.split('\n')) {
+        if (line.trim() === '') continue
+        try {
+          const parsed = logEntrySchema.safeParse(JSON.parse(line))
+          if (parsed.success) entries.push(parsed.data)
+        } catch {
+          // A line cut short by a crash mid-append must not hide the rest of the log.
+        }
+      }
+      return entries
+    },
 
     async list() {
       let names: string[]

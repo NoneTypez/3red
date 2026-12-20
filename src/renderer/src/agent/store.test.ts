@@ -81,7 +81,12 @@ describe('agent store', () => {
         lastRunMs: 69_000
       })
       // Another chat has no run time of its own yet.
-      apply({ type: 'conversation', id: 'b0000000-0000-4000-8000-000000000000', messages: [] })
+      apply({
+        type: 'conversation',
+        id: 'b0000000-0000-4000-8000-000000000000',
+        messages: [],
+        log: []
+      })
       expect(store.getState()).toMatchObject({ lastRunMs: null, lastRunFirstLineId: null })
     })
 
@@ -183,7 +188,8 @@ describe('agent store', () => {
       messages: [
         { role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' },
         { role: 'assistant', text: 'Added a cube.', at: '2026-12-19T20:00:03.000Z' }
-      ]
+      ],
+      log: []
     })
     const state = store.getState()
     expect(state.conversationId).toBe('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
@@ -199,9 +205,12 @@ describe('agent store', () => {
     (status) => {
       const store = createAgentStore()
       store.getState().apply({ type: 'status', status })
-      store
-        .getState()
-        .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+      store.getState().apply({
+        type: 'conversation',
+        id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+        messages: [],
+        log: []
+      })
       expect(store.getState().status).toBe('idle')
     }
   )
@@ -209,10 +218,27 @@ describe('agent store', () => {
   it('keeps a running status when the conversation arrives (reload during a run)', () => {
     const store = createAgentStore()
     store.getState().apply({ type: 'status', status: 'running' })
-    store
-      .getState()
-      .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [],
+      log: []
+    })
     expect(store.getState().status).toBe('running')
+  })
+
+  it('does not count restored rows as steps of the run going on during a reload', () => {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [{ role: 'user', text: 'add a crate', at: '2026-12-19T20:00:00.000Z' }],
+      log: [{ kind: 'tool', after: 1, runMs: 120, name: 'mcp__scene__add_primitive' }]
+    })
+    const { lines, runFirstLineId } = store.getState()
+    expect(lines).toHaveLength(2)
+    expect(lines.every(({ id }) => runFirstLineId !== null && id < runFirstLineId)).toBe(true)
   })
 
   it('keeps the sidebar list from conversations events', () => {
@@ -325,5 +351,45 @@ describe('render_view snapshots (4.6)', () => {
     store.getState().apply({ type: 'snapshot', toolUseId: 'late', png: 'CCC' })
     store.getState().apply({ type: 'tool', name: VIEW, toolUseId: 'late' })
     expect(toolLines(store).map((line) => line.snapshot)).toEqual([undefined, undefined])
+  })
+})
+
+describe('agent store restoring the action log', () => {
+  it('places log rows after the message they followed, in file order', () => {
+    const store = createAgentStore()
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [
+        { role: 'user', text: 'add a crate', at: '2026-12-19T20:00:00.000Z' },
+        { role: 'assistant', text: 'Added a crate.', at: '2026-12-19T20:00:03.000Z' }
+      ],
+      log: [
+        {
+          kind: 'tool',
+          after: 1,
+          runMs: 120,
+          name: 'mcp__scene__add_primitive',
+          target: 'Crate',
+          shape: 'box'
+        },
+        { kind: 'tool', after: 1, runMs: 450, name: 'mcp__scene__render_view', angle: 'top' },
+        { kind: 'failed', after: 2, runMs: 900, reason: 'Login expired' },
+        { kind: 'stopped', after: 9, runMs: 50 }
+      ]
+    })
+    const { lines } = store.getState()
+    expect(lines.map(({ kind, text, runMs }) => [kind, text, runMs])).toEqual([
+      ['user', 'add a crate', undefined],
+      ['tool', 'mcp__scene__add_primitive', 120],
+      ['tool', 'mcp__scene__render_view', 450],
+      ['text', 'Added a crate.', undefined],
+      ['failed', 'Login expired', 900],
+      ['stopped', '', 50]
+    ])
+    expect(lines[1]).toMatchObject({ target: 'Crate', shape: 'box' })
+    expect(lines[2]).toMatchObject({ angle: 'top' })
+    expect(lines[2]).not.toHaveProperty('snapshot')
+    expect(new Set(lines.map(({ id }) => id)).size).toBe(lines.length)
   })
 })

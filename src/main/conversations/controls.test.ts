@@ -15,6 +15,8 @@ function fakeSession() {
     open: vi.fn(async () => {}),
     addMessage: vi.fn(),
     setScene: vi.fn(),
+    log: vi.fn(() => []),
+    addLog: vi.fn(),
     idle: vi.fn(async () => {})
   } satisfies ConversationSession
 }
@@ -22,11 +24,12 @@ function fakeSession() {
 function setup(running = false) {
   const session = fakeSession()
   const run = vi.fn()
-  const state = { running }
+  const state = { running, clock: 0 }
   const controls = createConversationControls({
     session,
     isRunning: () => state.running,
-    run
+    run,
+    now: () => state.clock
   })
   return { session, run, state, controls }
 }
@@ -152,5 +155,75 @@ describe('recordAgentEvent', () => {
     recordAgentEvent(session, event)
     expect(session.addMessage).not.toHaveBeenCalled()
     expect(session.setScene).not.toHaveBeenCalled()
+  })
+})
+
+describe('conversation controls writing the action log', () => {
+  const add: AgentEvent = {
+    type: 'tool',
+    name: 'mcp__scene__add_primitive',
+    target: 'Crate',
+    shape: 'box',
+    toolUseId: 'toolu_1'
+  }
+
+  function started() {
+    const ready = setup()
+    ready.controls.sendPrompt('add a crate')
+    ready.controls.record({ type: 'status', status: 'running' })
+    return ready
+  }
+
+  it('logs each tool call with its time in the run, without its tool_use id', () => {
+    const { session, state, controls } = started()
+    state.clock = 120
+    controls.record(add)
+    state.clock = 450
+    controls.record({ type: 'tool', name: 'mcp__scene__render_view', angle: 'top' })
+    controls.record({ type: 'status', status: 'done' })
+    expect(session.addLog.mock.calls).toEqual([
+      [
+        {
+          kind: 'tool',
+          runMs: 120,
+          name: 'mcp__scene__add_primitive',
+          target: 'Crate',
+          shape: 'box'
+        }
+      ],
+      [{ kind: 'tool', runMs: 450, name: 'mcp__scene__render_view', angle: 'top' }]
+    ])
+  })
+
+  it('logs a stopped run with its time', () => {
+    const { session, state, controls } = started()
+    state.clock = 900
+    controls.record({ type: 'status', status: 'stopped' })
+    expect(session.addLog).toHaveBeenCalledExactlyOnceWith({ kind: 'stopped', runMs: 900 })
+  })
+
+  it('logs a failed run with its last error as the reason', () => {
+    const { session, state, controls } = started()
+    controls.record({ type: 'error', message: 'Rate limited' })
+    controls.record({ type: 'error', message: 'Login expired' })
+    state.clock = 70
+    controls.record({ type: 'status', status: 'error' })
+    expect(session.addLog).toHaveBeenCalledExactlyOnceWith({
+      kind: 'failed',
+      runMs: 70,
+      reason: 'Login expired'
+    })
+  })
+
+  it('logs nothing before a run is running or for another conversation', () => {
+    const { session, controls } = setup()
+    controls.sendPrompt('add a crate')
+    controls.record(add)
+    controls.record({ type: 'status', status: 'running' })
+    session.current.mockReturnValue({ id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d' } as ReturnType<
+      ConversationSession['current']
+    >)
+    controls.record(add)
+    expect(session.addLog).not.toHaveBeenCalled()
   })
 })
