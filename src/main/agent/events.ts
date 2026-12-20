@@ -1,7 +1,7 @@
 // Turns Agent SDK messages into app events (task 5.1): one SDK message in, the events it means out.
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
+import { type AgentEvent, type LimitWindow, SDK_TEXT_LENGTH, TARGET_LENGTH } from '../../shared/ipc'
 import {
   type BooleanOperation,
   booleanOperations,
@@ -48,6 +48,80 @@ export function angleOf(input: unknown): ViewAngle | undefined {
 
 const RENDER_VIEW = 'mcp__scene__render_view'
 
+type TaskEvent = Extract<AgentEvent, { type: 'task' }>
+type TaskStatus = TaskEvent['status']
+
+/** SDK text cut to what an event may carry. */
+const cap = (text: string) => text.slice(0, SDK_TEXT_LENGTH)
+
+/** The task event's optional text fields, left out when empty. */
+function texts(fields: Partial<Record<'description' | 'summary' | 'error' | 'toolUseId', string>>) {
+  return Object.fromEntries(
+    Object.entries(fields)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '')
+      .map(([key, value]) => [key, key === 'toolUseId' ? value : cap(value)])
+  )
+}
+
+// task_updated statuses; paused and unknown ones give no event.
+const UPDATED_STATUS: Record<string, TaskStatus> = {
+  pending: 'running',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+  killed: 'stopped'
+}
+
+/** A subagent's task_* message as a task event; ambient (housekeeping) tasks give none. */
+function taskEvent(message: SDKMessage): TaskEvent | undefined {
+  if (message.type !== 'system') return undefined
+  const task = (taskId: string, status: TaskStatus, rest: Parameters<typeof texts>[0]) =>
+    ({ type: 'task', taskId, status, ...texts(rest) }) as TaskEvent
+  switch (message.subtype) {
+    case 'task_started':
+      if (message.ambient || message.skip_transcript) return undefined
+      return task(message.task_id, 'running', {
+        description: message.description,
+        toolUseId: message.tool_use_id
+      })
+    case 'task_progress':
+      return task(message.task_id, 'running', {
+        description: message.description,
+        summary: message.summary,
+        toolUseId: message.tool_use_id
+      })
+    case 'task_updated': {
+      const status = message.patch.status && UPDATED_STATUS[message.patch.status]
+      return status ? task(message.task_id, status, { error: message.patch.error }) : undefined
+    }
+    case 'task_notification':
+      if (message.ambient || message.skip_transcript) return undefined
+      return task(message.task_id, message.status, {
+        summary: message.summary,
+        toolUseId: message.tool_use_id
+      })
+    default:
+      return undefined
+  }
+}
+
+/** One window of `unifiedWindows`, which the SDK sends but does not type (spike 1.1). */
+function windowOf(raw: unknown): LimitWindow | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const { utilization, resetsAt } = raw as { utilization?: unknown; resetsAt?: unknown }
+  if (typeof utilization !== 'number' || utilization < 0) return undefined
+  return { utilization, ...(typeof resetsAt === 'number' ? { resetsAt } : {}) }
+}
+
+/** The text of a tool_result's content: a string or text blocks. */
+function resultText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .map((block) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
+    .join('')
+}
+
 /** Events for one SDK message; `failed` marks a result that ended the run with an error. */
 export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean } {
   if (message.type === 'assistant') {
@@ -73,14 +147,50 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
     }
     return { events, failed: false }
   }
+  if (message.type === 'user') {
+    const { content } = message.message
+    if (!Array.isArray(content)) return { events: [], failed: false }
+    const events: AgentEvent[] = []
+    for (const block of content) {
+      if (block.type !== 'tool_result' || !block.tool_use_id) continue
+      const isError = block.is_error === true
+      events.push({
+        type: 'toolResult',
+        toolUseId: block.tool_use_id,
+        isError,
+        ...(isError ? { message: cap(resultText(block.content)) } : {})
+      })
+    }
+    return { events, failed: false }
+  }
+  if (message.type === 'rate_limit_event') {
+    const info = message.rate_limit_info
+    const windows = (info as { unifiedWindows?: Record<string, unknown> }).unifiedWindows
+    const fiveHour = windowOf(windows?.five_hour)
+    const sevenDay = windowOf(windows?.seven_day)
+    const event: AgentEvent = {
+      type: 'limit',
+      status: info.status,
+      ...(info.resetsAt !== undefined ? { resetsAt: info.resetsAt } : {}),
+      ...(fiveHour ? { fiveHour } : {}),
+      ...(sevenDay ? { sevenDay } : {})
+    }
+    return { events: [event], failed: false }
+  }
   if (message.type === 'result') {
+    const usage: AgentEvent = {
+      type: 'usage',
+      costUsd: Math.max(0, message.total_cost_usd),
+      durationMs: Math.max(0, Math.round(message.duration_ms))
+    }
     const failed = message.is_error || message.subtype !== 'success'
-    if (!failed) return { events: [], failed }
+    if (!failed) return { events: [usage], failed }
     const text = message.subtype === 'success' ? message.result : message.errors.join('\n')
     return {
-      events: [{ type: 'error', message: text || `Agent run failed: ${message.subtype}` }],
+      events: [usage, { type: 'error', message: text || `Agent run failed: ${message.subtype}` }],
       failed
     }
   }
-  return { events: [], failed: false }
+  const task = taskEvent(message)
+  return { events: task ? [task] : [], failed: false }
 }

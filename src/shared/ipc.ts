@@ -56,6 +56,15 @@ export const viewRenderReplySchema = z.union([
 
 export { TARGET_LENGTH }
 
+/** Longest text from the SDK (refusal, task description or summary) an event carries. */
+export const SDK_TEXT_LENGTH = 500
+
+const limitWindowSchema = z.strictObject({
+  utilization: z.number().nonnegative(),
+  resetsAt: z.number().optional()
+})
+export type LimitWindow = z.infer<typeof limitWindowSchema>
+
 export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', 'error'])
 
 export const agentEventSchema = z.discriminatedUnion('type', [
@@ -82,6 +91,40 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     type: z.literal('snapshot'),
     toolUseId: toolUseIdSchema,
     png: z.string().min(1)
+  }),
+  /** What a tool call returned (5.1): `message` is the refusal text, only when it was refused. */
+  z.strictObject({
+    type: z.literal('toolResult'),
+    toolUseId: toolUseIdSchema,
+    isError: z.boolean(),
+    message: z.string().max(SDK_TEXT_LENGTH).optional()
+  }),
+  /**
+   * A subagent task (5.1) from the SDK's task_* messages; the same `taskId` across its life, and
+   * `toolUseId` of the Agent call that started it.
+   */
+  z.strictObject({
+    type: z.literal('task'),
+    taskId: toolUseIdSchema,
+    status: z.enum(['running', 'completed', 'failed', 'stopped']),
+    description: z.string().max(SDK_TEXT_LENGTH).optional(),
+    summary: z.string().max(SDK_TEXT_LENGTH).optional(),
+    error: z.string().max(SDK_TEXT_LENGTH).optional(),
+    toolUseId: toolUseIdSchema.optional()
+  }),
+  /** Subscription limits (5.1): `utilization` is a share (1 = the whole window), `resetsAt` unix seconds. */
+  z.strictObject({
+    type: z.literal('limit'),
+    status: z.enum(['allowed', 'allowed_warning', 'rejected']),
+    resetsAt: z.number().optional(),
+    fiveHour: limitWindowSchema.optional(),
+    sevenDay: limitWindowSchema.optional()
+  }),
+  /** What a finished run cost (an SDK estimate, not a bill) and how long it took (5.1). */
+  z.strictObject({
+    type: z.literal('usage'),
+    costUsd: z.number().nonnegative(),
+    durationMs: z.number().int().nonnegative()
   }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),

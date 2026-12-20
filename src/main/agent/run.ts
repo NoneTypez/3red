@@ -63,7 +63,7 @@ export function createAgentRunner({
         if (message.type === 'result' && !stopping) finished = true
         const { events, failed } = toEvents(message)
         // An interrupted run ends with an error result; that is the stop, not a failure.
-        for (const event of events) if (!(stopping && failed)) emit(event)
+        for (const event of events) if (!(stopping && failed && event.type === 'error')) emit(event)
         if (failed) status = 'error'
       }
     } catch (error) {
