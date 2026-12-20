@@ -1,5 +1,9 @@
 import { createStore } from 'zustand/vanilla'
-import type { ConversationSummary } from '../../../shared/conversation'
+import type {
+  ConversationMessage,
+  ConversationSummary,
+  LogEntry
+} from '../../../shared/conversation'
 import type { AgentEvent, AgentStatus } from '../../../shared/ipc'
 import {
   type BooleanOperation,
@@ -8,6 +12,35 @@ import {
   type SceneDocument
 } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
+
+/**
+ * The feed of an opened conversation (4.9): its messages, with each action log entry placed after
+ * the message it followed (entries past the last message go last), in file order. Without ids.
+ */
+function feedOf(
+  messages: readonly ConversationMessage[],
+  log: readonly LogEntry[]
+): Omit<FeedLine, 'id'>[] {
+  const logLine = (entry: LogEntry): Omit<FeedLine, 'id'> => {
+    if (entry.kind === 'stopped') return { kind: 'stopped', text: '', runMs: entry.runMs }
+    if (entry.kind === 'failed') return { kind: 'failed', text: entry.reason, runMs: entry.runMs }
+    const { kind: _, after: __, name, ...call } = entry
+    return { kind: 'tool', text: name, ...call }
+  }
+  // Message i sorts at i; an entry after n messages sorts just before message n. sort() is stable.
+  return [
+    ...messages.map((message, index) => ({
+      place: index,
+      line: { kind: message.role === 'user' ? 'user' : 'text', text: message.text } as const
+    })),
+    ...log.map((entry) => ({
+      place: Math.min(entry.after, messages.length) - 0.5,
+      line: logLine(entry)
+    }))
+  ]
+    .sort((a, b) => a.place - b.place)
+    .map(({ line }) => line)
+}
 
 /** One line of the activity feed. */
 export interface FeedLine {
@@ -226,11 +259,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             earlySnapshots.clear()
             set({
               conversationId: event.id,
-              lines: event.messages.map((message) => ({
-                id: nextId++,
-                kind: message.role === 'user' ? 'user' : 'text',
-                text: message.text
-              }))
+              lines: feedOf(event.messages, event.log).map((line) => ({ ...line, id: nextId++ }))
             })
             return
           case 'conversations':
