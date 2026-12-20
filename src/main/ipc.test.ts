@@ -7,6 +7,7 @@ import {
   isAppUrl,
   registerAgentIpc,
   sendAgentEvent,
+  sendViewRequest,
   syncAgentState
 } from './ipc'
 
@@ -33,13 +34,14 @@ function setup(senderFrame: unknown = appFrame) {
     newConversation: vi.fn(),
     openConversation: vi.fn()
   }
-  registerAgentIpc(ipcMain, agent, APP_URL)
+  const onViewRendered = vi.fn()
+  registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
   const call = (channel: string, payload?: unknown) => {
     const handler = handlers.get(channel)
     if (!handler) throw new Error(`No handler for ${channel}`)
     return handler({ senderFrame }, payload)
   }
-  return { agent, call }
+  return { agent, call, onViewRendered }
 }
 
 describe('registerAgentIpc', () => {
@@ -99,6 +101,52 @@ describe('registerAgentIpc sender check', () => {
     expect(agent.stop).not.toHaveBeenCalled()
     expect(agent.newConversation).not.toHaveBeenCalled()
     expect(agent.openConversation).not.toHaveBeenCalled()
+  })
+
+  it('rejects a snapshot reply from another page before it reaches main', async () => {
+    const { call, onViewRendered } = setup({ url: 'https://example.com/', parent: null })
+    await expect(call(IPC.viewRendered, { requestId: 'x', png: 'y' })).rejects.toThrow(/sender/)
+    expect(onViewRendered).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerAgentIpc snapshot reply', () => {
+  it('hands the app page reply to main as it came', async () => {
+    const { call, onViewRendered } = setup()
+    const reply = { requestId: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d', png: 'iVBORw0KGgo=' }
+    await call(IPC.viewRendered, reply)
+    expect(onViewRendered).toHaveBeenCalledWith(reply)
+  })
+})
+
+describe('sendViewRequest', () => {
+  const request = {
+    requestId: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
+    angle: 'front' as const,
+    document: { objects: [] }
+  }
+  function fakeWindow(url: string, destroyed = false) {
+    return {
+      isDestroyed: () => destroyed,
+      webContents: { mainFrame: { url, parent: null }, send: vi.fn() }
+    }
+  }
+
+  it('asks only the first live window showing the app page', () => {
+    const closed = fakeWindow(APP_URL, true)
+    const other = fakeWindow('https://example.com/')
+    const first = fakeWindow(APP_URL)
+    const second = fakeWindow(APP_URL)
+    expect(sendViewRequest([closed, other, first, second], APP_URL, request)).toBe(true)
+    expect(first.webContents.send).toHaveBeenCalledWith(IPC.viewRender, request)
+    expect(second.webContents.send).not.toHaveBeenCalled()
+    expect(closed.webContents.send).not.toHaveBeenCalled()
+    expect(other.webContents.send).not.toHaveBeenCalled()
+  })
+
+  it('returns false when no window shows the app page', () => {
+    expect(sendViewRequest([fakeWindow('https://example.com/')], APP_URL, request)).toBe(false)
+    expect(sendViewRequest([], APP_URL, request)).toBe(false)
   })
 })
 
