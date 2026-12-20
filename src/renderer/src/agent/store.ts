@@ -1,7 +1,12 @@
 import { createStore } from 'zustand/vanilla'
 import type { ConversationSummary } from '../../../shared/conversation'
 import type { AgentEvent, AgentStatus } from '../../../shared/ipc'
-import { emptyScene, type PrimitiveKind, type SceneDocument } from '../../../shared/scene'
+import {
+  type BooleanOperation,
+  emptyScene,
+  type PrimitiveKind,
+  type SceneDocument
+} from '../../../shared/scene'
 
 /** One line of the activity feed. */
 export interface FeedLine {
@@ -22,6 +27,8 @@ export interface FeedLine {
   target?: string
   /** `tool`: the primitive the call adds, when it adds one. */
   shape?: PrimitiveKind
+  /** `tool`: the boolean operation the call runs, when it runs one (4.5). */
+  operation?: BooleanOperation
 }
 
 export interface AgentState {
@@ -68,7 +75,12 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
     const addLine = (
       kind: FeedLine['kind'],
       text: string,
-      extra: { runMs?: number; target?: string; shape?: PrimitiveKind } = {}
+      extra: {
+        runMs?: number
+        target?: string
+        shape?: PrimitiveKind
+        operation?: BooleanOperation
+      } = {}
     ) =>
       set((state) => ({
         lines: [
@@ -79,7 +91,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             text,
             ...(extra.runMs === undefined ? {} : { runMs: extra.runMs }),
             ...(extra.target === undefined ? {} : { target: extra.target }),
-            ...(extra.shape === undefined ? {} : { shape: extra.shape })
+            ...(extra.shape === undefined ? {} : { shape: extra.shape }),
+            ...(extra.operation === undefined ? {} : { operation: extra.operation })
           }
         ]
       }))
@@ -147,7 +160,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             addLine('tool', event.name, {
               runMs: sinceStart(),
               target: event.target,
-              shape: event.shape
+              shape: event.shape,
+              operation: event.operation
             })
             return
           case 'error':

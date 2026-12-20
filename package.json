@@ -40,6 +40,8 @@
     "i18next": "27.2.13",
     "react-markdown": "10.1.0",
     "tailwindcss": "4.3.5",
+    "three-bvh-csg": "0.0.19",
+    "three-mesh-bvh": "0.10.1",
     "typescript": "7.0.2",
     "vite": "8.4.4",
     "vitest": "5.1.2",

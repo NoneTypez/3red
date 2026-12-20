@@ -361,7 +361,8 @@ describe('the scene server', () => {
       tools.setMaterial,
       tools.group,
       tools.ungroup,
-      tools.setParent
+      tools.setParent,
+      tools.boolean
     ].map((t) => `mcp__${SCENE_SERVER}__${t.name}`)
     expect(names).toEqual(SCENE_TOOL_NAMES)
   })
@@ -681,5 +682,315 @@ describe('hierarchy in the other tools', () => {
     const { tools } = setup()
     expect(tools.transformObject.description).toContain('relative to its parent')
     expect(tools.listObjects.description).toContain('relative to the parent')
+  })
+})
+
+describe('boolean', () => {
+  async function crateAndRod(
+    position: [number, number, number],
+    geometry: Args['geometry'] = { kind: 'cylinder', radius: 0.2, height: 3 }
+  ) {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(box, undefined)
+    await tools.addPrimitive.handler({ ...box, name: 'Rod', geometry, position }, undefined)
+    events.length = 0
+    return { tools, events }
+  }
+
+  it('cuts the tool out of the target, removes the tool and lists the recipe', async () => {
+    const { tools, events } = await crateAndRod([0, 1, 0])
+    const result = await tools.boolean.handler(
+      { name: 'crate', tool: 'rod', operation: 'subtract' },
+      undefined
+    )
+    expect(result.isError).toBeUndefined()
+    expect(textOf(result)).toBe('Cut "Rod" out of "Crate".')
+    expect(tools.scene().objects.map((o) => o.name)).toEqual(['Crate'])
+    expect(events).toHaveLength(1)
+    const [listed] = JSON.parse(textOf(await tools.listObjects.handler({}, undefined)) ?? '[]')
+    expect(listed.geometry).toMatchObject({
+      kind: 'boolean',
+      base: { kind: 'box' },
+      steps: [{ operation: 'subtract', geometry: { kind: 'cylinder', segments: 12 } }]
+    })
+  })
+
+  it.each([
+    [
+      'an empty intersection',
+      [5, 1, 0],
+      undefined,
+      'intersect',
+      '"Crate" and "Rod" do not overlap, so their intersection is empty. Nothing changed.'
+    ],
+    [
+      'a cut that leaves nothing',
+      [0, 1, 0],
+      { kind: 'box', width: 3, height: 3, depth: 3 },
+      'subtract',
+      '"Rod" covers all of "Crate": cutting it out would leave nothing. Nothing changed.'
+    ],
+    [
+      'a cut by a tool that does not touch',
+      [5, 1, 0],
+      undefined,
+      'subtract',
+      '"Rod" does not reach into "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'a union with a tool inside',
+      [0, 1, 0],
+      { kind: 'sphere', radius: 0.2 },
+      'union',
+      '"Rod" is entirely inside "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'an intersection with a target inside',
+      [0, 1, 0],
+      { kind: 'box', width: 3, height: 3, depth: 3 },
+      'intersect',
+      '"Crate" is entirely inside "Rod", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ]
+  ] as const)(
+    'refuses %s and changes nothing',
+    async (_, position, geometry, operation, message) => {
+      const { tools, events } = await crateAndRod([...position], geometry)
+      const result = await tools.boolean.handler(
+        { name: 'Crate', tool: 'Rod', operation },
+        undefined
+      )
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(message)
+      expect(tools.scene().objects).toHaveLength(2)
+      expect(events).toEqual([])
+    }
+  )
+
+  it('refuses a cut by a tool that only touches a face', async () => {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Plate', geometry: { kind: 'box', width: 10, height: 0.1, depth: 10 } },
+      undefined
+    )
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Cutter',
+        geometry: { kind: 'box', width: 4, height: 2, depth: 4 },
+        position: [1.3, 1.1, 2.7],
+        rotation: [0, 0.7, 0]
+      },
+      undefined
+    )
+    events.length = 0
+    const result = await tools.boolean.handler(
+      { name: 'Plate', tool: 'Cutter', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(result)).toBe(
+      '"Cutter" does not reach into "Plate", so this would change nothing. Move "Cutter" first. Nothing changed.'
+    )
+    expect(tools.scene().objects).toHaveLength(2)
+    expect(events).toEqual([])
+  })
+
+  it.each([
+    ['top', [0, 20.25, 0]],
+    ['side', [10.25, 10, 0]]
+  ] as const)(
+    'refuses a small cutter touching the %s face of a large block',
+    async (_, position) => {
+      const { tools, events } = setup()
+      await tools.addPrimitive.handler(
+        { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },
+        undefined
+      )
+      await tools.addPrimitive.handler(
+        {
+          ...box,
+          name: 'Nub',
+          geometry: { kind: 'box', width: 0.5, height: 0.5, depth: 0.5 },
+          position: [...position]
+        },
+        undefined
+      )
+      events.length = 0
+      const result = await tools.boolean.handler(
+        { name: 'Block', tool: 'Nub', operation: 'subtract' },
+        undefined
+      )
+      expect(textOf(result)).toBe(
+        '"Nub" does not reach into "Block", so this would change nothing. Move "Nub" first. Nothing changed.'
+      )
+      expect(events).toEqual([])
+    }
+  )
+
+  it.each([
+    [
+      'subtract',
+      '"Ring" does not reach into "Block", so this would change nothing. Move "Ring" first. Nothing changed.'
+    ],
+    [
+      'intersect',
+      '"Block" and "Ring" do not overlap, so their intersection is empty. Nothing changed.'
+    ]
+  ] as const)('refuses to %s a ring lying on top of a large block', async (operation, message) => {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },
+      undefined
+    )
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Ring',
+        geometry: { kind: 'torus', radius: 1, tube: 0.2 },
+        position: [0, 20.2, 0],
+        rotation: [Math.PI / 2, 0, 0]
+      },
+      undefined
+    )
+    events.length = 0
+    const result = await tools.boolean.handler(
+      { name: 'Block', tool: 'Ring', operation },
+      undefined
+    )
+    expect(textOf(result)).toBe(message)
+    expect(tools.scene().objects).toHaveLength(2)
+    expect(events).toEqual([])
+  })
+
+  it.each([
+    [
+      'subtract',
+      '"Rod" does not reach into "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'intersect',
+      '"Crate" and "Rod" do not overlap, so their intersection is empty. Nothing changed.'
+    ]
+  ] as const)('refuses to %s a tool that fills a hole cut before', async (operation, message) => {
+    // The second rod's faces coincide with the hole's walls: the CSG part is an open shell.
+    const { tools, events } = await crateAndRod([0, 1, 0])
+    await tools.boolean.handler({ name: 'Crate', tool: 'Rod', operation: 'subtract' }, undefined)
+    const cut = tools.scene().objects[0]
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Rod',
+        geometry: { kind: 'cylinder', radius: 0.2, height: 3 },
+        position: [0, 1, 0]
+      },
+      undefined
+    )
+    events.length = 0
+    const result = await tools.boolean.handler({ name: 'Crate', tool: 'Rod', operation }, undefined)
+    expect(textOf(result)).toBe(message)
+    expect(tools.scene().objects[0]).toEqual(cut)
+    expect(events).toEqual([])
+  })
+
+  it.each([
+    [
+      'union',
+      '"Rod" is entirely inside "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'subtract',
+      '"Rod" covers all of "Crate": cutting it out would leave nothing. Nothing changed.'
+    ],
+    [
+      'intersect',
+      '"Crate" is entirely inside "Rod", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ]
+  ] as const)(
+    'refuses to %s a tool the same as the target in the same place',
+    async (operation, message) => {
+      const { tools, events } = await crateAndRod([0, 1, 0], {
+        kind: 'box',
+        width: 1,
+        height: 2,
+        depth: 1
+      })
+      const result = await tools.boolean.handler(
+        { name: 'Crate', tool: 'Rod', operation },
+        undefined
+      )
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(message)
+      expect(events).toEqual([])
+    }
+  )
+
+  it('keeps a small cut in a small target scaled up', async () => {
+    const { tools } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Block', geometry: { kind: 'box', width: 0.2, height: 0.2, depth: 0.2 } },
+      undefined
+    )
+    await tools.transformObject.handler(
+      { name: 'Block', position: [0, 10, 0], rotation: undefined, scale: [100, 100, 100] },
+      undefined
+    )
+    // The block's top is at 20; the pin dips 0.0003 into it.
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Pin',
+        geometry: { kind: 'cylinder', radius: 0.02, height: 1 },
+        position: [0, 20.4997, 0]
+      },
+      undefined
+    )
+    const result = await tools.boolean.handler(
+      { name: 'Block', tool: 'Pin', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(result)).toBe('Cut "Pin" out of "Block".')
+  })
+
+  it('keeps a graze and a small cut in a large target', async () => {
+    // The 1 x 2 x 1 crate rests on the grid (top at 2); the cutter dips 0.0001 into it.
+    const graze = await crateAndRod([0, 3.4999, 0], { kind: 'box', width: 2, height: 3, depth: 2 })
+    const grazed = await graze.tools.boolean.handler(
+      { name: 'Crate', tool: 'Rod', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(grazed)).toBe('Cut "Rod" out of "Crate".')
+
+    const { tools } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },
+      undefined
+    )
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Pin',
+        geometry: { kind: 'cylinder', radius: 0.02, height: 1 },
+        position: [0, 20, 0]
+      },
+      undefined
+    )
+    const result = await tools.boolean.handler(
+      { name: 'Block', tool: 'Pin', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(result)).toBe('Cut "Pin" out of "Block".')
+  })
+
+  it('passes on the scene error for an unknown or unfit object', async () => {
+    const { tools } = await crateAndRod([0, 1, 0])
+    const unknown = await tools.boolean.handler(
+      { name: 'Crate', tool: 'Nope', operation: 'union' },
+      undefined
+    )
+    expect(textOf(unknown)).toBe('No object named "Nope". Call list_objects to see the scene.')
+    const self = await tools.boolean.handler(
+      { name: 'Crate', tool: 'crate', operation: 'union' },
+      undefined
+    )
+    expect(textOf(self)).toBe('"Crate" cannot be cut or joined with itself.')
   })
 })

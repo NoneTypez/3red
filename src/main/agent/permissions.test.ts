@@ -17,7 +17,8 @@ describe('sceneToolsOnly', () => {
       'mcp__scene__set_material',
       'mcp__scene__group',
       'mcp__scene__ungroup',
-      'mcp__scene__set_parent'
+      'mcp__scene__set_parent',
+      'mcp__scene__boolean'
     ])
     for (const name of SCENE_TOOL_NAMES) {
       expect((await sceneToolsOnly(name, {}, context))?.behavior).toBe('allow')

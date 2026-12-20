@@ -1,7 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
-import { createAgentRunner, type StartRun, shapeOf, targetOf } from './run'
+import { createAgentRunner, operationOf, type StartRun, shapeOf, targetOf } from './run'
 import type { RunQuery } from './stream'
 
 const assistant = (content: unknown[]) =>
@@ -84,6 +84,14 @@ describe('createAgentRunner', () => {
     [{ geometry: { kind: 'plane' } }, 'plane']
   ])('takes the added shape from its input geometry: %o', (input, shape) => {
     expect(shapeOf(input)).toBe(shape)
+  })
+
+  it.each([
+    [undefined, undefined],
+    [{ operation: 'xor' }, undefined],
+    [{ operation: 'subtract' }, 'subtract']
+  ])('takes the boolean operation from its input: %o', (input, operation) => {
+    expect(operationOf(input)).toBe(operation)
   })
 
   it('reports a failed result as an error', async () => {

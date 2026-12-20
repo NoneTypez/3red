@@ -70,7 +70,12 @@
       "list": "list objects",
       "group": "group",
       "ungroup": "ungroup",
-      "setParent": "set parent"
+      "setParent": "set parent",
+      "boolean": {
+        "union": "union",
+        "subtract": "subtract from",
+        "intersect": "intersect"
+      }
     },
     "ask": "ask, question in the chat",
     "stopped": "stopped by you",

@@ -6,7 +6,8 @@ export type ToolIconName = 'box' | 'paint' | 'move'
 /**
  * Scene tools with a dictionary action (`feed.tools.*`) and, when mockup B draws one, an icon.
  * add_primitive names its shape: `feed.tools.add.<shape>`. remove_object, list_objects (4.2) and the
- * hierarchy tools (4.4) have no mockup icon: their rows keep an empty icon column.
+ * hierarchy tools (4.4) have no mockup icon: their rows keep an empty icon column. boolean (4.5) names
+ * its operation, `feed.tools.boolean.<operation>`, and has no icon either.
  */
 export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconName }>> = {
   mcp__scene__add_primitive: { key: 'add', icon: 'box' },
@@ -16,7 +17,8 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__list_objects: { key: 'list' },
   mcp__scene__group: { key: 'group' },
   mcp__scene__ungroup: { key: 'ungroup' },
-  mcp__scene__set_parent: { key: 'setParent' }
+  mcp__scene__set_parent: { key: 'setParent' },
+  mcp__scene__boolean: { key: 'boolean' }
 }
 
 /** The dictionary key under `feed.tools` for a tool line, or null when it has none. */
@@ -24,6 +26,9 @@ function actionKey(line: FeedLine): string | null {
   const tool = Object.hasOwn(sceneTools, line.text) ? sceneTools[line.text] : undefined
   if (!tool) return null
   const { key } = tool
+  if (key === 'boolean') {
+    return line.operation === undefined ? null : `boolean.${line.operation}`
+  }
   if (key !== 'add') return key
   return line.shape === undefined ? null : `add.${line.shape}`
 }

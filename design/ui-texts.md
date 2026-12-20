@@ -65,6 +65,9 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.group` | Action in a feed row (`group`; approved in 4.4, no mockup icon) | all but idle | — |
 | `feed.tools.ungroup` | Action in a feed row (`ungroup`; approved in 4.4, no mockup icon) | all but idle | — |
 | `feed.tools.setParent` | Action in a feed row (`set_parent`; approved in 4.4, no mockup icon) | all but idle | — |
+| `feed.tools.boolean.union` | Action in a feed row (`boolean`, union; approved in 4.5, no mockup icon) | all but idle | — |
+| `feed.tools.boolean.subtract` | Action in a feed row (`boolean`, subtract; approved in 4.5, no mockup icon) | all but idle | — |
+| `feed.tools.boolean.intersect` | Action in a feed row (`boolean`, intersect; approved in 4.5, no mockup icon) | all but idle | — |
 | `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |
 | `feed.stopped` | Feed row: the owner stopped the run | stopped | 286 |
 | `feed.error` | Feed row: a scene tool failed (not used until tool failures are reported) | error | 287 |

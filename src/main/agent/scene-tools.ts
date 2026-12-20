@@ -1,12 +1,15 @@
-// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3; group, ungroup and set_parent since 4.4), served in-process through the Agent SDK's MCP transport.
+// The agent's scene tools (task 1.6; add_primitive since 4.1; transform, remove and list since 4.2; set_material since 4.3; group, ungroup and set_parent since 4.4; boolean since 4.5), served in-process through the Agent SDK's MCP transport.
 // A tool call turns into a SceneAction, goes through the reducer and is announced as a scene event.
 
 import { randomUUID } from 'node:crypto'
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
+import { booleanParts } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
 import {
   applySceneAction,
+  type BooleanOperation,
+  booleanOperations,
   boxGeometrySchema,
   coneGeometrySchema,
   cylinderGeometrySchema,
@@ -16,11 +19,12 @@ import {
   DEFAULT_SEGMENTS,
   emptyScene,
   findObjectByName,
-  type Geometry,
   type GroupObject,
   isGroup,
+  type MeshObject,
   materialOf,
   meshObjectSchema,
+  type PrimitiveGeometry,
   planeGeometrySchema,
   primitiveKinds,
   restingHeight,
@@ -87,7 +91,7 @@ const toolGeometrySchema = z.discriminatedUnion('kind', [
 type ToolGeometry = z.infer<typeof toolGeometrySchema>
 
 /** The stored geometry: round shapes get the default segments when the agent gave none. */
-export function resolveGeometry(geometry: ToolGeometry): Geometry {
+export function resolveGeometry(geometry: ToolGeometry): PrimitiveGeometry {
   if (geometry.kind === 'box' || geometry.kind === 'plane') return geometry
   return { ...geometry, segments: geometry.segments ?? DEFAULT_SEGMENTS }
 }
@@ -156,6 +160,39 @@ function text(message: string) {
 
 function failure(message: string) {
   return { ...text(message), isError: true }
+}
+
+/**
+ * Why a boolean step is refused, if it is: nothing left, or nothing changed because the shapes are
+ * apart, only touch, or one holds the other (review, 4.5). The message tells the agent what to move.
+ */
+function booleanRefusal(
+  target: MeshObject,
+  next: MeshObject,
+  tool: string,
+  operation: BooleanOperation
+): string | undefined {
+  const step = next.geometry.kind === 'boolean' ? next.geometry.steps.at(-1) : undefined
+  if (!step) return undefined
+  const parts = booleanParts(target.geometry, step)
+  const name = `"${target.name}"`
+  const by = `"${tool}"`
+  const unchanged = (why: string) =>
+    `${why}, so this would change nothing. Move ${by} first. Nothing changed.`
+  switch (operation) {
+    case 'union':
+      return !parts.toolOutside ? unchanged(`${by} is entirely inside ${name}`) : undefined
+    case 'subtract':
+      if (!parts.overlap) return unchanged(`${by} does not reach into ${name}`)
+      return !parts.targetOutside
+        ? `${by} covers all of ${name}: cutting it out would leave nothing. Nothing changed.`
+        : undefined
+    case 'intersect':
+      if (!parts.overlap) {
+        return `${name} and ${by} do not overlap, so their intersection is empty. Nothing changed.`
+      }
+      return !parts.targetOutside ? unchanged(`${name} is entirely inside ${by}`) : undefined
+  }
 }
 
 export function createSceneTools({
@@ -419,6 +456,51 @@ export function createSceneTools({
     }
   )
 
+  const booleanTool = tool(
+    'boolean',
+    'Cut or join two objects: union adds the tool object to the target, subtract cuts it out of the target, intersect keeps only where they overlap. ' +
+      'The target keeps its name, material, place and parent; the tool object is used up and removed. ' +
+      'Both must be single objects with volume (not groups or planes) and must overlap where you want the change. ' +
+      'The result is kept as a recipe: list_objects shows the base shape and each step.',
+    {
+      name: nameField.describe('Name of the target object, which keeps the result'),
+      tool: nameField.describe('Name of the tool object, removed afterwards'),
+      operation: z
+        .enum(booleanOperations)
+        .describe('union = add the tool, subtract = cut the tool out, intersect = keep the overlap')
+    },
+    async (args) => {
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      const used = named(args.tool)
+      if (typeof used === 'string') return failure(used)
+      const action: SceneAction = {
+        type: 'boolean',
+        id: target.id,
+        tool: used.id,
+        operation: args.operation
+      }
+      // Check the step before committing: main builds only the three CSG parts of target and tool,
+      // because three-bvh-csg can return nothing, change nothing or fail (risk, 4.5).
+      try {
+        const next = applySceneAction(doc, action).objects.find((o) => o.id === target.id)
+        if (next && !isGroup(next) && !isGroup(target)) {
+          const refused = booleanRefusal(target, next, used.name, args.operation)
+          if (refused) return failure(refused)
+        }
+      } catch (error) {
+        if (error instanceof SceneActionError) return failure(error.message)
+        console.error('3red: boolean failed', error)
+        return failure('The boolean operation failed on these shapes. Nothing changed.')
+      }
+      const error = commit(action)
+      if (error) return failure(error)
+      const verb = { union: 'Joined', subtract: 'Cut', intersect: 'Intersected' }[args.operation]
+      const preposition = { union: 'into', subtract: 'out of', intersect: 'with' }[args.operation]
+      return text(`${verb} "${used.name}" ${preposition} "${target.name}".`)
+    }
+  )
+
   const tools = [
     addPrimitive,
     transformObject,
@@ -427,7 +509,8 @@ export function createSceneTools({
     setMaterial,
     group,
     ungroup,
-    setParent
+    setParent,
+    booleanTool
   ]
   return {
     addPrimitive,
@@ -438,6 +521,7 @@ export function createSceneTools({
     group,
     ungroup,
     setParent,
+    boolean: booleanTool,
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }

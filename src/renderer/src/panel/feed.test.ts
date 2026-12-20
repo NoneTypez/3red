@@ -110,4 +110,17 @@ describe('feed rows', () => {
     // A run end after the tool: no current step.
     expect(current(0, [...lines, line(2, 'stopped')])).toEqual([false, false, false])
   })
+
+  it('names the boolean operation from the dictionary, without an icon (4.5)', () => {
+    const rows = feedRows(
+      [
+        line(0, 'tool', 'mcp__scene__boolean', { target: 'Crate', operation: 'subtract' }),
+        line(1, 'tool', 'mcp__scene__boolean', { target: 'Crate' })
+      ],
+      null
+    )
+    expect(rows[0]).toMatchObject({ action: 'boolean.subtract', target: 'Crate' })
+    expect(rows[0]).not.toHaveProperty('icon', expect.anything())
+    expect(rows[1]).toMatchObject({ action: null })
+  })
 })
