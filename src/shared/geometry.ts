@@ -2,18 +2,21 @@
 // draws with it, and main builds a boolean result once to refuse an empty or broken one.
 
 import {
+  Box3,
   BoxGeometry,
   type BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
   PlaneGeometry,
   SphereGeometry,
-  TorusGeometry
+  TorusGeometry,
+  Vector3
 } from 'three'
 import { ADDITION, Brush, Evaluator, INTERSECTION, SUBTRACTION } from 'three-bvh-csg'
 import {
   type BooleanGeometry,
   type BooleanOperation,
+  type BooleanStep,
   type Geometry,
   minorSegments,
   type PrimitiveGeometry
@@ -57,20 +60,31 @@ function buildPrimitive(geometry: PrimitiveGeometry): BufferGeometry {
   }
 }
 
+function evaluator(): Evaluator {
+  const made = new Evaluator()
+  made.attributes = ['position', 'normal']
+  made.useGroups = false
+  return made
+}
+
+/** The step's tool as a brush placed in the target's own space. */
+function toolBrush(step: Omit<BooleanStep, 'operation'>): Brush {
+  const tool = new Brush(build(step.geometry))
+  tool.position.set(...step.position)
+  tool.rotation.set(...step.rotation)
+  tool.scale.set(...step.scale)
+  tool.updateMatrixWorld()
+  return tool
+}
+
 /** Applies the recipe step by step with three-bvh-csg; every intermediate geometry is freed. */
 function buildBoolean(geometry: BooleanGeometry): BufferGeometry {
-  const evaluator = new Evaluator()
-  evaluator.attributes = ['position', 'normal']
-  evaluator.useGroups = false
+  const csg = evaluator()
   let result = new Brush(build(geometry.base))
   result.updateMatrixWorld()
   for (const step of geometry.steps) {
-    const tool = new Brush(build(step.geometry))
-    tool.position.set(...step.position)
-    tool.rotation.set(...step.rotation)
-    tool.scale.set(...step.scale)
-    tool.updateMatrixWorld()
-    const next = evaluator.evaluate(result, tool, csgOperations[step.operation])
+    const tool = toolBrush(step)
+    const next = csg.evaluate(result, tool, csgOperations[step.operation])
     result.geometry.dispose()
     tool.geometry.dispose()
     result = next
@@ -96,10 +110,82 @@ export function geometryKey(geometry: Geometry): string {
   return JSON.stringify(geometry)
 }
 
+/** Which of the three ways a target and a step's tool can combine hold any solid. */
+export interface BooleanParts {
+  /** Where both are: empty when they are apart or only touch. */
+  readonly overlap: boolean
+  /** The target outside the tool: empty when the tool covers it. */
+  readonly targetOutside: boolean
+  /** The tool outside the target: empty when the target holds it. */
+  readonly toolOutside: boolean
+}
+
 /**
- * Volume enclosed by a built closed geometry (sum of signed tetrahedra); the boolean tool compares
- * it before and after to tell a step that changes nothing (review, 4.5).
+ * Thinner than this share of the shapes' size counts as no solid: faces that only touch can leave
+ * slivers of float32 noise about 1e-7 thick, while a 0.0001 graze of a unit box is 1e-4 (review, 4.5).
  */
+const SLIVER = 1e-5
+
+/** Surface area of a built geometry. */
+function surfaceArea(geometry: BufferGeometry): number {
+  const position = geometry.getAttribute('position')
+  const index = geometry.index
+  const count = index ? index.count : position.count
+  const corner = (i: number) =>
+    new Vector3().fromBufferAttribute(position, index ? index.getX(i) : i)
+  let total = 0
+  for (let i = 0; i + 2 < count; i += 3) {
+    const a = corner(i)
+    total +=
+      corner(i + 1)
+        .sub(a)
+        .cross(corner(i + 2).sub(a))
+        .length() / 2
+  }
+  return total
+}
+
+/** Whether a CSG part is a solid rather than nothing or a sliver: its mean thickness 3V/A. */
+function isSolid(geometry: BufferGeometry, size: number): boolean {
+  if (triangleCount(geometry) === 0) return false
+  const area = surfaceArea(geometry)
+  return area > 0 && (3 * Math.abs(meshVolume(geometry))) / area > SLIVER * size
+}
+
+/**
+ * Measures a step before it is applied (review, 4.5), so a tool that is apart from the target,
+ * only touches it, holds it or sits inside it is told apart at any size.
+ */
+export function booleanParts(target: Geometry, step: Omit<BooleanStep, 'operation'>): BooleanParts {
+  const csg = evaluator()
+  const base = new Brush(build(target))
+  base.updateMatrixWorld()
+  const tool = toolBrush(step)
+  const bounds = new Box3().setFromObject(base).union(new Box3().setFromObject(tool))
+  const size = Math.max(
+    1,
+    ...bounds.min.toArray().map(Math.abs),
+    ...bounds.max.toArray().map(Math.abs)
+  )
+  const solid = (a: Brush, b: Brush, operation: number) => {
+    const result = csg.evaluate(a, b, operation)
+    const found = isSolid(result.geometry, size)
+    result.geometry.dispose()
+    return found
+  }
+  try {
+    return {
+      overlap: solid(base, tool, INTERSECTION),
+      targetOutside: solid(base, tool, SUBTRACTION),
+      toolOutside: solid(tool, base, SUBTRACTION)
+    }
+  } finally {
+    base.geometry.dispose()
+    tool.geometry.dispose()
+  }
+}
+
+/** Volume enclosed by a built closed geometry (sum of signed tetrahedra). */
 export function meshVolume(geometry: BufferGeometry): number {
   const position = geometry.getAttribute('position')
   const index = geometry.index

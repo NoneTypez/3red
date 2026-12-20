@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGeometry, triangleCount, meshVolume as volume } from './geometry'
+import { booleanParts, buildGeometry, triangleCount, meshVolume as volume } from './geometry'
 import type { BooleanGeometry, BooleanStep, Geometry } from './scene'
 
 const cube: Geometry = { kind: 'box', width: 1, height: 1, depth: 1 }
@@ -65,5 +65,41 @@ describe('boolean geometry (4.5)', () => {
   it('records the recipe it was built from', () => {
     const geometry = recipe(step('subtract'))
     expect(buildGeometry(geometry).userData.geometryKey).toBe(JSON.stringify(geometry))
+  })
+})
+
+describe('booleanParts (4.5)', () => {
+  const block: Geometry = { kind: 'box', width: 20, height: 20, depth: 20 }
+  const pin: Geometry = { kind: 'cylinder', radius: 0.005, height: 1, segments: 12 }
+  const placed = (geometry: Geometry, fields: Partial<BooleanStep> = {}) => ({
+    ...step('subtract', fields),
+    geometry
+  })
+
+  it('finds a real overlap however small', () => {
+    // A pin 0.01 across, sunk 0.0005 into the top of a block 20 across.
+    expect(booleanParts(block, placed(pin, { position: [0, 10.4995, 0] }))).toEqual({
+      overlap: true,
+      targetOutside: true,
+      toolOutside: true
+    })
+  })
+
+  it('counts faces that only touch as apart, also when turned', () => {
+    const plate: Geometry = { kind: 'box', width: 10, height: 0.1, depth: 10 }
+    const cutter: Geometry = { kind: 'box', width: 4, height: 2, depth: 4 }
+    expect(
+      booleanParts(plate, placed(cutter, { position: [1.3, 1.05, 2.7], rotation: [0, 0.7, 0] }))
+        .overlap
+    ).toBe(false)
+    const nub: Geometry = { kind: 'box', width: 0.5, height: 0.5, depth: 0.5 }
+    expect(booleanParts(block, placed(nub, { position: [10.25, 0, 0] })).overlap).toBe(false)
+    expect(booleanParts(block, placed(nub, { position: [30, 0, 0] })).overlap).toBe(false)
+  })
+
+  it('tells a tool inside the target and a tool covering it', () => {
+    expect(booleanParts(block, placed(pin)).toolOutside).toBe(false)
+    const big: Geometry = { kind: 'box', width: 30, height: 30, depth: 30 }
+    expect(booleanParts(block, placed(big)).targetOutside).toBe(false)
   })
 })

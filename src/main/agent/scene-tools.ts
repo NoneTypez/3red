@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { buildGeometry, meshVolume, triangleCount } from '../../shared/geometry'
+import { booleanParts } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
 import {
   applySceneAction,
@@ -163,17 +163,8 @@ function failure(message: string) {
 }
 
 /**
- * A step changes nothing when the volume moves by less than this share of the smaller shape (the
- * target, or the tool as placed in it). Faces that only touch still split triangles and leave
- * float32 noise of about 1e-9 of the target; a real graze or a thin pin removes far more than this
- * share of itself (review, 4.5).
- */
-const SAME_VOLUME = 1e-5
-
-/**
- * Why a boolean result is refused, if it is: nothing left, or nothing changed because the shapes
- * do not touch, only touch, or one holds the other (review, 4.5). The message tells the agent what
- * to move.
+ * Why a boolean step is refused, if it is: nothing left, or nothing changed because the shapes are
+ * apart, only touch, or one holds the other (review, 4.5). The message tells the agent what to move.
  */
 function booleanRefusal(
   target: MeshObject,
@@ -182,32 +173,26 @@ function booleanRefusal(
   operation: BooleanOperation
 ): string | undefined {
   const step = next.geometry.kind === 'boolean' ? next.geometry.steps.at(-1) : undefined
-  const before = buildGeometry(target.geometry)
-  const after = buildGeometry(next.geometry)
-  const used = step ? buildGeometry(step.geometry) : undefined
-  const empty = triangleCount(after) === 0
-  const [was, now] = [meshVolume(before), meshVolume(after)]
-  const toolVolume =
-    used && step ? Math.abs(meshVolume(used) * step.scale[0] * step.scale[1] * step.scale[2]) : 0
-  before.dispose()
-  after.dispose()
-  used?.dispose()
+  if (!step) return undefined
+  const parts = booleanParts(target.geometry, step)
   const name = `"${target.name}"`
   const by = `"${tool}"`
-  if (empty) {
-    return operation === 'subtract'
-      ? `${by} covers all of ${name}: cutting it out would leave nothing. Nothing changed.`
-      : `${name} and ${by} do not overlap, so their intersection is empty. Nothing changed.`
+  const unchanged = (why: string) =>
+    `${why}, so this would change nothing. Move ${by} first. Nothing changed.`
+  switch (operation) {
+    case 'union':
+      return !parts.toolOutside ? unchanged(`${by} is entirely inside ${name}`) : undefined
+    case 'subtract':
+      if (!parts.overlap) return unchanged(`${by} does not reach into ${name}`)
+      return !parts.targetOutside
+        ? `${by} covers all of ${name}: cutting it out would leave nothing. Nothing changed.`
+        : undefined
+    case 'intersect':
+      if (!parts.overlap) {
+        return `${name} and ${by} do not overlap, so their intersection is empty. Nothing changed.`
+      }
+      return !parts.targetOutside ? unchanged(`${name} is entirely inside ${by}`) : undefined
   }
-  if (Math.abs(now - was) <= SAME_VOLUME * Math.min(Math.abs(was), toolVolume)) {
-    const why = {
-      union: `${by} is entirely inside ${name}`,
-      subtract: `${by} does not reach into ${name}`,
-      intersect: `${name} is entirely inside ${by}`
-    }[operation]
-    return `${why}, so this would change nothing. Move ${by} first. Nothing changed.`
-  }
-  return undefined
 }
 
 export function createSceneTools({

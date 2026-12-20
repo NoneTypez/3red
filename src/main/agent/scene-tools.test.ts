@@ -794,6 +794,38 @@ describe('boolean', () => {
     expect(events).toEqual([])
   })
 
+  it.each([
+    ['top', [0, 20.25, 0]],
+    ['side', [10.25, 10, 0]]
+  ] as const)(
+    'refuses a small cutter touching the %s face of a large block',
+    async (_, position) => {
+      const { tools, events } = setup()
+      await tools.addPrimitive.handler(
+        { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },
+        undefined
+      )
+      await tools.addPrimitive.handler(
+        {
+          ...box,
+          name: 'Nub',
+          geometry: { kind: 'box', width: 0.5, height: 0.5, depth: 0.5 },
+          position: [...position]
+        },
+        undefined
+      )
+      events.length = 0
+      const result = await tools.boolean.handler(
+        { name: 'Block', tool: 'Nub', operation: 'subtract' },
+        undefined
+      )
+      expect(textOf(result)).toBe(
+        '"Nub" does not reach into "Block", so this would change nothing. Move "Nub" first. Nothing changed.'
+      )
+      expect(events).toEqual([])
+    }
+  )
+
   it('keeps a graze and a small cut in a large target', async () => {
     // The 1 x 2 x 1 crate rests on the grid (top at 2); the cutter dips 0.0001 into it.
     const graze = await crateAndRod([0, 3.4999, 0], { kind: 'box', width: 2, height: 3, depth: 2 })
