@@ -261,6 +261,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
               conversationId: event.id,
               lines: feedOf(event.messages, event.log).map((line) => ({ ...line, id: nextId++ }))
             })
+            // A reload mid-run: the restored rows belong to earlier runs, not to the running one.
+            if (get().runStartedAt !== null) set({ runFirstLineId: nextId })
             return
           case 'conversations':
             set({ conversations: event.list })

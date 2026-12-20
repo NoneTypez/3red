@@ -227,6 +227,20 @@ describe('agent store', () => {
     expect(store.getState().status).toBe('running')
   })
 
+  it('does not count restored rows as steps of the run going on during a reload', () => {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [{ role: 'user', text: 'add a crate', at: '2026-12-19T20:00:00.000Z' }],
+      log: [{ kind: 'tool', after: 1, runMs: 120, name: 'mcp__scene__add_primitive' }]
+    })
+    const { lines, runFirstLineId } = store.getState()
+    expect(lines).toHaveLength(2)
+    expect(lines.every(({ id }) => runFirstLineId !== null && id < runFirstLineId)).toBe(true)
+  })
+
   it('keeps the sidebar list from conversations events', () => {
     const store = createAgentStore()
     const list = [

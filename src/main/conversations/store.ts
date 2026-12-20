@@ -2,7 +2,7 @@
 // Runs in the main process only; the renderer has no file system access.
 
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type Conversation,
@@ -87,7 +87,16 @@ export function createConversationStore(userDataDir: string): ConversationStore 
       const file = fileOf(id, '.jsonl')
       const line = `${JSON.stringify(logEntrySchema.parse(entry))}\n`
       await mkdir(dir, { recursive: true })
-      await appendFile(file, line, 'utf8')
+      const handle = await open(file, 'a+')
+      try {
+        // A crash mid-append can leave a cut line without its newline: start on a fresh line then.
+        const { size } = await handle.stat()
+        const last = Buffer.alloc(1)
+        if (size > 0) await handle.read(last, 0, 1, size - 1)
+        await handle.appendFile(size > 0 && last[0] !== 0x0a ? `\n${line}` : line, 'utf8')
+      } finally {
+        await handle.close()
+      }
     },
 
     async loadLog(id) {

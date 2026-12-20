@@ -222,3 +222,15 @@ describe('conversation store action log', () => {
     await expect(store.appendLog(ID_A, { ...tool, runMs: -1 })).rejects.toThrow()
   })
 })
+
+describe('conversation store action log after a crash mid-append', () => {
+  it('starts the next entry on a fresh line after a cut one', async () => {
+    const dir = join(root, 'conversations')
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, `${ID_A}.jsonl`), '{"kind":"stopped","aft')
+    const store = createConversationStore(root)
+    const stopped: LogEntry = { kind: 'stopped', after: 1, runMs: 900 }
+    await store.appendLog(ID_A, stopped)
+    expect(await store.loadLog(ID_A)).toEqual([stopped])
+  })
+})

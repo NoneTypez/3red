@@ -36,7 +36,7 @@ stopped / failed rows live only in the renderer store and are lost on restart.
 - `session.ts`: keeps the open conversation's log in memory next to it; `addLog(entry)` appends in
   memory and queues the file append behind earlier saves (the `.json` exists first, because a run
   starts with a user message). `start` / `open` load the log with the conversation;
-  `onConversation(conversation, log)`.
+  `log()` returns it, already set when `onConversation(conversation)` fires.
 - `controls.ts`: `record` turns events into entries for the run's conversation: `status running`
   starts the clock, `tool` → `tool` entry, run `error` messages are remembered, `status stopped` /
   `error` → `stopped` / `failed` entry with the last error as reason (as the renderer does).
