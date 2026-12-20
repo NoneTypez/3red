@@ -162,8 +162,11 @@ function failure(message: string) {
   return { ...text(message), isError: true }
 }
 
-/** Volumes closer than this share of the target's count as unchanged. */
-const SAME_VOLUME = 1e-6
+/**
+ * Volumes closer than this share of the target's count as unchanged: CSG noise stays near 1e-16,
+ * while a pin 0.02 wide in a block 20 across still changes about 1e-8 (review, 4.5).
+ */
+const SAME_VOLUME = 1e-9
 
 /**
  * Why a boolean result is refused, if it is: nothing left, or nothing changed because the shapes
@@ -484,7 +487,8 @@ export function createSceneTools({
         tool: used.id,
         operation: args.operation
       }
-      // Build the result once: three-bvh-csg can return nothing, change nothing or fail (risk, 4.5).
+      // Build the result before committing: three-bvh-csg can return nothing, change nothing or fail
+      // (risk, 4.5).
       try {
         const next = applySceneAction(doc, action).objects.find((o) => o.id === target.id)
         if (next && !isGroup(next) && !isGroup(target)) {

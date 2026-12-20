@@ -447,8 +447,8 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
       const placement = keepWorldUnder(doc.objects, tool.id, target.id)
       if (!matchesWorld(doc.objects, tool.id, target.id, placement)) {
         throw new SceneActionError(
-          `"${target.name}" or a group above it is scaled unevenly and "${tool.name}" is turned against it, so the result would come out skewed. ` +
-            'Give them a scale of [1, 1, 1] and set their sizes in their shapes instead.'
+          `"${tool.name}" cannot be placed in "${target.name}" without skewing: one of them, or a group above either, has an unequal scale under a turn. ` +
+            'Give both objects and the groups above them a scale of [1, 1, 1] and set sizes in their shapes instead.'
         )
       }
       const step: BooleanStep = {

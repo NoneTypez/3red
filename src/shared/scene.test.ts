@@ -396,6 +396,9 @@ describe('boolean (4.5)', () => {
     ])
   })
 
+  const skewMessage =
+    '"Rod" cannot be placed in "Box a" without skewing: one of them, or a group above either, has an unequal scale under a turn. Give both objects and the groups above them a scale of [1, 1, 1] and set sizes in their shapes instead.'
+
   it('refuses a step that would come out skewed by an unequal scale', () => {
     const skewed: SceneDocument = {
       objects: [
@@ -405,9 +408,18 @@ describe('boolean (4.5)', () => {
     }
     expect(() =>
       applySceneAction(skewed, { type: 'boolean', id: 'a', tool: 'b', operation: 'subtract' })
-    ).toThrow(
-      '"Box a" or a group above it is scaled unevenly and "Rod" is turned against it, so the result would come out skewed. Give them a scale of [1, 1, 1] and set their sizes in their shapes instead.'
-    )
+    ).toThrow(skewMessage)
+    // The unequal scale may sit on a group above the tool instead.
+    const toolGroup: SceneDocument = {
+      objects: [
+        box('a'),
+        group('g', { scale: [2, 1, 1] }),
+        box('b', { name: 'Rod', geometry: rod, parent: 'g', rotation: [0, 0, Math.PI / 4] })
+      ]
+    }
+    expect(() =>
+      applySceneAction(toolGroup, { type: 'boolean', id: 'a', tool: 'b', operation: 'subtract' })
+    ).toThrow(skewMessage)
   })
 
   it('refuses itself, a group, a plane and a tool with objects inside', () => {

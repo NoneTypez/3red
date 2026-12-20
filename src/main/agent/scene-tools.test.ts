@@ -766,6 +766,28 @@ describe('boolean', () => {
     }
   )
 
+  it('keeps a small cut in a large target', async () => {
+    const { tools } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },
+      undefined
+    )
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Pin',
+        geometry: { kind: 'cylinder', radius: 0.02, height: 1 },
+        position: [0, 20, 0]
+      },
+      undefined
+    )
+    const result = await tools.boolean.handler(
+      { name: 'Block', tool: 'Pin', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(result)).toBe('Cut "Pin" out of "Block".')
+  })
+
   it('passes on the scene error for an unknown or unfit object', async () => {
     const { tools } = await crateAndRod([0, 1, 0])
     const unknown = await tools.boolean.handler(
