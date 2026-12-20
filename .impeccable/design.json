@@ -194,7 +194,7 @@
       "name": "Feed Row",
       "kind": "custom",
       "refersTo": "feed-row",
-      "description": "One agent step in the Feed tab; the current step is tinted indigo, a waiting step amber, a final step raised, an error red.",
+      "description": "One agent step in the Feed tab; the current step is tinted indigo, a waiting step amber, a final step or the selected step (its object outlined in 3D) raised, an error red.",
       "html": "<ul class=\"ds-feed\"><li><span class=\"ds-t\">0:41</span>add box <b>Lid</b></li><li class=\"ds-cur\"><span class=\"ds-t\">0:52</span>add box <b>Strap R</b><span class=\"ds-now\">now</span></li><li class=\"ds-amb\"><span class=\"ds-t\">0:44</span>ask, question in the chat</li><li class=\"ds-mark\"><span class=\"ds-t\">1:08</span>set material <b>Lock</b>, iron</li><li class=\"ds-red\"><span class=\"ds-t\">0:41</span>error, scene tool failed</li></ul>",
       "css": ".ds-feed{list-style:none;margin:0;padding:6px;background:#2b2d31;font:13px -apple-system,BlinkMacSystemFont,\"SF Pro Text\",system-ui,sans-serif;font-variant-numeric:tabular-nums} .ds-feed li{display:flex;align-items:center;gap:10px;height:27px;padding:0 8px;border-radius:7px;color:#9a9aa0} .ds-feed b{font-weight:500;color:#ececec} .ds-t{width:40px} .ds-feed li.ds-cur{background:rgba(124,140,248,.12);color:#ececec} .ds-now{margin-left:auto;font-size:11px;color:#a3adfa} .ds-feed li.ds-amb{background:rgba(217,165,74,.1);color:#ececec} .ds-feed li.ds-mark{background:#313338;color:#ececec} .ds-feed li.ds-red{background:rgba(224,122,118,.1);color:#f09c97}"
     },

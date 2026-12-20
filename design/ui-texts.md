@@ -70,6 +70,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.boolean.intersect` | Action in a feed row (`boolean`, intersect; approved in 4.5, no mockup icon) | all but idle | — |
 | `feed.tools.view` | Action in a feed row (`render_view`; approved in 4.6, no mockup icon) | all but idle | — |
 | `feed.angles.*` | The snapshot angle shown bold after `feed.tools.view` (three-quarter, front, back, left, right, top, bottom; 4.6) | all but idle | — |
+| `feed.select` | Accessible name and tooltip of a feed row whose object is in the scene (button; click outlines it in 3D; approved in 4.8) | row names an object, not selected | — |
+| `feed.deselect` | Same button while its object is selected; click clears the outline (approved in 4.8) | row selected | — |
 | `feed.snapshot.show` | Accessible name of a feed row that has a snapshot (button, 4.6) | all but idle | — |
 | `feed.snapshot.close` | Accessible name of the close button of the large snapshot (4.6) | snapshot open | — |
 | `feed.snapshot.alt` | Alt text of the large snapshot, `{{angle}}` = `feed.angles.*` (4.6) | snapshot open | — |
