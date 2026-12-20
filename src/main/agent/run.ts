@@ -50,11 +50,15 @@ export function operationOf(input: unknown): BooleanOperation | undefined {
   return booleanOperations.find((known) => known === operation)
 }
 
-/** The snapshot angle of a render_view input; three-quarter when it names none it knows (4.6). */
-export function angleOf(input: unknown): ViewAngle {
+/**
+ * The snapshot angle of a render_view input: three-quarter when it names none, undefined when it
+ * names one the tool does not know (the tool's schema refuses that call, so it took no snapshot) (4.6).
+ */
+export function angleOf(input: unknown): ViewAngle | undefined {
   if (typeof input !== 'object' || input === null || !('angle' in input)) return 'three-quarter'
   const { angle } = input
-  return viewAngles.find((known) => known === angle) ?? 'three-quarter'
+  if (angle === undefined) return 'three-quarter'
+  return viewAngles.find((known) => known === angle)
 }
 
 const RENDER_VIEW = 'mcp__scene__render_view'
@@ -70,13 +74,14 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
         const target = targetOf(block.input)
         const shape = shapeOf(block.input)
         const operation = operationOf(block.input)
+        const angle = block.name === RENDER_VIEW ? angleOf(block.input) : undefined
         events.push({
           type: 'tool',
           name: block.name,
           ...(target ? { target } : {}),
           ...(shape ? { shape } : {}),
           ...(operation ? { operation } : {}),
-          ...(block.name === RENDER_VIEW ? { angle: angleOf(block.input) } : {}),
+          ...(angle ? { angle } : {}),
           ...(typeof block.id === 'string' && block.id ? { toolUseId: block.id } : {})
         })
       }

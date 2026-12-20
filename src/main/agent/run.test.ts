@@ -63,7 +63,7 @@ describe('createAgentRunner', () => {
     ])
   })
 
-  it('carries the tool_use id, and the angle of render_view (three-quarter when left out)', async () => {
+  it('carries the tool_use id, and the angle of render_view (three-quarter when left out, none when unknown)', async () => {
     const { runner, events } = setup(
       fakeStart([
         assistant([
@@ -100,12 +100,8 @@ describe('createAgentRunner', () => {
         toolUseId: 'toolu_1'
       },
       { type: 'tool', name: 'mcp__scene__render_view', angle: 'top', toolUseId: 'toolu_2' },
-      {
-        type: 'tool',
-        name: 'mcp__scene__render_view',
-        angle: 'three-quarter',
-        toolUseId: 'toolu_3'
-      },
+      // An unknown angle fails the tool's schema: the row names no angle, it took no snapshot.
+      { type: 'tool', name: 'mcp__scene__render_view', toolUseId: 'toolu_3' },
       { type: 'tool', name: 'mcp__scene__list_objects', toolUseId: 'toolu_4' }
     ])
   })

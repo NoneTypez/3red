@@ -358,7 +358,8 @@ function FeedRowView({
           <img
             src={row.snapshot}
             alt=""
-            className="ml-auto h-[21px] w-[37px] flex-none rounded-[4px] border border-hairline object-cover"
+            // The now mark already pushes to the end on the current row; the preview follows it.
+            className={`${row.current ? '' : 'ml-auto '}h-[21px] w-[37px] flex-none rounded-[4px] border border-hairline object-cover`}
           />
         </button>
       )}

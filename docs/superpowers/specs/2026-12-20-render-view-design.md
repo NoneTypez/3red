@@ -1,6 +1,6 @@
 # 4.6 `render_view` — design
 
-Status: draft for the owner's approval (2026-12-20).
+Status: approved by the owner 2026-12-20; built in PR #84.
 
 ## Intent
 

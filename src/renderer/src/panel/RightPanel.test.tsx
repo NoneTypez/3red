@@ -183,6 +183,30 @@ describe('right panel', () => {
     )
   })
 
+  it('keeps the now mark and the preview together at the end of the current row (4.6)', () => {
+    const html = card(
+      panel({
+        status: 'running',
+        runFirstLineId: 0,
+        lines: [
+          {
+            id: 0,
+            kind: 'tool',
+            text: 'mcp__scene__render_view',
+            angle: 'front',
+            snapshot: 'data:image/png;base64,AAA'
+          }
+        ]
+      }),
+      'feed'
+    )
+    expect(html).toContain(en.feed.now)
+    // Only the now mark pushes to the end; the preview follows it instead of splitting the row.
+    const row = html.slice(html.indexOf('data-row="tool"'))
+    expect(row.match(/ml-auto/g)).toHaveLength(1)
+    expect(html).toMatch(/<img(?![^>]*ml-auto)[^>]*h-\[21px\]/)
+  })
+
   it('draws the large snapshot with its alt and a close button (4.6)', () => {
     const html = renderToStaticMarkup(
       <SnapshotPanel t={t} url="data:image/png;base64,AAA" angle="top" onClose={() => {}} />
