@@ -230,7 +230,7 @@ describe('right panel', () => {
     )
     expect(html.match(/<button/g)).toHaveLength(1)
     expect(html).toMatch(
-      /<li[^>]*>\s*<button type="button" aria-label="Select in scene" title="Select in scene" aria-pressed="false"[^>]*>[\s\S]*?Crate[\s\S]*?<\/li>/
+      /<li[^>]*>\s*<button type="button" title="Select in scene" aria-pressed="false"[^>]*>[\s\S]*?Crate[\s\S]*?<\/li>/
     )
   })
 })

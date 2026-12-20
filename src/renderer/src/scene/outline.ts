@@ -1,4 +1,4 @@
-import { EdgesGeometry, type Object3D, type Vector2 } from 'three'
+import { EdgesGeometry, type Object3D } from 'three'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -12,11 +12,11 @@ export const outlineWidth = 3
 
 /**
  * Draws the edges of the object `id` (every mesh in its subtree) as 3 px indigo lines, after removing and
- * freeing any earlier outline under `root`. `resolution` is the drawing size in CSS pixels; the view keeps
- * it current on resize, and every line material shares it. Lines carry no `sceneId`, so `syncScene` ignores them;
+ * freeing any earlier outline under `root`. `LineSegments2` sets its material resolution from the renderer's
+ * viewport before every draw, so the width stays 3 CSS px on resize. Lines carry no `sceneId`, so `syncScene` ignores them;
  * the view clears them before every sync so none travels with a removed mesh.
  */
-export function setOutline(root: Object3D, id: string | null, resolution: Vector2): void {
+export function setOutline(root: Object3D, id: string | null): void {
   const old: Object3D[] = []
   let selected: Object3D | undefined
   root.traverse((node) => {
@@ -35,7 +35,6 @@ export function setOutline(root: Object3D, id: string | null, resolution: Vector
       linewidth: outlineWidth,
       worldUnits: false
     })
-    material.uniforms.resolution.value = resolution
     const line = new LineSegments2(
       new LineSegmentsGeometry().fromEdgesGeometry(new EdgesGeometry(node.geometry)),
       material

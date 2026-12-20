@@ -59,9 +59,9 @@ test('clicking a feed row outlines its object, and snapshots never show the outl
       const before = await canvas.screenshot()
       const plain = await snapshotAfter(app, [], scene)
 
-      await page.getByRole('button', { name: 'Select in scene' }).click()
+      await page.getByTitle('Select in scene').click()
       await expect(canvas).toHaveAttribute('data-selected', 'box')
-      const clear = page.getByRole('button', { name: 'Clear selection' })
+      const clear = page.getByTitle('Clear selection')
       await expect(clear).toHaveAttribute('aria-pressed', 'true')
       // Only the selected row is raised: the last-step highlight is off.
       await expect(rows.filter({ has: clear })).toHaveClass(/bg-surface-raised/)
@@ -88,7 +88,7 @@ test('Esc closes an open snapshot first, then clears the selection', async () =>
     try {
       await finishedRun(app, page, true)
       const canvas = page.locator('[data-card="scene"] canvas')
-      await page.getByRole('button', { name: 'Select in scene' }).click()
+      await page.getByTitle('Select in scene').click()
       await expect(canvas).toHaveAttribute('data-selected', 'box')
 
       const large = page.locator('[data-card="scene"] [data-snapshot]')
@@ -116,12 +116,12 @@ test('removing the selected object clears the selection', async () => {
     try {
       await finishedRun(app, page)
       const canvas = page.locator('[data-card="scene"] canvas')
-      await page.getByRole('button', { name: 'Select in scene' }).click()
+      await page.getByTitle('Select in scene').click()
       await expect(canvas).toHaveAttribute('data-selected', 'box')
 
       await send(app, [{ type: 'scene', scene: { objects: [] } }])
       await expect(canvas).not.toHaveAttribute('data-selected')
-      await expect(page.getByRole('button', { name: 'Clear selection' })).toHaveCount(0)
+      await expect(page.getByTitle('Clear selection')).toHaveCount(0)
     } finally {
       await app.close()
     }

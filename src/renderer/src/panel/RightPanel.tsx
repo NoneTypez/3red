@@ -394,7 +394,6 @@ function FeedRowView({
       {selectable ? (
         <button
           type="button"
-          aria-label={t(selected ? 'feed.deselect' : 'feed.select')}
           title={t(selected ? 'feed.deselect' : 'feed.select')}
           aria-pressed={selected}
           onClick={() => onSelect(row.id)}

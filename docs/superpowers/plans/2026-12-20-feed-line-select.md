@@ -13,7 +13,7 @@
 ## Global Constraints
 - Indigo only for the selected object's outline (The Live Indigo Rule); the outline colour is `colors.indigo` `#7c8cf8` from DESIGN.md.
 - Selected row: `bg-surface-raised text-text`; the current row keeps `bg-indigo/12` and wins over selected.
-- Texts (owner-approved; the RU wording was given by the owner in the session and goes to `ru.json` and the vault UI texts table): `feed.select` EN "Select in scene"; `feed.deselect` EN "Clear selection". Used as `aria-label` and `title` of the row button.
+- Texts (owner-approved; the RU wording was given by the owner in the session and goes to `ru.json` and the vault UI texts table): `feed.select` EN "Select in scene"; `feed.deselect` EN "Clear selection". Used as the `title` of the row button; its accessible name stays the row text (time, action, object), with `aria-pressed` for the state.
 - No IPC, main or persistence change. No new dependency.
 - Code comments and docs in English; Cyrillic only in `src/renderer/src/i18n/ru.json`.
 
@@ -51,11 +51,11 @@
 - Test: `src/renderer/src/scene/outline.test.ts`
 
 **Interfaces:**
-- Produces: `export function setOutline(root: Object3D, id: string | null): void` — removes and disposes every outline line under `root`, then, when a node with `userData.sceneId === id` exists, adds one `LineSegments(new EdgesGeometry(mesh.geometry), LineBasicMaterial({ color: '#7c8cf8', fog: false }))` as a child of every mesh in its subtree (the node itself when it is a mesh). Outline lines carry `userData.outline = true` and no `sceneId`, so `syncScene` ignores them.
+- Produces: `export function setOutline(root: Object3D, id: string | null): void` — removes and disposes every outline line under `root`, then, when a node with `userData.sceneId === id` exists, adds one `LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(new EdgesGeometry(mesh.geometry)), new LineMaterial({ color: '#7c8cf8', linewidth: 3, worldUnits: false }))` (3 CSS px; `LineSegments2` sets the material resolution from the renderer viewport before each draw) as a child of every mesh in its subtree (the node itself when it is a mesh). Outline lines carry `userData.outline = true` and no `sceneId`; `isSceneMesh` excludes them, so sync, dispose and the animator never treat them as shapes.
 - Produces: `export const outlineColor = '#7c8cf8'`, guarded against DESIGN.md `indigo` in `tokens.test.ts` like the other scene colours.
 
 - [ ] **Step 1: Failing tests** in `outline.test.ts` (build the tree with `syncScene(new Group(), doc)`):
-  - `it('outlines a selected mesh with indigo edge lines')`: one `LineSegments` child under mesh `a`, material colour `#7c8cf8`.
+  - `it('outlines a selected mesh with indigo edge lines')`: one `LineSegments2` child under mesh `a`, material colour `#7c8cf8`, `linewidth` 3.
   - `it('outlines every shape inside a selected group, nested groups included')`.
   - `it('moves the outline on a new selection and clears it with null, freeing the lines')`: spy on the old line's `geometry.dispose`/`material.dispose`; after `setOutline(root, null)` no line is left.
   - `it('draws nothing for an id not in the tree')`.
@@ -92,11 +92,11 @@ Behaviour in `PanelView`:
 - State `selectedRow: number | null`; `selectedObject = selectedRow row ? objectOfRow(scene, row) : null` (memo on scene, rows, selectedRow).
 - An effect clears `selectedRow` when `selectedObject` is null (object removed) and on `conversationId` change.
 - Esc: when a snapshot is open, close it (as now); else clear the selection. One keydown listener while either is set.
-- `FeedRowView` gets `selected: boolean` and `onSelect(id)`. A tool row with `objectOfRow(scene, row) !== null` wraps `ToolRowContent` in `<button type="button" aria-pressed={selected} aria-label/title={t(selected ? 'feed.deselect' : 'feed.select')} onClick={() => onSelect(row.id)} className="flex min-w-0 flex-1 items-center gap-row-gap self-stretch text-left">`; clicking the selected row clears. render_view rows never name an object, so the select and snapshot buttons never share a row.
+- `FeedRowView` gets `selected: boolean` and `onSelect(id)`. A tool row with `objectOfRow(scene, row) !== null` wraps `ToolRowContent` in `<button type="button" aria-pressed={selected} title={t(selected ? 'feed.deselect' : 'feed.select')} onClick={() => onSelect(row.id)} className="flex min-w-0 flex-1 items-center gap-row-gap self-stretch text-left">`; clicking the selected row clears. render_view rows never name an object, so the select and snapshot buttons never share a row.
 - Row class order: current → `bg-indigo/12 text-text`; else selected or last → `bg-surface-raised text-text`; else muted.
 
 - [ ] **Step 1: Failing test** in `RightPanel.test.tsx` (static markup via `renderToStaticMarkup`, as the file does; clicks, Esc and effects are covered by e2e in Task 5):
-  - `it('offers Select in scene on rows whose object is in the scene, and none on others (4.8)')`: scene with `box('Crate')`; lines for add_primitive `Crate`, remove_object `Barrel`, list_objects → exactly one `<button` with `aria-label="Select in scene"` and `title="Select in scene"` and `aria-pressed="false"`, inside the Crate row.
+  - `it('offers Select in scene on rows whose object is in the scene, and none on others (4.8)')`: scene with `box('Crate')`; lines for add_primitive `Crate`, remove_object `Barrel`, list_objects → exactly one `<button` with `title="Select in scene"` and `aria-pressed="false"`, inside the Crate row.
 - [ ] **Step 2:** `npx vitest run src/renderer/src/panel` → FAIL.
 - [ ] **Step 3:** Implement; add the two keys to `en.json`/`ru.json` under `feed`; rows for them in `design/ui-texts.md` ("Feed row button; approved in 4.8"); DESIGN.md Feed row: "Selected row (its object outlined in 3D): surface raised, text colour; the current row's indigo tint wins."
 - [ ] **Step 4:** `npm run check` → exit 0.
