@@ -3,6 +3,7 @@
 
 import type { McpSdkServerConfigWithInstance, Options } from '@anthropic-ai/claude-agent-sdk'
 import { SCENE_SERVER, sceneToolsOnly } from './permissions'
+import { SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 export interface AgentOptionsDeps {
   sceneServer: McpSdkServerConfigWithInstance
@@ -29,6 +30,8 @@ export function agentOptions({
 }: AgentOptionsDeps): Options {
   return {
     env,
+    // A string is a custom prompt: Claude Code's own prompt (files, shell, git) is not sent.
+    systemPrompt: SCENE_SYSTEM_PROMPT,
     // No built-in tools (Bash, Read, Write, Agent, Skill...); scene tools come from the MCP server.
     tools: [],
     mcpServers: { [SCENE_SERVER]: sceneServer },
