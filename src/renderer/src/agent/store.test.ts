@@ -275,3 +275,55 @@ describe('agent store', () => {
     expect(failing).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('render_view snapshots (4.6)', () => {
+  const VIEW = 'mcp__scene__render_view'
+  const dataUrl = (png: string) => `data:image/png;base64,${png}`
+
+  function running() {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    return store
+  }
+  const toolLines = (store: ReturnType<typeof createAgentStore>) =>
+    store.getState().lines.filter((line) => line.kind === 'tool')
+
+  it('attaches a snapshot that comes after its line', () => {
+    const store = running()
+    store.getState().apply({ type: 'tool', name: VIEW, angle: 'front', toolUseId: 'a' })
+    store.getState().apply({ type: 'snapshot', toolUseId: 'a', png: 'AAA' })
+    expect(toolLines(store)).toMatchObject([
+      { text: VIEW, angle: 'front', toolUseId: 'a', snapshot: dataUrl('AAA') }
+    ])
+  })
+
+  it('attaches a snapshot that comes before its line', () => {
+    const store = running()
+    store.getState().apply({ type: 'snapshot', toolUseId: 'a', png: 'AAA' })
+    expect(toolLines(store)).toEqual([])
+    store.getState().apply({ type: 'tool', name: VIEW, angle: 'top', toolUseId: 'a' })
+    expect(toolLines(store)).toMatchObject([{ angle: 'top', snapshot: dataUrl('AAA') }])
+  })
+
+  it("never gives a refused call's line the next call's snapshot", () => {
+    const store = running()
+    store.getState().apply({ type: 'tool', name: VIEW, angle: 'front', toolUseId: 'refused' })
+    store.getState().apply({ type: 'tool', name: VIEW, angle: 'left', toolUseId: 'b' })
+    store.getState().apply({ type: 'snapshot', toolUseId: 'b', png: 'BBB' })
+    const [refused, taken] = toolLines(store)
+    expect(refused?.snapshot).toBeUndefined()
+    expect(taken?.snapshot).toBe(dataUrl('BBB'))
+  })
+
+  it('drops a waiting snapshot when the run ends, and ignores one after it', () => {
+    const store = running()
+    store.getState().apply({ type: 'snapshot', toolUseId: 'a', png: 'AAA' })
+    store.getState().apply({ type: 'status', status: 'done' })
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({ type: 'tool', name: VIEW, angle: 'front', toolUseId: 'a' })
+    store.getState().apply({ type: 'status', status: 'done' })
+    store.getState().apply({ type: 'snapshot', toolUseId: 'late', png: 'CCC' })
+    store.getState().apply({ type: 'tool', name: VIEW, toolUseId: 'late' })
+    expect(toolLines(store).map((line) => line.snapshot)).toEqual([undefined, undefined])
+  })
+})

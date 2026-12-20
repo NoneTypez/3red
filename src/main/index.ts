@@ -12,8 +12,9 @@ import { createConversationControls } from './conversations/controls'
 import { createConversationSession } from './conversations/session'
 import { createConversationStore } from './conversations/store'
 import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
-import { broadcastAgentEvent, registerAgentIpc, syncAgentState } from './ipc'
+import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { guardNavigation } from './navigation'
+import { createViewRequests } from './view-requests'
 import { mainWindowOptions } from './window-options'
 
 // Must run before the app is ready, while Chromium has not opened its storage yet.
@@ -90,12 +91,18 @@ app.whenReady().then(async () => {
     startError = `Could not read the saved conversations: ${error instanceof Error ? error.message : String(error)}`
   }
 
+  // render_view (4.6): the window renders snapshots on request; one broker for all runs.
+  const views = createViewRequests({
+    send: (request) => sendViewRequest(BrowserWindow.getAllWindows(), appUrl, request)
+  })
+
   // The in-process MCP server is built per run, because an MCP server instance cannot connect to
   // a second transport while the first one is open.
   const runner = createAgentRunner({
     start: (prompt) => {
       const tools = createSceneTools({
         initial: session.current().scene,
+        snapshot: (angle, document) => views.render(angle, document),
         emit: (event) => {
           controls.record(event)
           broadcast(event)
@@ -123,7 +130,8 @@ app.whenReady().then(async () => {
       newConversation: controls.newConversation,
       openConversation: controls.openConversation
     },
-    appUrl
+    appUrl,
+    views.reply
   )
   const syncWindow = (window: BrowserWindow) => {
     const conversation = session.current()

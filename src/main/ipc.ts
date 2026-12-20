@@ -6,7 +6,9 @@ import {
   agentEventSchema,
   IPC,
   openConversationSchema,
-  promptSchema
+  promptSchema,
+  type ViewRenderRequest,
+  viewRenderRequestSchema
 } from '../shared/ipc'
 import type { SceneDocument } from '../shared/scene'
 
@@ -48,12 +50,14 @@ export function isAppFrame(frame: SenderFrame | null, appUrl: string): boolean {
 
 /**
  * Registers the renderer → main channels. Invokes from any frame but the top-level app page
- * at `appUrl`, and invalid payloads, are rejected and never reach the agent.
+ * at `appUrl`, and invalid payloads, are rejected and never reach the agent. A snapshot reply
+ * (4.6) goes to `onViewRendered` unparsed: the request broker checks it against its own request.
  */
 export function registerAgentIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   agent: AgentControls,
-  appUrl: string
+  appUrl: string,
+  onViewRendered: (payload: unknown) => void = () => {}
 ): void {
   const checkSender = (event: Pick<IpcMainInvokeEvent, 'senderFrame'>) => {
     if (!isAppFrame(event.senderFrame, appUrl)) throw new Error('Untrusted IPC sender')
@@ -78,6 +82,10 @@ export function registerAgentIpc(
     const { id } = openConversationSchema.parse(payload)
     await agent.openConversation(id)
   })
+  ipcMain.handle(IPC.viewRendered, async (event, payload: unknown) => {
+    checkSender(event)
+    onViewRendered(payload)
+  })
 }
 
 /** Sends one agent event to the renderer; an invalid event throws and is not sent. */
@@ -101,6 +109,21 @@ export function broadcastAgentEvent(
     if (window.isDestroyed() || !showsAppPage(window, appUrl)) continue
     sendAgentEvent(window.webContents, event)
   }
+}
+
+/**
+ * Sends a snapshot request to the first live window showing the app page (one snapshot, one
+ * renderer); false when there is none. An invalid request throws and is not sent.
+ */
+export function sendViewRequest(
+  windows: readonly AgentEventTarget[],
+  appUrl: string,
+  request: ViewRenderRequest
+): boolean {
+  const window = windows.find((w) => !w.isDestroyed() && showsAppPage(w, appUrl))
+  if (!window) return false
+  window.webContents.send(IPC.viewRender, viewRenderRequestSchema.parse(request))
+  return true
 }
 
 /** Reading `mainFrame` throws once a crashed renderer's frame is disposed; such a window is skipped. */

@@ -8,6 +8,7 @@ import {
   conversationSummarySchema
 } from './conversation'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
+import { viewAngles } from './view'
 
 export const IPC = {
   /** renderer → main (invoke): start an agent run with the owner's prompt */
@@ -19,13 +20,37 @@ export const IPC = {
   /** renderer → main (invoke): switch to a new, empty chat */
   newConversation: '3red:conversations:new',
   /** renderer → main (invoke): switch to a stored conversation */
-  openConversation: '3red:conversations:open'
+  openConversation: '3red:conversations:open',
+  /** main → renderer (send): take a snapshot of the scene (render_view, 4.6) */
+  viewRender: '3red:view:render',
+  /** renderer → main (invoke): the snapshot, or why there is none */
+  viewRendered: '3red:view:rendered'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
 export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(20_000) })
 
 export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
+
+/** Longest SDK tool_use id a tool or snapshot event carries. */
+const TOOL_USE_ID_LENGTH = 200
+const toolUseIdSchema = z.string().min(1).max(TOOL_USE_ID_LENGTH)
+
+/**
+ * A snapshot request: the angle and main's current scene, which the window shows before it renders,
+ * so the snapshot never lags behind the last change (4.6).
+ */
+export const viewRenderRequestSchema = z.strictObject({
+  requestId: z.uuid(),
+  angle: z.enum(viewAngles),
+  document: sceneDocumentSchema
+})
+
+/** The window's answer: a base64 PNG, or a short reason why it has none. */
+export const viewRenderReplySchema = z.union([
+  z.strictObject({ requestId: z.uuid(), png: z.string().min(1) }),
+  z.strictObject({ requestId: z.uuid(), error: z.string().min(1).max(500) })
+])
 
 /** Longest object name a tool event carries; longer names are cut. */
 export const TARGET_LENGTH = 80
@@ -39,14 +64,23 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   /**
    * The agent called a tool (full SDK name, e.g. mcp__scene__add_primitive); `target` is the name
    * of the object it works on, when its input names one; `shape` the primitive it adds, if any;
-   * `operation` the boolean operation it runs, if any (4.5).
+   * `operation` the boolean operation it runs, if any (4.5); `angle` the snapshot angle of
+   * render_view and `toolUseId` the SDK's tool_use id, which a later `snapshot` event names (4.6).
    */
   z.strictObject({
     type: z.literal('tool'),
     name: z.string().min(1),
     target: z.string().min(1).max(TARGET_LENGTH).optional(),
     shape: z.enum(primitiveKinds).optional(),
-    operation: z.enum(booleanOperations).optional()
+    operation: z.enum(booleanOperations).optional(),
+    angle: z.enum(viewAngles).optional(),
+    toolUseId: toolUseIdSchema.optional()
+  }),
+  /** A render_view snapshot (base64 PNG) for the tool line with the same `toolUseId` (4.6). */
+  z.strictObject({
+    type: z.literal('snapshot'),
+    toolUseId: toolUseIdSchema,
+    png: z.string().min(1)
   }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
@@ -64,6 +98,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
 ])
 
 export type PromptRequest = z.infer<typeof promptSchema>
+export type ViewRenderRequest = z.infer<typeof viewRenderRequestSchema>
+export type ViewRenderReply = z.infer<typeof viewRenderReplySchema>
 export type AgentStatus = z.infer<typeof agentStatusSchema>
 export type AgentEvent = z.infer<typeof agentEventSchema>
 
@@ -75,6 +111,11 @@ export interface ThreeRedApi {
   openConversation(id: string): Promise<void>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
+  /**
+   * Answers main's snapshot requests with `render` (base64 PNG); a throw is sent back as the error.
+   * Returns a function that unsubscribes.
+   */
+  onRenderRequest(render: (request: ViewRenderRequest) => Promise<string>): () => void
 }
 
 declare global {

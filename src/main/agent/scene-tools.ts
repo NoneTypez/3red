@@ -39,10 +39,13 @@ import {
   torusGeometrySchema
 } from '../../shared/scene'
 import { vec, worldPosition } from '../../shared/transform'
+import { type ViewAngle, viewAngles } from '../../shared/view'
 import { SCENE_SERVER } from './permissions'
 
 export interface SceneToolsDeps {
   emit(event: AgentEvent): void
+  /** A base64 PNG of `document` from `angle`, made by the window (render_view, 4.6). */
+  snapshot?: (angle: ViewAngle, document: SceneDocument) => Promise<string>
   newId?: () => string
   initial?: SceneDocument
 }
@@ -154,6 +157,16 @@ const transformObjectShape = {
     .describe('New scale [x, y, z], each above 0; 1 is the built size')
 }
 
+/** The SDK's tool_use id in a tool call's `extra._meta` (render_view, 4.6), if it is there. */
+function toolUseIdOf(extra: unknown): string | undefined {
+  if (typeof extra !== 'object' || extra === null || !('_meta' in extra)) return undefined
+  const meta = extra._meta
+  if (typeof meta !== 'object' || meta === null || !('claudecode/toolUseId' in meta))
+    return undefined
+  const id = meta['claudecode/toolUseId']
+  return typeof id === 'string' && id ? id : undefined
+}
+
 function text(message: string) {
   return { content: [{ type: 'text' as const, text: message }] }
 }
@@ -198,7 +211,10 @@ function booleanRefusal(
 export function createSceneTools({
   emit,
   newId = randomUUID,
-  initial = emptyScene
+  initial = emptyScene,
+  snapshot = async () => {
+    throw new Error('No window to take a snapshot')
+  }
 }: SceneToolsDeps) {
   let doc = initial
 
@@ -501,6 +517,47 @@ export function createSceneTools({
     }
   )
 
+  const renderView = tool(
+    'render_view',
+    'Look at the model: returns a picture of all shapes from one angle, framed to fit, so you can check your work. ' +
+      'The scene is Y up; front looks at the +Z side, back at -Z, right at +X, left at -X; ' +
+      'top looks down with -Z at the top of the picture, bottom looks up with +Z at the top; ' +
+      'three-quarter (the default) looks from the front right, above. It changes nothing.',
+    {
+      angle: z.enum(viewAngles).optional().describe('Where to look from; default three-quarter')
+    },
+    async (args, extra) => {
+      const angle = args.angle ?? 'three-quarter'
+      const shapes = doc.objects.filter((o) => !isGroup(o)).length
+      if (shapes === 0) return failure('The scene is empty, so there is nothing to show.')
+      let png: string
+      try {
+        png = await snapshot(angle, doc)
+      } catch (error) {
+        console.error('3red: render_view could not take a snapshot', error)
+        return failure('The 3D view could not take a snapshot. Nothing changed.')
+      }
+      // The SDK names the tool call in _meta (seen live, 2026-12-20); the feed matches the snapshot
+      // to its line by it. Without it the agent still gets the picture.
+      const toolUseId = toolUseIdOf(extra)
+      if (toolUseId) {
+        try {
+          emit({ type: 'snapshot', toolUseId, png })
+        } catch (error) {
+          console.error('3red: could not emit the snapshot event', error)
+        }
+      } else {
+        console.error('3red: render_view got no tool_use id; the feed shows no snapshot')
+      }
+      return {
+        content: [
+          { type: 'image' as const, data: png, mimeType: 'image/png' },
+          { type: 'text' as const, text: `View from ${angle}: ${shapes} shapes.` }
+        ]
+      }
+    }
+  )
+
   const tools = [
     addPrimitive,
     transformObject,
@@ -510,7 +567,8 @@ export function createSceneTools({
     group,
     ungroup,
     setParent,
-    booleanTool
+    booleanTool,
+    renderView
   ]
   return {
     addPrimitive,
@@ -522,6 +580,7 @@ export function createSceneTools({
     ungroup,
     setParent,
     boolean: booleanTool,
+    renderView,
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }

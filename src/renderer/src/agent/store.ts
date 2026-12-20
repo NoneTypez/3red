@@ -7,6 +7,7 @@ import {
   type PrimitiveKind,
   type SceneDocument
 } from '../../../shared/scene'
+import type { ViewAngle } from '../../../shared/view'
 
 /** One line of the activity feed. */
 export interface FeedLine {
@@ -29,6 +30,12 @@ export interface FeedLine {
   shape?: PrimitiveKind
   /** `tool`: the boolean operation the call runs, when it runs one (4.5). */
   operation?: BooleanOperation
+  /** `tool`: the SDK tool_use id, which a snapshot event names (4.6). */
+  toolUseId?: string
+  /** `tool`: the render_view angle (4.6). */
+  angle?: ViewAngle
+  /** `tool`: the render_view snapshot as a data URL, once it arrived (4.6). */
+  snapshot?: string
 }
 
 export interface AgentState {
@@ -71,6 +78,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
   // The errors the shown run reported, which end up in its closing line. Its start time is the
   // state's runStartedAt: when this window saw it start (a reload mid-run restarts the count).
   let runErrors: string[] = []
+  // Snapshots that came before their tool line, by tool_use id, as data URLs; only within a run.
+  const earlySnapshots = new Map<string, string>()
   return createStore<AgentState>()((set, get) => {
     const addLine = (
       kind: FeedLine['kind'],
@@ -80,6 +89,9 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         target?: string
         shape?: PrimitiveKind
         operation?: BooleanOperation
+        toolUseId?: string
+        angle?: ViewAngle
+        snapshot?: string
       } = {}
     ) =>
       set((state) => ({
@@ -92,7 +104,10 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             ...(extra.runMs === undefined ? {} : { runMs: extra.runMs }),
             ...(extra.target === undefined ? {} : { target: extra.target }),
             ...(extra.shape === undefined ? {} : { shape: extra.shape }),
-            ...(extra.operation === undefined ? {} : { operation: extra.operation })
+            ...(extra.operation === undefined ? {} : { operation: extra.operation }),
+            ...(extra.toolUseId === undefined ? {} : { toolUseId: extra.toolUseId }),
+            ...(extra.angle === undefined ? {} : { angle: extra.angle }),
+            ...(extra.snapshot === undefined ? {} : { snapshot: extra.snapshot })
           }
         ]
       }))
@@ -114,6 +129,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       if (runMs === undefined) return
       const errors = runErrors
       runErrors = []
+      earlySnapshots.clear()
       set((state) => ({
         runStartedAt: null,
         runFirstLineId: null,
@@ -156,14 +172,39 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
           case 'text':
             addLine('text', event.text)
             return
-          case 'tool':
+          case 'tool': {
+            const early =
+              event.toolUseId === undefined ? undefined : earlySnapshots.get(event.toolUseId)
+            if (event.toolUseId !== undefined) earlySnapshots.delete(event.toolUseId)
             addLine('tool', event.name, {
               runMs: sinceStart(),
               target: event.target,
               shape: event.shape,
-              operation: event.operation
+              operation: event.operation,
+              toolUseId: event.toolUseId,
+              angle: event.angle,
+              snapshot: early
             })
             return
+          }
+          case 'snapshot': {
+            // The tool and snapshot events travel different paths: either may come first (4.6).
+            if (get().runStartedAt === null) return
+            const url = `data:image/png;base64,${event.png}`
+            const { lines } = get()
+            if (!lines.some((line) => line.kind === 'tool' && line.toolUseId === event.toolUseId)) {
+              earlySnapshots.set(event.toolUseId, url)
+              return
+            }
+            set({
+              lines: lines.map((line) =>
+                line.kind === 'tool' && line.toolUseId === event.toolUseId
+                  ? { ...line, snapshot: url }
+                  : line
+              )
+            })
+            return
+          }
           case 'error':
             // A run's errors wait for its end, where the last one becomes the reason of its line.
             if (get().runStartedAt !== null) runErrors.push(event.message)
@@ -182,6 +223,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                     lastRunFirstLineId: null
                   }
             )
+            earlySnapshots.clear()
             set({
               conversationId: event.id,
               lines: event.messages.map((message) => ({

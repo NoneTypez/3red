@@ -97,4 +97,62 @@ describe('createThreeRedApi', () => {
     expect(listener).not.toHaveBeenCalled()
     expect(listeners.get(IPC.agentEvent)?.size).toBe(0)
   })
+
+  describe('onRenderRequest', () => {
+    const request = {
+      requestId: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
+      angle: 'front',
+      document: { objects: [] }
+    }
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    it('renders a valid request and sends the png back', async () => {
+      const fake = setup()
+      const { api } = fake
+      const render = vi.fn(async () => 'iVBORw0KGgo=')
+      api.onRenderRequest(render)
+      fake.emit(IPC.viewRender, request)
+      await flush()
+      expect(render).toHaveBeenCalledWith(request)
+      expect(fake.ipc.invoke).toHaveBeenCalledWith(IPC.viewRendered, {
+        requestId: request.requestId,
+        png: 'iVBORw0KGgo='
+      })
+    })
+
+    it('sends a failed render back as a short error', async () => {
+      const fake = setup()
+      const { api } = fake
+      api.onRenderRequest(async () => {
+        throw new Error('x'.repeat(600))
+      })
+      fake.emit(IPC.viewRender, request)
+      await flush()
+      expect(fake.ipc.invoke).toHaveBeenCalledWith(IPC.viewRendered, {
+        requestId: request.requestId,
+        error: 'x'.repeat(500)
+      })
+    })
+
+    it('drops an invalid request: no render, no reply', async () => {
+      const fake = setup()
+      const { api } = fake
+      const render = vi.fn(async () => 'png')
+      api.onRenderRequest(render)
+      fake.emit(IPC.viewRender, { ...request, angle: 'isometric' })
+      await flush()
+      expect(render).not.toHaveBeenCalled()
+      expect(fake.ipc.invoke).not.toHaveBeenCalled()
+    })
+
+    it('stops answering after unsubscribe', async () => {
+      const fake = setup()
+      const { api } = fake
+      const render = vi.fn(async () => 'png')
+      api.onRenderRequest(render)()
+      fake.emit(IPC.viewRender, request)
+      await flush()
+      expect(render).not.toHaveBeenCalled()
+    })
+  })
 })
