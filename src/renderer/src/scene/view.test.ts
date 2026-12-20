@@ -1,5 +1,6 @@
+import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { createFraming, fogRange, frameDistance, sceneLights } from './view'
+import { cameraGlide, createFraming, fogRange, frameDistance, sceneLights } from './view'
 
 describe('scene view framing', () => {
   it('fits the bounding sphere with a margin, the narrower field of view deciding', () => {
@@ -50,5 +51,34 @@ describe('scene lights', () => {
   it('lights the scene with an environment, so metals reflect something (4.3)', () => {
     // Tuned by eye on design/compare/material-*.png: gold reads as gold, olive stays olive.
     expect(sceneLights).toEqual({ environment: 0.4, sky: 0.8, sun: 2 })
+  })
+})
+
+describe('camera glide (4.7)', () => {
+  const at = (x: number) => ({ position: new Vector3(x, 0, 0), target: new Vector3(x, 0, 0) })
+
+  it('is idle until started and after it ends', () => {
+    const glide = cameraGlide()
+    expect(glide.at(0)).toBeNull()
+    glide.start(at(0), at(10), 0)
+    expect(glide.at(125)?.position.x).toBeCloseTo(8.75)
+    expect(glide.at(125)?.target.x).toBeCloseTo(8.75)
+    expect(glide.at(250)?.position.x).toBe(10)
+    expect(glide.at(251)).toBeNull()
+  })
+
+  it('stops at once when cancelled (the owner grabbed the camera)', () => {
+    const glide = cameraGlide()
+    glide.start(at(0), at(10), 0)
+    glide.cancel()
+    expect(glide.at(125)).toBeNull()
+  })
+
+  it('a new start begins from the given place', () => {
+    const glide = cameraGlide()
+    glide.start(at(0), at(10), 0)
+    glide.start(at(5), at(-5), 100)
+    expect(glide.at(100)?.position.x).toBe(5)
+    expect(glide.at(350)?.position.x).toBe(-5)
   })
 })

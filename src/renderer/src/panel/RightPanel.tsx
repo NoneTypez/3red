@@ -94,6 +94,8 @@ export function PanelView({
     () => feedRows(lines, runFirstLineId, doneFirstLineId),
     [lines, runFirstLineId, doneFirstLineId]
   )
+  // The step the run is on: the 3D view animates and glows its changes while it is current (4.7).
+  const liveStep = rows.find((row) => row.kind === 'tool' && row.current)?.id ?? null
   // The feed row whose snapshot is shown large (4.6); closed on a conversation switch and with Esc.
   const [openSnapshot, setOpenSnapshot] = useState<number | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: closes when the conversation changes.
@@ -122,6 +124,7 @@ export function PanelView({
           viewKey={conversationId}
           label={t('scene.label')}
           onRenderRequest={onRenderRequest}
+          liveStep={liveStep}
         />
         <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
           {t('scene.title', { count })}

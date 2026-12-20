@@ -3,6 +3,7 @@ import {
   DoubleSide,
   FrontSide,
   Group,
+  type Matrix4,
   Mesh,
   MeshStandardMaterial,
   type Object3D
@@ -55,9 +56,15 @@ function updateMesh(mesh: SceneMesh, object: MeshObject): void {
 /**
  * Makes the tree under `root` match the document: one node per object (a mesh, or an empty Group
  * for a group, task 4.4), matched by object id and placed under its parent's node.
- * Existing nodes are updated in place, so later tasks can animate changes; removed ones are disposed.
+ * Existing nodes are updated in place, so changes can be animated (4.7). Removed ones are disposed, or,
+ * when `onRemoved` is given, handed to it with the world matrix they had before anything was detached
+ * (the callback then owns them: it fades them out, task 4.7). Removed groups are always dropped.
  */
-export function syncScene(root: Group, doc: SceneDocument): void {
+export function syncScene(
+  root: Group,
+  doc: SceneDocument,
+  onRemoved?: (mesh: SceneMesh, world: Matrix4) => void
+): void {
   const wanted = new Map(doc.objects.map((o) => [o.id, o]))
   const existing = new Map<string, Object3D>()
 
@@ -65,19 +72,28 @@ export function syncScene(root: Group, doc: SceneDocument): void {
   root.traverse((node) => {
     if (node !== root && typeof sceneId(node) === 'string') nodes.push(node)
   })
+  const removed: Object3D[] = []
   for (const node of nodes) {
     const id = sceneId(node) as string
     const object = wanted.get(id)
     // An object never changes between mesh and group; a mismatch means a stale node.
-    if (object && isGroup(object) !== isSceneMesh(node)) {
-      existing.set(id, node)
-    } else {
-      node.removeFromParent()
+    if (object && isGroup(object) !== isSceneMesh(node)) existing.set(id, node)
+    else removed.push(node)
+  }
+  // World matrices first: detaching a removed group would move its removed children.
+  if (onRemoved && removed.length > 0) root.updateMatrixWorld(true)
+  const worlds = new Map(
+    onRemoved ? removed.filter(isSceneMesh).map((node) => [node, node.matrixWorld.clone()]) : []
+  )
+  for (const node of removed) {
+    node.removeFromParent()
+    if (!isSceneMesh(node)) continue
+    const world = worlds.get(node)
+    if (onRemoved && world) onRemoved(node, world)
+    else {
       // Its own geometry only: children with a wanted id are reattached below.
-      if (isSceneMesh(node)) {
-        node.geometry.dispose()
-        node.material.dispose()
-      }
+      node.geometry.dispose()
+      node.material.dispose()
     }
   }
 
@@ -86,8 +102,12 @@ export function syncScene(root: Group, doc: SceneDocument): void {
     if (!node) {
       node = isGroup(object)
         ? new Group()
-        : // Fog fades only the floor grid; the model keeps its true colours (task 3.8).
-          new Mesh(buildGeometry(object.geometry), new MeshStandardMaterial({ fog: false }))
+        : // Fog fades only the floor grid; the model keeps its true colours (task 3.8). No emissive
+          // light until the live glow lights it (4.7).
+          new Mesh(
+            buildGeometry(object.geometry),
+            new MeshStandardMaterial({ fog: false, emissiveIntensity: 0 })
+          )
       node.userData.sceneId = object.id
       existing.set(object.id, node)
     }

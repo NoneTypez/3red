@@ -17,10 +17,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { angleCamera, SNAPSHOT_SIZE, type ViewAngle } from '../../../shared/view'
+import { createAnimator } from './animator'
+import { easeOut, sceneMotion } from './motion'
 import { syncScene } from './sync'
 
 export interface SceneView {
-  setDocument(doc: SceneDocument): void
+  /**
+   * Show `doc`. live (a run's step changed the scene, 4.7): fade, glide and glow over the DESIGN.md
+   * motion tokens; otherwise at once.
+   */
+  setDocument(doc: SceneDocument, live?: boolean): void
+  /** The current step ended or changed: the live glow fades out. */
+  endGlow(): void
   /** Forget the owner's camera move and frame the current model again (a new conversation). */
   resetView(): void
   /**
@@ -106,6 +114,45 @@ export function createFraming() {
   }
 }
 
+/** Where the camera is and what it looks at. */
+export interface CameraPlace {
+  position: Vector3
+  target: Vector3
+}
+
+/**
+ * The camera's glide to a new framing over scene-move (4.7). `at(now)` gives the place to show, the
+ * exact destination once the glide has ended, then null (idle). The owner grabbing the camera cancels it,
+ * so it never pulls the view back.
+ */
+export function cameraGlide() {
+  let glide: { from: CameraPlace; to: CameraPlace; start: number } | null = null
+  return {
+    start(from: CameraPlace, to: CameraPlace, now: number) {
+      glide = {
+        from: { position: from.position.clone(), target: from.target.clone() },
+        to: { position: to.position.clone(), target: to.target.clone() },
+        start: now
+      }
+    },
+    at(now: number): CameraPlace | null {
+      if (!glide) return null
+      const t = sceneMotion.move <= 0 ? 1 : easeOut((now - glide.start) / sceneMotion.move)
+      const { from, to } = glide
+      if (t >= 1) glide = null
+      return {
+        position: new Vector3().lerpVectors(from.position, to.position, t),
+        target: new Vector3().lerpVectors(from.target, to.target, t)
+      }
+    },
+    cancel() {
+      glide = null
+    }
+  }
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** The 3D view (task 1.5): renderer, camera, lights, grid and orbit controls on the given canvas. */
 export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   const renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -122,7 +169,11 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
   const framing = createFraming()
-  controls.addEventListener('start', () => framing.userMoved())
+  const glide = cameraGlide()
+  controls.addEventListener('start', () => {
+    framing.userMoved()
+    glide.cancel()
+  })
 
   // Without an environment a metal reflects nothing and renders black (seen live in 4.3).
   // The room and the PMREM render target hold GPU memory renderer.dispose() does not free.
@@ -140,7 +191,10 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
 
   const grid = new GridHelper(20, 20, sceneColors.gridCenterLine, sceneColors.gridLine)
   const objects = new Group()
-  scene.add(grid, objects)
+  // Removed shapes fade out here (4.7): outside `objects`, so they are never framed or snapshotted.
+  const leaving = new Group()
+  scene.add(grid, objects, leaving)
+  const animator = createAnimator(objects, leaving, { reducedMotion })
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = canvas
@@ -155,21 +209,32 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   resize()
 
   // Hoisted: resize calls it before this line runs.
-  function frame(sceneChange: boolean) {
-    // Empty groups (task 4.4) have no size: only meshes count.
-    const bounds = new Box3().setFromObject(objects)
+  function frame(sceneChange: boolean, live = false) {
+    // Empty groups (task 4.4) have no size: only meshes count. Framed on the final shapes, not on
+    // where a glide is now (4.7).
+    const bounds = animator.settled(() => new Box3().setFromObject(objects))
     const mode = framing.next(bounds.isEmpty(), sceneChange)
     if (mode === 'keep') return
-    if (mode === 'default') {
-      controls.target.set(0, 0, 0)
-      camera.position.copy(DEFAULT_POSITION)
+    const to: CameraPlace = { position: DEFAULT_POSITION.clone(), target: new Vector3() }
+    if (mode === 'fit') {
+      const sphere = bounds.getBoundingSphere(new Sphere())
+      // Keep the direction the camera has, or is gliding to.
+      const heading = glide.at(performance.now()) ?? {
+        position: camera.position,
+        target: controls.target
+      }
+      const direction = heading.position.clone().sub(heading.target).normalize()
+      const distance = frameDistance(sphere.radius, camera.fov, camera.aspect)
+      to.target.copy(sphere.center)
+      to.position.copy(sphere.center).addScaledVector(direction, distance)
+    }
+    if (live && !reducedMotion()) {
+      glide.start({ position: camera.position, target: controls.target }, to, performance.now())
       return
     }
-    const sphere = bounds.getBoundingSphere(new Sphere())
-    const direction = camera.position.clone().sub(controls.target).normalize()
-    const distance = frameDistance(sphere.radius, camera.fov, camera.aspect)
-    controls.target.copy(sphere.center)
-    camera.position.copy(sphere.center).addScaledVector(direction, distance)
+    glide.cancel()
+    controls.target.copy(to.target)
+    camera.position.copy(to.position)
   }
 
   const renderOwnerView = () => {
@@ -179,6 +244,13 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     renderer.render(scene, camera)
   }
   renderer.setAnimationLoop(() => {
+    const now = performance.now()
+    animator.tick(now)
+    const place = glide.at(now)
+    if (place) {
+      controls.target.copy(place.target)
+      camera.position.copy(place.position)
+    }
     controls.update()
     renderOwnerView()
   })
@@ -190,6 +262,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
    * buffer is read before it is cleared, so preserveDrawingBuffer is not needed (design, 4.6).
    */
   function snapshot(angle: ViewAngle): string {
+    // The final scene, never a frame of a fade or a glide (4.7); the owner's view is drawn again after
+    // the in-flight values are back.
+    try {
+      return animator.settled(() => snapshotSettled(angle))
+    } finally {
+      renderOwnerView()
+    }
+  }
+
+  function snapshotSettled(angle: ViewAngle): string {
     const bounds = new Box3().setFromObject(objects)
     if (bounds.isEmpty()) throw new Error('The scene has no shapes to show')
     const sphere = bounds.getBoundingSphere(new Sphere())
@@ -214,17 +296,20 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       renderer.setPixelRatio(pixelRatio)
       // Drawing-buffer size back in CSS pixels; setSize multiplies by the pixel ratio again.
       renderer.setSize(width / pixelRatio, height / pixelRatio, false)
-      renderOwnerView()
     }
   }
 
   return {
-    setDocument(doc) {
-      syncScene(objects, doc)
-      frame(true)
+    setDocument(doc, live = false) {
+      animator.apply(doc, live, performance.now())
+      frame(true, live)
+    },
+    endGlow() {
+      animator.endGlow(performance.now())
     },
     resetView() {
       framing.reset()
+      glide.cancel()
       frame(false)
     },
     snapshot,
@@ -232,6 +317,7 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       renderer.setAnimationLoop(null)
       observer.disconnect()
       controls.dispose()
+      animator.dispose()
       syncScene(objects, emptyScene)
       grid.dispose()
       environment.dispose()

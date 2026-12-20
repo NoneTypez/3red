@@ -46,6 +46,11 @@ spacing:
   lg: "20px"
   xl: "24px"
   chat: "32px"
+motion:
+  scene-enter: "250ms"
+  scene-exit: "200ms"
+  scene-move: "250ms"
+  scene-glow: "150ms"
 components:
   button-send: { backgroundColor: "{colors.indigo}", textColor: "{colors.indigo-ink}", rounded: "{rounded.control}", padding: "0 14px", height: "34px" }
   button-send-hover: { backgroundColor: "{colors.indigo-hover}" }
@@ -94,7 +99,7 @@ A muted graphite palette with one cool accent and two warm status hues.
 - **Text** (#ececec) and **Text Muted** (#9a9aa0): primary content and everything secondary.
 
 ### Named Rules
-**The Live Indigo Rule.** Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its "now" mark, the selected object's outline in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome.
+**The Live Indigo Rule.** Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its "now" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome.
 
 **The Status Colour Rule.** Amber means waiting or near limit; red means error, limit reached or stop. Tints are the hue at low alpha (pill .16, feed row .10, Stop fill .12) with a .45 to .55 alpha border; coloured text on dark always uses the text variant (#a3adfa, #e6bd6e, #f09c97), never the base hue.
 
@@ -148,6 +153,8 @@ Soft, consistent rounding scaled to the element: cards and the agent-question ca
 **Agent question card.** Amber .07 fill, amber .55 border, 12px radius, 14px padding; options are 36px surface rows with a hairline border that turns amber on hover, and a muted key number.
 
 **Icons.** Inline 16px stroke SVG (1.6 stroke, round caps), currentColor. Focus: 2px indigo outline, 2px offset. Motion: colour, background and border transitions of 150ms ease-out, only when reduced motion is not requested.
+
+**3D motion.** Scene changes made during a run animate with ease-out: added shapes fade in over scene-enter, removed ones fade out over scene-exit, and transforms, material values and camera framing glide over scene-move. The shapes the current step changed glow indigo (the live mark, not chrome) and the glow fades over scene-glow. With reduced motion everything applies at once.
 
 ## Do's and Don'ts
 ### Do:

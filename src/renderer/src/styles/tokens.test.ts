@@ -123,3 +123,28 @@ describe('3D view colours', () => {
     })
   })
 })
+
+describe('3D motion', () => {
+  it('durations are the DESIGN.md motion tokens', async () => {
+    const { sceneMotion } = await import('../scene/motion')
+    const motion = section('motion')
+    const ms = (key: string) => Number(unquote(motion[key] ?? '').replace(/ms$/, ''))
+    expect(Object.keys(motion).sort()).toEqual([
+      'scene-enter',
+      'scene-exit',
+      'scene-glow',
+      'scene-move'
+    ])
+    expect(sceneMotion).toEqual({
+      enter: ms('scene-enter'),
+      exit: ms('scene-exit'),
+      move: ms('scene-move'),
+      glow: ms('scene-glow')
+    })
+  })
+
+  it('the glow is the indigo token', async () => {
+    const { sceneGlow } = await import('../scene/motion')
+    expect(sceneGlow.color).toBe(unquote(section('colors').indigo ?? ''))
+  })
+})

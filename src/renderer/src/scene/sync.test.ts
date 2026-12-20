@@ -247,4 +247,30 @@ describe('syncScene', () => {
     expect(root.children).toHaveLength(0)
     expect(dispose).toHaveBeenCalled()
   })
+
+  it('hands removed meshes to onRemoved with their world matrix and does not dispose them (4.7)', () => {
+    const root = new Group()
+    const g: GroupObject = {
+      id: 'g',
+      name: 'G',
+      kind: 'group',
+      position: [10, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1]
+    }
+    syncScene(root, { objects: [g, box('a', { parent: 'g', position: [1, 0, 0] })] })
+    const mesh = (root.children[0] as Group).children[0] as BoxMesh
+    const dispose = vi.spyOn(mesh.geometry, 'dispose')
+    const onRemoved = vi.fn()
+
+    syncScene(root, { objects: [] }, onRemoved)
+
+    expect(onRemoved).toHaveBeenCalledTimes(1)
+    const [handed, world] = onRemoved.mock.calls[0] ?? []
+    expect(handed).toBe(mesh)
+    // The parent's offset is in the world matrix: x = 10 + 1.
+    expect(world.elements[12]).toBe(11)
+    expect(dispose).not.toHaveBeenCalled()
+    expect(root.children).toHaveLength(0)
+  })
 })
