@@ -99,7 +99,7 @@ A muted graphite palette with one cool accent and two warm status hues.
 - **Text** (#ececec) and **Text Muted** (#9a9aa0): primary content and everything secondary.
 
 ### Named Rules
-**The Live Indigo Rule.** Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its "now" mark, the selected object's outline in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome.
+**The Live Indigo Rule.** Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its "now" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome.
 
 **The Status Colour Rule.** Amber means waiting or near limit; red means error, limit reached or stop. Tints are the hue at low alpha (pill .16, feed row .10, Stop fill .12) with a .45 to .55 alpha border; coloured text on dark always uses the text variant (#a3adfa, #e6bd6e, #f09c97), never the base hue.
 

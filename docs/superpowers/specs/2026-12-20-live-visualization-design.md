@@ -53,8 +53,8 @@ ROADMAP acceptance: live check plus a test that durations come from tokens.
    (needs an ADR) for what is ten lines of easing in the existing loop.
 
 ## Tokens (approved by the owner, 2026-12-20)
-A new `motion:` section in the DESIGN.md front matter, mirrored by a `sceneMotion` constant next to
-`sceneColors` in `src/renderer/src/scene/view.ts`, and a test in `tokens.test.ts` that keeps them equal
+A new `motion:` section in the DESIGN.md front matter, mirrored by a `sceneMotion` constant in
+`src/renderer/src/scene/motion.ts` (built there, not in `view.ts`, so the animator imports it without a cycle), and a test in `tokens.test.ts` that keeps them equal
 (the ROADMAP's "durations come from tokens"):
 
 | Token | Value | Used for |

@@ -130,6 +130,26 @@
         "name": "ease-state",
         "value": "background-color .15s ease-out, border-color .15s ease-out, color .15s ease-out",
         "purpose": "Hover feedback on buttons, option rows and links; only under prefers-reduced-motion: no-preference."
+      },
+      {
+        "name": "scene-enter",
+        "value": "250ms ease-out",
+        "purpose": "3D view: a shape added during a run fades in; skipped under prefers-reduced-motion: reduce."
+      },
+      {
+        "name": "scene-exit",
+        "value": "200ms ease-out",
+        "purpose": "3D view: a shape removed during a run fades out; skipped under prefers-reduced-motion: reduce."
+      },
+      {
+        "name": "scene-move",
+        "value": "250ms ease-out",
+        "purpose": "3D view: transforms, material values and camera framing glide during a run; skipped under prefers-reduced-motion: reduce."
+      },
+      {
+        "name": "scene-glow",
+        "value": "150ms ease-out",
+        "purpose": "3D view: the indigo glow on shapes the current step changed fades in and out (the live mark, not chrome)."
       }
     ],
     "breakpoints": [],
@@ -208,7 +228,7 @@
       {
         "name": "The Live Indigo Rule",
         "section": "colors",
-        "body": "Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its \"now\" mark, the selected object's outline in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome."
+        "body": "Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its \"now\" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome."
       },
       {
         "name": "The Status Colour Rule",
