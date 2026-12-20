@@ -171,8 +171,8 @@ is saved with the conversation.
 | 4.4 | Hierarchy tools: `group`, `ungroup`, `set_parent` | Object hierarchy | Unit tests | 4.2 | TDD | 25 | done (#82) |
 | 4.5 | `boolean`: union, subtract, intersect (three-bvh-csg) | Cut-outs and compound shapes | Test: box minus cylinder → valid mesh | 4.1 | threejs-skills | 30 | done (#83) |
 | 4.6 | `render_view`: PNG snapshot of the 3D view returned to the agent | Agent sees its own result | Test: tool returns an image; the feed shows the snapshot | 3.7 | threejs-skills | 30 | done (#84) |
-| 4.7 | Live visualization: added objects fade in highlighted, removed ones fade out, transforms animate | Every action is visible | Live plus a test that durations come from tokens | 4.2 | frontend-design | 30 | in progress |
-| 4.8 | A feed line per action (RU / EN, object name); clicking selects the object in 3D | Feed linked to the scene | Formatter test; live click → selection | 4.7, 3.3 | TDD | 25 | todo |
+| 4.7 | Live visualization: added objects fade in highlighted, removed ones fade out, transforms animate | Every action is visible | Live plus a test that durations come from tokens | 4.2 | frontend-design | 30 | done (#85) |
+| 4.8 | A feed line per action (RU / EN, object name); clicking selects the object in 3D | Feed linked to the scene | Formatter test; live click → selection | 4.7, 3.3 | TDD | 25 | in progress |
 | 4.9 | Save the scene and the action log (JSONL) with the conversation | Scene restored after restart | Save / load unit test; live restart | 3.4, 4.4 | TDD | 25 | todo |
 | 4.10 | Agent system prompt: low-poly game assets, tools only, self-check with `render_view` | Predictable agent behaviour | Live: a chest is built without tool errors | 4.6 | claude-api | 20 | todo |
 
