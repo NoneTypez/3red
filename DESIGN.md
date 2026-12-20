@@ -46,6 +46,11 @@ spacing:
   lg: "20px"
   xl: "24px"
   chat: "32px"
+motion:
+  scene-enter: "250ms"
+  scene-exit: "200ms"
+  scene-move: "250ms"
+  scene-glow: "150ms"
 components:
   button-send: { backgroundColor: "{colors.indigo}", textColor: "{colors.indigo-ink}", rounded: "{rounded.control}", padding: "0 14px", height: "34px" }
   button-send-hover: { backgroundColor: "{colors.indigo-hover}" }
@@ -148,6 +153,8 @@ Soft, consistent rounding scaled to the element: cards and the agent-question ca
 **Agent question card.** Amber .07 fill, amber .55 border, 12px radius, 14px padding; options are 36px surface rows with a hairline border that turns amber on hover, and a muted key number.
 
 **Icons.** Inline 16px stroke SVG (1.6 stroke, round caps), currentColor. Focus: 2px indigo outline, 2px offset. Motion: colour, background and border transitions of 150ms ease-out, only when reduced motion is not requested.
+
+**3D motion.** Scene changes made during a run animate with ease-out: added shapes fade in over scene-enter, removed ones fade out over scene-exit, and transforms, material values and camera framing glide over scene-move. The shapes the current step changed glow indigo (the live mark, not chrome) and the glow fades over scene-glow. With reduced motion everything applies at once.
 
 ## Do's and Don'ts
 ### Do:
