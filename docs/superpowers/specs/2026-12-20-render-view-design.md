@@ -99,21 +99,29 @@ the feed shows the snapshot".
   `frameDistance` for the bounding sphere of the shapes, fog range from the same `fogRange`.
 - The owner's camera, controls and canvas size stay untouched; the visible view must not flicker.
 - Colours must match the 3D view (sRGB output, same tone mapping).
-- How to render off-screen (render target + `readRenderTargetPixels`, or a second small renderer on its own
-  canvas) is the builder's call, under the two rules above.
+- Technique (builder, 2026-12-20): the same renderer, in one JS task: pixel ratio 1 and drawing buffer
+  768 × 768 (`setSize(..., false)`, CSS size untouched), render with the snapshot camera, read
+  `canvas.toDataURL('image/png')`, restore size and pixel ratio, render the owner's view again. The page is
+  composited only after the task, so nothing flickers; the drawing buffer is read before it is cleared, so
+  `preserveDrawingBuffer` is not needed. Same context means the same PMREM environment, output colour space
+  and tone mapping. Not chosen: a render target (three.js skips output colour conversion there) and a
+  second renderer (the PMREM environment lives in the first GL context).
 
 ### Feed (renderer)
 
-- The tool event for `render_view` carries `target = angle` (in `src/main/agent/run.ts`, like other tools'
-  targets), so the row reads `view <b>3/4</b>` as soon as the call starts.
-- When the snapshot is ready, main emits a new agent event `{ type: 'snapshot', png }` (main emits it from
-  the tool before returning). The store attaches it to the newest `render_view` line of the current run
-  that has no snapshot yet.
+- The tool event for `render_view` carries a new optional field `angle` (the input's angle, or
+  `three-quarter` when left out; set in `src/main/agent/run.ts`), so the row reads `view <b>3/4</b>` as
+  soon as the call starts. A separate field, not `target`, because the row translates it.
+- The tool event carries the call's `toolUseId` (the `tool_use` block id). When the snapshot is ready, the
+  tool emits a new agent event `{ type: 'snapshot', toolUseId, png }` before it returns. The handler reads
+  the id from `extra._meta['claudecode/toolUseId']` (seen live on the pinned SDK, 2026-12-20: equal to the
+  `tool_use` block id). Without that id the tool still returns the image to the agent but emits no
+  snapshot event (logged with `console.error`).
 - Order is not guaranteed: the `tool` event comes from the SDK stream (`run.ts`), the `snapshot` event from
-  the tool handler, and the handler has no `tool_use_id`. So the `snapshot` event may arrive before its
-  `tool` line. The store keeps such an early snapshot as pending for the current run and attaches it when
-  the next `render_view` line of that run appears. A pending snapshot is dropped when the run ends or the
-  feed is cleared. Tests cover both orders.
+  the tool handler. The store matches them by `toolUseId`: a snapshot whose line is not there yet waits in
+  a pending map and is attached when the line arrives. Pending snapshots are dropped when the run ends or
+  the feed is cleared. Tests cover both orders, and a refused call (a line without a snapshot) never takes
+  a later call's snapshot.
 - Row: the usual 27 px row, plus a preview 37 × 21 px (object-fit cover, 4 px radius, 1 px `line` border)
   pushed to the right, as in the approved mockup A. Rows with a snapshot are buttons.
 - Large snapshot: a panel in the bottom-right corner of the 3D card, 256 px wide (builder's call), with a
