@@ -319,7 +319,7 @@ function FeedCard({
               open={openSnapshot === row.id}
               onSnapshot={onSnapshot}
               selectable={objectOfRow(scene, row) !== null}
-              selected={selectedRow === row.id}
+              selected={selectedRow === row.id && objectOfRow(scene, row) !== null}
               onSelect={onSelect}
             />
           ))}

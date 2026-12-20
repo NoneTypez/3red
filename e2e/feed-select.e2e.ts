@@ -13,8 +13,8 @@ const box = {
   scale: [1, 1, 1],
   color: '#c0392b'
 }
-// One pixel PNG: the feed shows whatever the tool sent.
 const scene = { objects: [box] }
+// One pixel PNG: the feed shows whatever the tool sent.
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
 
@@ -61,7 +61,9 @@ test('clicking a feed row outlines its object, and snapshots never show the outl
       await expect(page.locator('[data-card="feed"] [data-row="tool"]')).toHaveClass(
         /bg-surface-raised/
       )
-      expect((await canvas.screenshot()).equals(before)).toBe(false)
+      // The outline is drawn on the next frame: retry until the canvas differs.
+      await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
+      expect(plain).toBeTruthy()
       expect(await snapshotAfter(app, [], scene)).toBe(plain)
 
       await clear.click()

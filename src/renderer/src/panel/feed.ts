@@ -1,4 +1,4 @@
-import { findObjectByName, type SceneDocument } from '../../../shared/scene'
+import { findObjectByName, SceneActionError, type SceneDocument } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
 import type { FeedLine } from '../agent/store'
 
@@ -110,7 +110,8 @@ export function objectOfRow(doc: SceneDocument, row: FeedRow): string | null {
   if (row.kind !== 'tool' || row.target === undefined || row.angle !== undefined) return null
   try {
     return findObjectByName(doc, row.target)?.id ?? null
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SceneActionError)) throw error
     // Several objects share the name (scene saved before 4.2): no guessing.
     return null
   }
