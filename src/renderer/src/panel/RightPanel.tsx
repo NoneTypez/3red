@@ -3,10 +3,19 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { AgentStatus, ThreeRedApi } from '../../../shared/ipc'
 import { isGroup, type SceneDocument } from '../../../shared/scene'
+import type { ViewAngle } from '../../../shared/view'
 import type { AgentStore, FeedLine } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
 import { SceneView } from '../scene/SceneView'
-import { AlertIcon, BoxIcon, CheckIcon, MoveIcon, PaintIcon, SquareIcon } from '../ui/Icon'
+import {
+  AlertIcon,
+  BoxIcon,
+  CheckIcon,
+  CloseIcon,
+  MoveIcon,
+  PaintIcon,
+  SquareIcon
+} from '../ui/Icon'
 import { type FeedRow, feedRows, type ToolIconName } from './feed'
 
 /**
@@ -85,6 +94,20 @@ export function PanelView({
     () => feedRows(lines, runFirstLineId, doneFirstLineId),
     [lines, runFirstLineId, doneFirstLineId]
   )
+  // The feed row whose snapshot is shown large (4.6); closed on a conversation switch and with Esc.
+  const [openSnapshot, setOpenSnapshot] = useState<number | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closes when the conversation changes.
+  useEffect(() => setOpenSnapshot(null), [conversationId])
+  useEffect(() => {
+    if (openSnapshot === null) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenSnapshot(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openSnapshot])
+  const shown = rows.find((row) => row.id === openSnapshot && row.kind === 'tool')
+  const toggleSnapshot = (id: number) => setOpenSnapshot((open) => (open === id ? null : id))
   // Groups are empty nodes (task 4.4): the title counts the shapes on screen.
   const count = scene.objects.filter((o) => !isGroup(o)).length
   return (
@@ -108,8 +131,16 @@ export function PanelView({
             {t('scene.empty')}
           </p>
         )}
+        {shown?.kind === 'tool' && shown.snapshot !== undefined && shown.angle !== undefined && (
+          <SnapshotPanel
+            t={t}
+            url={shown.snapshot}
+            angle={shown.angle}
+            onClose={() => setOpenSnapshot(null)}
+          />
+        )}
       </div>
-      <FeedCard t={t} rows={rows} />
+      <FeedCard t={t} rows={rows} openSnapshot={openSnapshot} onSnapshot={toggleSnapshot} />
     </>
   )
 }
@@ -170,7 +201,51 @@ function StatusCard({
   )
 }
 
-function FeedCard({ t, rows }: { t: TFunction; rows: readonly FeedRow[] }) {
+/** The large snapshot in the bottom-right corner of the 3D card (render_view, 4.6). */
+export function SnapshotPanel({
+  t,
+  url,
+  angle,
+  onClose
+}: {
+  t: TFunction
+  url: string
+  angle: ViewAngle
+  onClose: () => void
+}) {
+  return (
+    <figure
+      data-snapshot
+      className="absolute right-3 bottom-3 m-0 w-64 rounded-card border border-hairline bg-surface p-1.5"
+    >
+      <img
+        src={url}
+        alt={t('feed.snapshot.alt', { angle: t(`feed.angles.${angle}`) })}
+        className="block aspect-square w-full rounded-feed-row"
+      />
+      <button
+        type="button"
+        aria-label={t('feed.snapshot.close')}
+        onClick={onClose}
+        className="absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-feed-row bg-surface/80 text-text-muted hover:text-text"
+      >
+        <CloseIcon />
+      </button>
+    </figure>
+  )
+}
+
+function FeedCard({
+  t,
+  rows,
+  openSnapshot,
+  onSnapshot
+}: {
+  t: TFunction
+  rows: readonly FeedRow[]
+  openSnapshot: number | null
+  onSnapshot: (id: number) => void
+}) {
   const listRef = useRef<HTMLOListElement>(null)
   // The newest step stays in sight, as in a log.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows change.
@@ -202,7 +277,14 @@ function FeedCard({ t, rows }: { t: TFunction; rows: readonly FeedRow[] }) {
           className="flex min-h-0 flex-1 flex-col overflow-y-auto p-1.5 tabular-nums"
         >
           {rows.map((row, index) => (
-            <FeedRowView key={row.id} t={t} row={row} first={index === 0} />
+            <FeedRowView
+              key={row.id}
+              t={t}
+              row={row}
+              first={index === 0}
+              open={openSnapshot === row.id}
+              onSnapshot={onSnapshot}
+            />
           ))}
         </ol>
       )}
@@ -210,7 +292,19 @@ function FeedCard({ t, rows }: { t: TFunction; rows: readonly FeedRow[] }) {
   )
 }
 
-function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boolean }) {
+function FeedRowView({
+  t,
+  row,
+  first,
+  open,
+  onSnapshot
+}: {
+  t: TFunction
+  row: FeedRow
+  first: boolean
+  open: boolean
+  onSnapshot: (id: number) => void
+}) {
   // The first row takes the free space above it, so a short feed sits at the bottom.
   const base = `flex h-[27px] flex-none items-center gap-row-gap rounded-feed-row px-sm text-body-small ${
     first ? 'mt-auto' : ''
@@ -249,22 +343,58 @@ function FeedRowView({ t, row, first }: { t: TFunction; row: FeedRow; first: boo
             : 'text-text-muted'
       }`}
     >
+      {row.snapshot === undefined ? (
+        <ToolRowContent t={t} row={row} time={time} />
+      ) : (
+        // A row with a snapshot opens it large in the 3D card (4.6).
+        <button
+          type="button"
+          aria-label={t('feed.snapshot.show')}
+          aria-pressed={open}
+          onClick={() => onSnapshot(row.id)}
+          className="flex min-w-0 flex-1 items-center gap-row-gap self-stretch text-left"
+        >
+          <ToolRowContent t={t} row={row} time={time} />
+          <img
+            src={row.snapshot}
+            alt=""
+            className="ml-auto h-[21px] w-[37px] flex-none rounded-[4px] border border-hairline object-cover"
+          />
+        </button>
+      )}
+    </li>
+  )
+}
+
+function ToolRowContent({
+  t,
+  row,
+  time
+}: {
+  t: TFunction
+  row: Extract<FeedRow, { kind: 'tool' }>
+  time: ReactNode
+}) {
+  // render_view names its angle in the dictionary's words (4.6).
+  const target = row.angle === undefined ? row.target : t(`feed.angles.${row.angle}`)
+  return (
+    <>
       {time}
       <ToolIcon icon={row.icon} className={row.current ? 'text-indigo' : ''} />
       <span className="min-w-0 truncate">
         {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}
         {row.action === null ? row.name : t(`feed.tools.${row.action}`)}
-        {row.target !== undefined && (
+        {target !== undefined && (
           <>
             {' '}
-            <b className="font-medium text-text">{row.target}</b>
+            <b className="font-medium text-text">{target}</b>
           </>
         )}
       </span>
       {row.current && (
         <span className="ml-auto flex-none text-micro text-indigo-text">{t('feed.now')}</span>
       )}
-    </li>
+    </>
   )
 }
 

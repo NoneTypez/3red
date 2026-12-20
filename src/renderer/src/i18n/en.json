@@ -75,7 +75,22 @@
         "union": "union",
         "subtract": "subtract from",
         "intersect": "intersect"
-      }
+      },
+      "view": "view"
+    },
+    "angles": {
+      "three-quarter": "3/4",
+      "front": "front",
+      "back": "back",
+      "left": "left",
+      "right": "right",
+      "top": "top",
+      "bottom": "bottom"
+    },
+    "snapshot": {
+      "show": "Show snapshot",
+      "close": "Close snapshot",
+      "alt": "Agent's view, {{angle}}"
     },
     "ask": "ask, question in the chat",
     "stopped": "stopped by you",

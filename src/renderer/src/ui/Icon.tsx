@@ -58,6 +58,14 @@ export function MoveIcon({ className }: { className?: string }) {
   )
 }
 
+export function CloseIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M4 4l8 8M12 4l-8 8" />
+    </Icon>
+  )
+}
+
 export function SquareIcon({ className }: { className?: string }) {
   return (
     <Icon className={className}>

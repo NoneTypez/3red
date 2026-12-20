@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { createI18n } from '../i18n'
 import en from '../i18n/en.json'
-import { PanelView, type PanelViewProps } from './RightPanel'
+import { PanelView, type PanelViewProps, SnapshotPanel } from './RightPanel'
 
 const t = (await createI18n('en')).t
 
@@ -156,5 +156,39 @@ describe('right panel', () => {
     expect(html).not.toContain(en.feed.error)
     expect(html).not.toContain('Boom')
     expect(html).not.toContain('aria-current')
+  })
+
+  it('shows a render_view row with its angle and, once it came, a preview button (4.6)', () => {
+    const html = card(
+      panel({
+        lines: [
+          { id: 0, kind: 'tool', text: 'mcp__scene__render_view', angle: 'three-quarter' },
+          {
+            id: 1,
+            kind: 'tool',
+            text: 'mcp__scene__render_view',
+            angle: 'front',
+            snapshot: 'data:image/png;base64,AAA'
+          }
+        ]
+      }),
+      'feed'
+    )
+    expect(html).toContain(`${en.feed.tools.view} <b class="font-medium text-text">3/4</b>`)
+    expect(html).toContain(`${en.feed.tools.view} <b class="font-medium text-text">front</b>`)
+    expect(html.match(/<button/g)).toHaveLength(1)
+    expect(html).toContain(`aria-label="${en.feed.snapshot.show}"`)
+    expect(html).toMatch(
+      /<img[^>]*src="data:image\/png;base64,AAA"[^>]*class="[^"]*h-\[21px\] w-\[37px\]/
+    )
+  })
+
+  it('draws the large snapshot with its alt and a close button (4.6)', () => {
+    const html = renderToStaticMarkup(
+      <SnapshotPanel t={t} url="data:image/png;base64,AAA" angle="top" onClose={() => {}} />
+    )
+    expect(html).toContain('alt="Agent&#x27;s view, top"')
+    expect(html).toContain(`aria-label="${en.feed.snapshot.close}"`)
+    expect(html).toContain('w-64')
   })
 })

@@ -1,3 +1,4 @@
+import type { ViewAngle } from '../../../shared/view'
 import type { FeedLine } from '../agent/store'
 
 /** The mockup B icons of the scene tools. */
@@ -7,7 +8,8 @@ export type ToolIconName = 'box' | 'paint' | 'move'
  * Scene tools with a dictionary action (`feed.tools.*`) and, when mockup B draws one, an icon.
  * add_primitive names its shape: `feed.tools.add.<shape>`. remove_object, list_objects (4.2) and the
  * hierarchy tools (4.4) have no mockup icon: their rows keep an empty icon column. boolean (4.5) names
- * its operation, `feed.tools.boolean.<operation>`, and has no icon either.
+ * its operation, `feed.tools.boolean.<operation>`, and has no icon either. render_view (4.6) shows its
+ * angle, `feed.angles.<angle>`, as the target, and its snapshot once it came.
  */
 export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconName }>> = {
   mcp__scene__add_primitive: { key: 'add', icon: 'box' },
@@ -18,7 +20,8 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__group: { key: 'group' },
   mcp__scene__ungroup: { key: 'ungroup' },
   mcp__scene__set_parent: { key: 'setParent' },
-  mcp__scene__boolean: { key: 'boolean' }
+  mcp__scene__boolean: { key: 'boolean' },
+  mcp__scene__render_view: { key: 'view' }
 }
 
 /** The dictionary key under `feed.tools` for a tool line, or null when it has none. */
@@ -46,6 +49,10 @@ export type FeedRow =
       icon?: ToolIconName
       name: string
       target?: string
+      /** render_view: the angle, shown as the target in the dictionary's words (4.6). */
+      angle?: ViewAngle
+      /** render_view: the snapshot as a data URL, once it came (4.6). */
+      snapshot?: string
       /** The step the running agent is on: the last row, when it is a tool of the running run. */
       current: boolean
       /** The last step of a run that is done: the last row, when it is a tool of that run. */
@@ -76,6 +83,8 @@ export function feedRows(
         icon: action === null ? undefined : sceneTools[line.text]?.icon,
         name: line.text,
         target: line.target,
+        ...(line.angle === undefined ? {} : { angle: line.angle }),
+        ...(line.snapshot === undefined ? {} : { snapshot: line.snapshot }),
         current: false,
         last: false
       })

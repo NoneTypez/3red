@@ -123,4 +123,23 @@ describe('feed rows', () => {
     expect(rows[0]).not.toHaveProperty('icon', expect.anything())
     expect(rows[1]).toMatchObject({ action: null })
   })
+
+  it('names render_view rows by their angle and carries the snapshot (4.6)', () => {
+    const [row] = feedRows(
+      [
+        line(0, 'tool', 'mcp__scene__render_view', {
+          angle: 'front',
+          toolUseId: 'a',
+          snapshot: 'data:image/png;base64,AAA'
+        })
+      ],
+      null
+    )
+    expect(row).toMatchObject({
+      kind: 'tool',
+      action: 'view',
+      angle: 'front',
+      snapshot: 'data:image/png;base64,AAA'
+    })
+  })
 })
