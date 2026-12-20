@@ -7,7 +7,6 @@ refused tool calls stop being invisible (today `toEvents` drops every `user` mes
 
 ## Goals
 - New `AgentEvent` types in `src/shared/ipc.ts` (zod), produced in main from SDK messages:
-  - `session` — `session_state_changed`: `idle | running | requires_action`;
   - `task` — one type for `task_started`, `task_progress`, `task_updated`, `task_notification`:
     task id, phase, description, short progress summary, final status; `ambient` tasks are dropped;
   - `limit` — `rate_limit_event`: status, reset time, utilization of the five-hour and seven-day windows;
@@ -45,6 +44,9 @@ refused tool calls stop being invisible (today `toEvents` drops every `user` mes
 - 5.1 is the event model only; subagents for the agent come later.
 - Add the tool-result event, without a feed mark.
 - Separate module.
+- Drop the `session` event (2026-12-20, after recording): the SDK sends `session_state_changed` only
+  with the undocumented env var `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`; the runner already knows
+  running/done, and "waiting for an answer" comes with 5.4.
 
 ## Left to the builder
 - Event field names and caps (refusal text length), checked against the recorded logs.

@@ -1,0 +1,145 @@
+// Task 5.1: record real Agent SDK messages as test fixtures for the event model.
+// Writes src/main/agent/fixtures/<scenario>.jsonl, one SDK message per line, trimmed of private data.
+//
+// Run outside the sandbox (uses the local Claude Code login): node scripts/record-agent-events.ts
+// Only this script gives the agent the subagent tool, to record task_* messages; the app does not
+// (ADR-005). Its scene tools are stand-ins with the app's names: one succeeds, one always refuses.
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import {
+  type CanUseTool,
+  createSdkMcpServer,
+  type Options,
+  query,
+  type SDKMessage,
+  type SDKUserMessage,
+  tool
+} from '@anthropic-ai/claude-agent-sdk'
+import { z } from 'zod'
+
+/** Messages the event model reads; everything else (init, stream events, hooks...) is dropped. */
+const KEPT_SYSTEM = new Set(['task_started', 'task_progress', 'task_updated', 'task_notification'])
+const KEPT_TYPES = new Set(['assistant', 'user', 'result', 'rate_limit_event'])
+
+/** The message as a fixture line, with the home directory (also dashed, as in temp paths) written as ~; `undefined` drops it. */
+export function trimForFixture(message: SDKMessage, home: string): SDKMessage | undefined {
+  const kept =
+    KEPT_TYPES.has(message.type) ||
+    (message.type === 'system' && KEPT_SYSTEM.has((message as { subtype: string }).subtype))
+  if (!kept) return undefined
+  const text = JSON.stringify(message)
+    .replaceAll(home, '~')
+    .replaceAll(home.replaceAll('/', '-'), '~')
+  return JSON.parse(text)
+}
+
+const sceneServer = () =>
+  createSdkMcpServer({
+    name: 'scene',
+    version: '0.0.0',
+    tools: [
+      tool('add_primitive', 'Add a box to the scene', { name: z.string() }, async ({ name }) => ({
+        content: [{ type: 'text', text: `Added ${name}.` }]
+      })),
+      tool('remove_object', 'Remove an object by name', { name: z.string() }, async ({ name }) => ({
+        content: [{ type: 'text', text: `No object named ${name}. Nothing changed.` }],
+        isError: true
+      }))
+    ]
+  })
+
+const allowScene: CanUseTool = async (toolName, input) =>
+  toolName === 'Agent' || toolName.startsWith('mcp__scene__')
+    ? { behavior: 'allow', updatedInput: input }
+    : { behavior: 'deny', message: `Tool ${toolName} is not allowed in 3red.` }
+
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(
+    (entry): entry is [string, string] =>
+      entry[1] !== undefined && !/^(CLAUDE|ANTHROPIC)/.test(entry[0])
+  )
+)
+
+const baseOptions = (): Options => ({
+  env,
+  tools: [],
+  mcpServers: { scene: sceneServer() },
+  strictMcpConfig: true,
+  settingSources: [],
+  plugins: [],
+  skills: [],
+  settings: { autoMemoryEnabled: false },
+  canUseTool: allowScene,
+  persistSession: false,
+  maxTurns: 6
+})
+
+async function* oneUserMessage(text: string): AsyncGenerator<SDKUserMessage> {
+  yield { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null }
+}
+
+async function record(name: string, messages: AsyncIterable<SDKMessage>): Promise<void> {
+  const lines: string[] = []
+  try {
+    for await (const message of messages) {
+      const trimmed = trimForFixture(message, homedir())
+      if (trimmed) lines.push(JSON.stringify(trimmed))
+    }
+  } catch (error) {
+    // After interrupt() the SDK throws once the error result is out; that ends the stopped run.
+    if (name !== 'stopped-run') throw error
+  }
+  const dir = join(import.meta.dirname, '../src/main/agent/fixtures')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${name}.jsonl`), `${lines.join('\n')}\n`)
+  console.error(`${name}: ${lines.length} messages`)
+}
+
+async function stoppedRun(): Promise<AsyncIterable<SDKMessage>> {
+  const run = query({
+    prompt: oneUserMessage('Write the numbers from 1 to 300, one per line, with no other text.'),
+    options: { ...baseOptions(), includePartialMessages: true }
+  })
+  return (async function* () {
+    let interrupted = false
+    for await (const message of run) {
+      yield message
+      if (!interrupted && message.type === 'stream_event') {
+        interrupted = true
+        await run.interrupt()
+      }
+    }
+  })()
+}
+
+if (import.meta.main) {
+  await record(
+    'scene-run',
+    query({
+      prompt: 'Add a cube named Crate, then remove the object named Ghost. Use the scene tools.',
+      options: baseOptions()
+    })
+  )
+  await record(
+    'subagent-run',
+    query({
+      prompt:
+        'Use the builder subagent to add a cube named Crate. Do not call scene tools yourself.',
+      options: {
+        ...baseOptions(),
+        tools: ['Agent'],
+        agentProgressSummaries: true,
+        agents: {
+          builder: {
+            description: 'Adds objects to the scene',
+            prompt: 'Add the requested objects with the scene tools, then reply in one line.',
+            tools: ['mcp__scene__add_primitive']
+          }
+        }
+      }
+    })
+  )
+  await record('stopped-run', await stoppedRun())
+}

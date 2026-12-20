@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Map Agent SDK messages to one clear stream of app events (session state, subagent tasks, limits, run usage, tool results), tested on freshly recorded SDK logs.
+**Goal:** Map Agent SDK messages to one clear stream of app events (subagent tasks, limits, run usage, tool results), tested on freshly recorded SDK logs.
 
-**Architecture:** A pure `toEvents(message)` moves from `run.ts` to `src/main/agent/events.ts` and learns five new event types, declared in `agentEventSchema`. A standalone recording script writes trimmed SDK logs to `src/main/agent/fixtures/`; tests replay them line by line. The runner, the renderer and the action log keep their behaviour.
+**Architecture:** A pure `toEvents(message)` moves from `run.ts` to `src/main/agent/events.ts` and learns four new event types (`session` dropped by the owner: the SDK sends it only behind an undocumented env var), declared in `agentEventSchema`. A standalone recording script writes trimmed SDK logs to `src/main/agent/fixtures/`; tests replay them line by line. The runner, the renderer and the action log keep their behaviour.
 
 **Tech Stack:** TypeScript 7, zod 4.6.7, @anthropic-ai/claude-agent-sdk 0.3.350, Vitest 5.
 
@@ -41,7 +41,7 @@ The script is self-contained like `scripts/spike-agent-sdk.ts` (plain `node`, so
 - `subagent-run`: "Use a subagent to add a cube named Crate." — `tools: ['Agent']` (check the tool name in `sdk.d.ts`), `agentProgressSummaries: true` if the option exists, `canUseTool` allows `Agent` and `mcp__scene__*` only. Script only, never the app.
 - `stopped-run`: streaming input, `interrupt()` on the first `assistant` message.
 
-- [ ] **Step 1: Failing tests for `trimForFixture`**: `drops system init and stream events`; `replaces the home directory with ~ in every string` (e.g. a `task_notification` with `output_file: '/Users/x/.claude/...'` and home `/Users/x` gives `~/.claude/...`); `keeps assistant, user, result, rate_limit_event, session_state_changed and task_* messages unchanged otherwise`.
+- [ ] **Step 1: Failing tests for `trimForFixture`**: `drops system init and stream events`; `replaces the home directory with ~ in every string` (e.g. a `task_notification` with `output_file: '/Users/x/.claude/...'` and home `/Users/x` gives `~/.claude/...`); `keeps assistant, user, result, rate_limit_event and task_* messages unchanged otherwise`.
 - [ ] **Step 2:** `npx vitest run scripts/record-agent-events.test.ts` — FAIL (module missing).
 - [ ] **Step 3:** Implement `trimForFixture` (string replace over `JSON.stringify`, then parse) and the scenarios; the script writes `<fixtures>/<scenario>.jsonl`.
 - [ ] **Step 4:** Test passes.
@@ -58,14 +58,13 @@ The script is self-contained like `scripts/spike-agent-sdk.ts` (plain `node`, so
 **Interfaces:**
 - Consumes: fixtures from Task 1.
 - Produces: `toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean }` in `events.ts`; `targetOf`, `shapeOf`, `operationOf`, `angleOf` move there unchanged. New `AgentEvent` members (in `ipc.ts`, `TEXT_LENGTH = 500` for capped strings):
-  - `{ type: 'session', state: 'idle' | 'running' | 'requires_action' }` — `system/session_state_changed`.
   - `{ type: 'task', taskId, status: 'running' | 'completed' | 'failed' | 'stopped', description?, summary?, toolUseId?, error? }` — `task_started` and `task_progress` → `running` (progress carries `summary`); `task_updated` `patch.status` `pending`/`running` → `running`, `completed`, `failed`, `killed` → `stopped`, others → no event, a patch without status → no event; `task_notification` → its status, `summary` from it. `ambient: true` or `skip_transcript: true` → no event. `taskId`/`toolUseId` use the existing 200-char id schema.
   - `{ type: 'limit', status: 'allowed' | 'allowed_warning' | 'rejected', window?: string, utilization?: number (0–1), resetsAt?: number (unix seconds) }` — from typed `rate_limit_info` fields (`rateLimitType` → `window`); untyped fields are ignored.
   - `{ type: 'usage', costUsd: number ≥ 0, durationMs: int ≥ 0 }` — from every `result` (success or error), emitted before the error event of a failed result.
   - `{ type: 'toolResult', toolUseId, isError: boolean, message? }` — one per `tool_result` block in a `user` message; `message` only when `isError`, text capped at 500.
 
 - [ ] **Step 1: Failing tests in `events.test.ts`**, reading fixtures with `readFileSync` + split lines + `JSON.parse`, mapping all lines with `toEvents`, and asserting on the flattened events:
-  - `scene-run gives tool, toolResult refusal for remove_object, limit, usage and session idle` (refusal `message` contains `Ghost`; `limit.status === 'allowed'`; `usage.costUsd > 0`);
+  - `scene-run gives tool, toolResult refusal for remove_object, limit and usage` (refusal `message` contains `Ghost`; `limit.status === 'allowed'`; `usage.costUsd > 0`);
   - `subagent-run gives a running task and an ended task with the same taskId`;
   - `stopped-run ends with usage and an error-flagged result`;
   - every produced event passes `agentEventSchema.parse` (one test over all three fixtures);
@@ -73,7 +72,7 @@ The script is self-contained like `scripts/spike-agent-sdk.ts` (plain `node`, so
 - [ ] **Step 2:** `npx vitest run src/main/agent/events.test.ts` — FAIL.
 - [ ] **Step 3:** Add the schemas, move `toEvents` and helpers, add the new branches.
 - [ ] **Step 4:** `npx vitest run src/main/agent` — PASS, including every existing `run.test.ts` stop test (Review Focus 5).
-- [ ] **Step 5:** Commit `feat(agent): event model for session, tasks, limits, usage and tool results (5.1)`.
+- [ ] **Step 5:** Commit `feat(agent): event model for tasks, limits, usage and tool results (5.1)`.
 
 ### Task 3: Check and roadmap
 
