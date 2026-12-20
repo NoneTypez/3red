@@ -826,6 +826,68 @@ describe('boolean', () => {
     }
   )
 
+  it.each([
+    [
+      'subtract',
+      '"Ring" does not reach into "Block", so this would change nothing. Move "Ring" first. Nothing changed.'
+    ],
+    [
+      'intersect',
+      '"Block" and "Ring" do not overlap, so their intersection is empty. Nothing changed.'
+    ]
+  ] as const)('refuses to %s a ring lying on top of a large block', async (operation, message) => {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },
+      undefined
+    )
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Ring',
+        geometry: { kind: 'torus', radius: 1, tube: 0.2 },
+        position: [0, 20.2, 0],
+        rotation: [Math.PI / 2, 0, 0]
+      },
+      undefined
+    )
+    events.length = 0
+    const result = await tools.boolean.handler(
+      { name: 'Block', tool: 'Ring', operation },
+      undefined
+    )
+    expect(textOf(result)).toBe(message)
+    expect(tools.scene().objects).toHaveLength(2)
+    expect(events).toEqual([])
+  })
+
+  it('keeps a small cut in a small target scaled up', async () => {
+    const { tools } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Block', geometry: { kind: 'box', width: 0.2, height: 0.2, depth: 0.2 } },
+      undefined
+    )
+    await tools.transformObject.handler(
+      { name: 'Block', position: [0, 10, 0], rotation: undefined, scale: [100, 100, 100] },
+      undefined
+    )
+    // The block's top is at 20; the pin dips 0.001 into it.
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Pin',
+        geometry: { kind: 'cylinder', radius: 0.02, height: 1 },
+        position: [0, 20.499, 0]
+      },
+      undefined
+    )
+    const result = await tools.boolean.handler(
+      { name: 'Block', tool: 'Pin', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(result)).toBe('Cut "Pin" out of "Block".')
+  })
+
   it('keeps a graze and a small cut in a large target', async () => {
     // The 1 x 2 x 1 crate rests on the grid (top at 2); the cutter dips 0.0001 into it.
     const graze = await crateAndRod([0, 3.4999, 0], { kind: 'box', width: 2, height: 3, depth: 2 })

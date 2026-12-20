@@ -1,5 +1,5 @@
 // Scene geometry as three.js meshes data (task 4.1; boolean recipes since 4.5). Shared: the renderer
-// draws with it, and main builds a boolean result once to refuse an empty or broken one.
+// draws with it, and main builds the three CSG parts of a boolean step to refuse an empty or no-op one.
 
 import {
   Box3,
@@ -145,9 +145,16 @@ function surfaceArea(geometry: BufferGeometry): number {
   return total
 }
 
-/** Whether a CSG part is a solid rather than nothing or a sliver: its mean thickness 3V/A. */
+/**
+ * Whether a CSG part is a solid rather than nothing or a sliver: its mean thickness 3V/A. The part is
+ * centred first: an open sliver has no true volume, and its signed volume about a far origin grows
+ * with that distance instead of its thickness (review, 4.5).
+ */
 function isSolid(geometry: BufferGeometry, size: number): boolean {
   if (triangleCount(geometry) === 0) return false
+  geometry.computeBoundingBox()
+  const centre = geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3()
+  geometry.translate(-centre.x, -centre.y, -centre.z)
   const area = surfaceArea(geometry)
   return area > 0 && (3 * Math.abs(meshVolume(geometry))) / area > SLIVER * size
 }
@@ -163,7 +170,6 @@ export function booleanParts(target: Geometry, step: Omit<BooleanStep, 'operatio
   const tool = toolBrush(step)
   const bounds = new Box3().setFromObject(base).union(new Box3().setFromObject(tool))
   const size = Math.max(
-    1,
     ...bounds.min.toArray().map(Math.abs),
     ...bounds.max.toArray().map(Math.abs)
   )

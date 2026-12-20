@@ -480,8 +480,8 @@ export function createSceneTools({
         tool: used.id,
         operation: args.operation
       }
-      // Build the result before committing: three-bvh-csg can return nothing, change nothing or fail
-      // (risk, 4.5).
+      // Check the step before committing: main builds only the three CSG parts of target and tool,
+      // because three-bvh-csg can return nothing, change nothing or fail (risk, 4.5).
       try {
         const next = applySceneAction(doc, action).objects.find((o) => o.id === target.id)
         if (next && !isGroup(next) && !isGroup(target)) {
