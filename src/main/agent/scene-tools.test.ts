@@ -362,7 +362,8 @@ describe('the scene server', () => {
       tools.group,
       tools.ungroup,
       tools.setParent,
-      tools.boolean
+      tools.boolean,
+      tools.renderView
     ].map((t) => `mcp__${SCENE_SERVER}__${t.name}`)
     expect(names).toEqual(SCENE_TOOL_NAMES)
   })
@@ -992,5 +993,109 @@ describe('boolean', () => {
       undefined
     )
     expect(textOf(self)).toBe('"Crate" cannot be cut or joined with itself.')
+  })
+})
+
+describe('render_view', () => {
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAwAAAAMA'
+  const meta = (toolUseId?: string) =>
+    ({ _meta: toolUseId ? { 'claudecode/toolUseId': toolUseId } : {} }) as never
+
+  function withShapes(snapshot = vi.fn(async () => PNG)) {
+    const events: AgentEvent[] = []
+    let n = 0
+    const tools = createSceneTools({
+      emit: (e: AgentEvent) => events.push(e),
+      newId: () => `obj-${++n}`,
+      snapshot
+    })
+    return { tools, events, snapshot }
+  }
+
+  async function addTwo(tools: ReturnType<typeof createSceneTools>) {
+    await tools.addPrimitive.handler(box, undefined)
+    await tools.addPrimitive.handler({ ...box, name: 'Lid' }, undefined)
+    await tools.group.handler({ name: 'Chest', objects: ['Crate', 'Lid'] }, undefined)
+  }
+
+  it('returns the snapshot image and a summary, and emits it for the feed', async () => {
+    const { tools, events, snapshot } = withShapes()
+    await addTwo(tools)
+    events.length = 0
+    const result = await tools.renderView.handler({ angle: 'front' }, meta('toolu_1'))
+
+    expect(snapshot).toHaveBeenCalledWith('front', tools.scene())
+    expect(result.isError).toBeUndefined()
+    expect(result.content).toEqual([
+      { type: 'image', data: PNG, mimeType: 'image/png' },
+      { type: 'text', text: 'View from front: 2 shapes.' }
+    ])
+    expect(events).toEqual([{ type: 'snapshot', toolUseId: 'toolu_1', png: PNG }])
+  })
+
+  it('looks from three-quarter by default', async () => {
+    const { tools, snapshot } = withShapes()
+    await addTwo(tools)
+    const result = await tools.renderView.handler({ angle: undefined }, meta('toolu_1'))
+    expect(snapshot).toHaveBeenCalledWith('three-quarter', tools.scene())
+    expect(result.content[1]).toEqual({ type: 'text', text: 'View from three-quarter: 2 shapes.' })
+  })
+
+  it('still returns the image but emits nothing without a tool_use id', async () => {
+    const { tools, events } = withShapes()
+    await addTwo(tools)
+    events.length = 0
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const result = await tools.renderView.handler({ angle: 'top' }, meta())
+    expect(result.content[0]).toMatchObject({ type: 'image', data: PNG })
+    expect(events).toEqual([])
+    expect(error).toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it.each([
+    ['an empty scene', async () => {}],
+    [
+      'a scene of groups only',
+      async (tools: ReturnType<typeof createSceneTools>) => {
+        await tools.addPrimitive.handler(box, undefined)
+        await tools.group.handler({ name: 'Pile', objects: ['Crate'] }, undefined)
+        await tools.removeObject.handler({ name: 'Crate' }, undefined)
+      }
+    ]
+  ])('refuses %s without asking the window', async (_name, fill) => {
+    const { tools, snapshot } = withShapes()
+    await fill(tools)
+    const result = await tools.renderView.handler({ angle: undefined }, meta('toolu_1'))
+    expect(result).toEqual({
+      content: [{ type: 'text', text: 'The scene is empty, so there is nothing to show.' }],
+      isError: true
+    })
+    expect(snapshot).not.toHaveBeenCalled()
+  })
+
+  it('refuses when the window cannot take the snapshot, and changes nothing', async () => {
+    const { tools, events } = withShapes(
+      vi.fn(async () => {
+        throw new Error('timeout')
+      })
+    )
+    await addTwo(tools)
+    const before = tools.scene()
+    events.length = 0
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const result = await tools.renderView.handler({ angle: 'left' }, meta('toolu_1'))
+    expect(result).toEqual({
+      content: [{ type: 'text', text: 'The 3D view could not take a snapshot. Nothing changed.' }],
+      isError: true
+    })
+    expect(tools.scene()).toBe(before)
+    expect(events).toEqual([])
+    error.mockRestore()
+  })
+
+  it('tells the model which side each angle shows', () => {
+    const { tools } = withShapes()
+    expect(tools.renderView.description).toContain('front looks at the +Z side')
   })
 })

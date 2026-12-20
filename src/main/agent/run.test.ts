@@ -63,6 +63,53 @@ describe('createAgentRunner', () => {
     ])
   })
 
+  it('carries the tool_use id, and the angle of render_view (three-quarter when left out)', async () => {
+    const { runner, events } = setup(
+      fakeStart([
+        assistant([
+          { type: 'tool_use', id: 'toolu_1', name: 'mcp__scene__render_view', input: {} },
+          {
+            type: 'tool_use',
+            id: 'toolu_2',
+            name: 'mcp__scene__render_view',
+            input: { angle: 'top' }
+          },
+          {
+            type: 'tool_use',
+            id: 'toolu_3',
+            name: 'mcp__scene__render_view',
+            input: { angle: 'isometric' }
+          },
+          {
+            type: 'tool_use',
+            id: 'toolu_4',
+            name: 'mcp__scene__list_objects',
+            input: { angle: 'top' }
+          }
+        ]),
+        result({ subtype: 'success', is_error: false, result: 'Done.' })
+      ])
+    )
+    await runner.run('look at it')
+
+    expect(events.filter((e) => e.type === 'tool')).toEqual([
+      {
+        type: 'tool',
+        name: 'mcp__scene__render_view',
+        angle: 'three-quarter',
+        toolUseId: 'toolu_1'
+      },
+      { type: 'tool', name: 'mcp__scene__render_view', angle: 'top', toolUseId: 'toolu_2' },
+      {
+        type: 'tool',
+        name: 'mcp__scene__render_view',
+        angle: 'three-quarter',
+        toolUseId: 'toolu_3'
+      },
+      { type: 'tool', name: 'mcp__scene__list_objects', toolUseId: 'toolu_4' }
+    ])
+  })
+
   it.each([
     [undefined, undefined],
     [{}, undefined],

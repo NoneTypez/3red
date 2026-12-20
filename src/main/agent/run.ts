@@ -9,6 +9,7 @@ import {
   type PrimitiveKind,
   primitiveKinds
 } from '../../shared/scene'
+import { type ViewAngle, viewAngles } from '../../shared/view'
 import type { RunQuery } from './stream'
 
 /** Starts one SDK run; in the app it builds fresh options and opens a streaming query. */
@@ -49,6 +50,15 @@ export function operationOf(input: unknown): BooleanOperation | undefined {
   return booleanOperations.find((known) => known === operation)
 }
 
+/** The snapshot angle of a render_view input; three-quarter when it names none it knows (4.6). */
+export function angleOf(input: unknown): ViewAngle {
+  if (typeof input !== 'object' || input === null || !('angle' in input)) return 'three-quarter'
+  const { angle } = input
+  return viewAngles.find((known) => known === angle) ?? 'three-quarter'
+}
+
+const RENDER_VIEW = 'mcp__scene__render_view'
+
 /** Events for one SDK message; `failed` marks a result that ended the run with an error. */
 function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean } {
   if (message.type === 'assistant') {
@@ -65,7 +75,9 @@ function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean 
           name: block.name,
           ...(target ? { target } : {}),
           ...(shape ? { shape } : {}),
-          ...(operation ? { operation } : {})
+          ...(operation ? { operation } : {}),
+          ...(block.name === RENDER_VIEW ? { angle: angleOf(block.input) } : {}),
+          ...(typeof block.id === 'string' && block.id ? { toolUseId: block.id } : {})
         })
       }
     }
