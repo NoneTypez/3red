@@ -63,6 +63,8 @@ test('clicking a feed row outlines its object, and snapshots never show the outl
       await expect(canvas).toHaveAttribute('data-selected', 'box')
       const clear = page.getByTitle('Clear selection')
       await expect(clear).toHaveAttribute('aria-pressed', 'true')
+      // The row text, object name included, stays the button's accessible name.
+      await expect(clear).toHaveAccessibleName(/Crate/)
       // Only the selected row is raised: the last-step highlight is off.
       await expect(rows.filter({ has: clear })).toHaveClass(/bg-surface-raised/)
       await expect(rows.and(page.locator('.bg-surface-raised'))).toHaveCount(1)
