@@ -19,6 +19,7 @@ import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { angleCamera, SNAPSHOT_SIZE, type ViewAngle } from '../../../shared/view'
 import { createAnimator } from './animator'
 import { easeOut, sceneMotion } from './motion'
+import { setOutline } from './outline'
 import { syncScene } from './sync'
 
 export interface SceneView {
@@ -37,6 +38,8 @@ export interface SceneView {
    * Throws when there are no shapes.
    */
   snapshot(angle: ViewAngle): string
+  /** Outline the object with this id (a group: every shape inside it); null clears. */
+  select(id: string | null): void
   dispose(): void
 }
 
@@ -255,6 +258,8 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     renderOwnerView()
   })
 
+  let selected: string | null = null
+
   const snapshotCamera = new PerspectiveCamera(50, 1, 0.1, 1000)
   /**
    * One JS task: resize the drawing buffer (not the CSS box), render, read it, restore, and render
@@ -285,6 +290,8 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
 
     const pixelRatio = renderer.getPixelRatio()
     const { width, height } = canvas
+    // The outline is a view aid, not part of the model: keep it out of the snapshot.
+    setOutline(objects, null)
     try {
       renderer.setPixelRatio(1)
       renderer.setSize(SNAPSHOT_SIZE, SNAPSHOT_SIZE, false)
@@ -296,12 +303,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       renderer.setPixelRatio(pixelRatio)
       // Drawing-buffer size back in CSS pixels; setSize multiplies by the pixel ratio again.
       renderer.setSize(width / pixelRatio, height / pixelRatio, false)
+      setOutline(objects, selected)
     }
   }
 
   return {
     setDocument(doc, live = false) {
+      // Lines are not synced like meshes: clear them so they never ride into a fading-out group.
+      setOutline(objects, null)
       animator.apply(doc, live, performance.now())
+      setOutline(objects, selected)
       frame(true, live)
     },
     endGlow() {
@@ -313,11 +324,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       frame(false)
     },
     snapshot,
+    select(id) {
+      selected = id
+      setOutline(objects, id)
+    },
     dispose() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
       controls.dispose()
       animator.dispose()
+      setOutline(objects, null)
       syncScene(objects, emptyScene)
       grid.dispose()
       environment.dispose()

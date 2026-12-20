@@ -10,19 +10,22 @@ import { createSceneView, type SceneView as View } from './view'
  * `liveStep` is the id of the run's current feed step, null when no run is live (4.7): while it is set,
  * scene changes animate and the shapes they touch glow until the step changes. The first document and
  * the first one after a `viewKey` change are shown at once.
+ * `selected` is the id of the object to outline (4.8), null for none.
  */
 export function SceneView({
   document,
   viewKey = null,
   label,
   onRenderRequest,
-  liveStep = null
+  liveStep = null,
+  selected = null
 }: {
   document: SceneDocument
   viewKey?: string | null
   label: string
   onRenderRequest?: ThreeRedApi['onRenderRequest']
   liveStep?: number | null
+  selected?: string | null
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<View | null>(null)
@@ -58,6 +61,11 @@ export function SceneView({
     viewRef.current?.setDocument(document, liveStepRef.current !== null && sameKey)
   }, [document, viewKey])
 
+  // Declared after the document effect: a new document clears and redraws the outline on its own.
+  useEffect(() => {
+    viewRef.current?.select(selected)
+  }, [selected])
+
   // The request carries main's current scene: the store → effect path may still be one step behind.
   useEffect(() => {
     if (!onRenderRequest) return
@@ -69,5 +77,12 @@ export function SceneView({
     })
   }, [onRenderRequest])
 
-  return <canvas ref={canvasRef} aria-label={label} className="absolute inset-0 block size-full" />
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-label={label}
+      data-selected={selected ?? undefined}
+      className="absolute inset-0 block size-full"
+    />
+  )
 }
