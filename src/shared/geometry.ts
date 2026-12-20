@@ -96,6 +96,28 @@ export function geometryKey(geometry: Geometry): string {
   return JSON.stringify(geometry)
 }
 
+/**
+ * Volume enclosed by a built closed geometry (sum of signed tetrahedra); the boolean tool compares
+ * it before and after to tell a step that changes nothing (review, 4.5).
+ */
+export function meshVolume(geometry: BufferGeometry): number {
+  const position = geometry.getAttribute('position')
+  const index = geometry.index
+  const count = index ? index.count : position.count
+  const vertex = (i: number) => (index ? index.getX(i) : i)
+  let total = 0
+  for (let i = 0; i + 2 < count; i += 3) {
+    const a = vertex(i)
+    const b = vertex(i + 1)
+    const c = vertex(i + 2)
+    const [ax, ay, az] = [position.getX(a), position.getY(a), position.getZ(a)]
+    const [bx, by, bz] = [position.getX(b), position.getY(b), position.getZ(b)]
+    const [cx, cy, cz] = [position.getX(c), position.getY(c), position.getZ(c)]
+    total += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6
+  }
+  return total
+}
+
 /** Triangles in a built geometry. */
 export function triangleCount(geometry: BufferGeometry): number {
   const count = geometry.index ? geometry.index.count : geometry.getAttribute('position').count

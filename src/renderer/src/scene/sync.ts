@@ -10,8 +10,6 @@ import {
 import { buildGeometry, geometryKey } from '../../../shared/geometry'
 import { isGroup, type MeshObject, materialOf, type SceneDocument } from '../../../shared/scene'
 
-export { buildGeometry }
-
 export type SceneMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
 function sceneId(object: Object3D): unknown {

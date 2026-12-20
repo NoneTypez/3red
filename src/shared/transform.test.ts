@@ -4,6 +4,7 @@ import {
   type HierarchyNode,
   keepWorldUnder,
   localMatrix,
+  matchesWorld,
   worldPosition
 } from './transform'
 
@@ -85,5 +86,20 @@ describe('hierarchy math', () => {
   it('takes a small real turn of the parent into account', () => {
     const nodes = [node('g', { rotation: [0, 1e-4, 0] }), node('c', { rotation: [0, 0.5, 0] })]
     expect(keepWorldUnder(nodes, 'c', 'g').rotation[1]).toBeCloseTo(0.5 - 1e-4, 6)
+  })
+})
+
+describe('matchesWorld (4.5)', () => {
+  it('is true when the kept transform places the node exactly', () => {
+    const nodes = [
+      node('p', { position: [1, 2, 3], rotation: [0, 0.5, 0], scale: [2, 2, 2] }),
+      node('a', { position: [0, 1, 0], rotation: [0.3, 0, 0] })
+    ]
+    expect(matchesWorld(nodes, 'a', 'p', keepWorldUnder(nodes, 'a', 'p'))).toBe(true)
+  })
+
+  it('is false for a turned node under an unequal scale (a shear)', () => {
+    const nodes = [node('p', { scale: [2, 1, 1] }), node('a', { rotation: [0, 0, Math.PI / 4] })]
+    expect(matchesWorld(nodes, 'a', 'p', keepWorldUnder(nodes, 'a', 'p'))).toBe(false)
   })
 })

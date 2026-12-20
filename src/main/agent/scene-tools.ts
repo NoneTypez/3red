@@ -4,10 +4,11 @@
 import { randomUUID } from 'node:crypto'
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { buildGeometry, triangleCount } from '../../shared/geometry'
+import { buildGeometry, meshVolume, triangleCount } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
 import {
   applySceneAction,
+  type BooleanOperation,
   booleanOperations,
   boxGeometrySchema,
   coneGeometrySchema,
@@ -20,6 +21,7 @@ import {
   findObjectByName,
   type GroupObject,
   isGroup,
+  type MeshObject,
   materialOf,
   meshObjectSchema,
   type PrimitiveGeometry,
@@ -158,6 +160,43 @@ function text(message: string) {
 
 function failure(message: string) {
   return { ...text(message), isError: true }
+}
+
+/** Volumes closer than this share of the target's count as unchanged. */
+const SAME_VOLUME = 1e-6
+
+/**
+ * Why a boolean result is refused, if it is: nothing left, or nothing changed because the shapes
+ * do not touch or one holds the other (review, 4.5). The message tells the agent what to move.
+ */
+function booleanRefusal(
+  target: MeshObject,
+  next: MeshObject,
+  tool: string,
+  operation: BooleanOperation
+): string | undefined {
+  const before = buildGeometry(target.geometry)
+  const after = buildGeometry(next.geometry)
+  const empty = triangleCount(after) === 0
+  const [was, now] = [meshVolume(before), meshVolume(after)]
+  before.dispose()
+  after.dispose()
+  const name = `"${target.name}"`
+  const by = `"${tool}"`
+  if (empty) {
+    return operation === 'subtract'
+      ? `${by} covers all of ${name}: cutting it out would leave nothing. Nothing changed.`
+      : `${name} and ${by} do not overlap, so their intersection is empty. Nothing changed.`
+  }
+  if (Math.abs(now - was) <= SAME_VOLUME * Math.max(Math.abs(was), 1e-9)) {
+    const why = {
+      union: `${by} is entirely inside ${name}`,
+      subtract: `${by} does not touch ${name}`,
+      intersect: `${name} is entirely inside ${by}`
+    }[operation]
+    return `${why}, so this would change nothing. Move ${by} first. Nothing changed.`
+  }
+  return undefined
 }
 
 export function createSceneTools({
@@ -445,18 +484,12 @@ export function createSceneTools({
         tool: used.id,
         operation: args.operation
       }
-      // Build the result once: three-bvh-csg can return nothing (no overlap) or fail (risk, 4.5).
+      // Build the result once: three-bvh-csg can return nothing, change nothing or fail (risk, 4.5).
       try {
         const next = applySceneAction(doc, action).objects.find((o) => o.id === target.id)
-        if (next && !isGroup(next)) {
-          const built = buildGeometry(next.geometry)
-          const triangles = triangleCount(built)
-          built.dispose()
-          if (triangles === 0) {
-            return failure(
-              `The result is empty: "${target.name}" and "${used.name}" do not overlap where it matters. Nothing changed.`
-            )
-          }
+        if (next && !isGroup(next) && !isGroup(target)) {
+          const refused = booleanRefusal(target, next, used.name, args.operation)
+          if (refused) return failure(refused)
         }
       } catch (error) {
         if (error instanceof SceneActionError) return failure(error.message)

@@ -3,7 +3,7 @@
 // and agent tools produce SceneActions.
 
 import { z } from 'zod'
-import { keepWorldUnder } from './transform'
+import { keepWorldUnder, matchesWorld } from './transform'
 
 const finite = z.number().finite()
 const positive = finite.positive()
@@ -444,10 +444,17 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
           `"${tool.name}" has objects inside it; move them out first (set_parent).`
         )
       }
+      const placement = keepWorldUnder(doc.objects, tool.id, target.id)
+      if (!matchesWorld(doc.objects, tool.id, target.id, placement)) {
+        throw new SceneActionError(
+          `"${target.name}" or a group above it is scaled unevenly and "${tool.name}" is turned against it, so the result would come out skewed. ` +
+            'Give them a scale of [1, 1, 1] and set their sizes in their shapes instead.'
+        )
+      }
       const step: BooleanStep = {
         operation: action.operation,
         geometry: tool.geometry,
-        ...keepWorldUnder(doc.objects, tool.id, target.id)
+        ...placement
       }
       const geometry: BooleanGeometry =
         target.geometry.kind === 'boolean'

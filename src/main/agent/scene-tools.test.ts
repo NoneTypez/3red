@@ -686,13 +686,13 @@ describe('hierarchy in the other tools', () => {
 })
 
 describe('boolean', () => {
-  async function crateAndRod(position: [number, number, number]) {
+  async function crateAndRod(
+    position: [number, number, number],
+    geometry: Args['geometry'] = { kind: 'cylinder', radius: 0.2, height: 3 }
+  ) {
     const { tools, events } = setup()
     await tools.addPrimitive.handler(box, undefined)
-    await tools.addPrimitive.handler(
-      { ...box, name: 'Rod', geometry: { kind: 'cylinder', radius: 0.2, height: 3 }, position },
-      undefined
-    )
+    await tools.addPrimitive.handler({ ...box, name: 'Rod', geometry, position }, undefined)
     events.length = 0
     return { tools, events }
   }
@@ -715,19 +715,56 @@ describe('boolean', () => {
     })
   })
 
-  it('refuses an empty result and changes nothing', async () => {
-    const { tools, events } = await crateAndRod([5, 1, 0])
-    const result = await tools.boolean.handler(
-      { name: 'Crate', tool: 'Rod', operation: 'intersect' },
-      undefined
-    )
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toBe(
-      'The result is empty: "Crate" and "Rod" do not overlap where it matters. Nothing changed.'
-    )
-    expect(tools.scene().objects).toHaveLength(2)
-    expect(events).toEqual([])
-  })
+  it.each([
+    [
+      'an empty intersection',
+      [5, 1, 0],
+      undefined,
+      'intersect',
+      '"Crate" and "Rod" do not overlap, so their intersection is empty. Nothing changed.'
+    ],
+    [
+      'a cut that leaves nothing',
+      [0, 1, 0],
+      { kind: 'box', width: 3, height: 3, depth: 3 },
+      'subtract',
+      '"Rod" covers all of "Crate": cutting it out would leave nothing. Nothing changed.'
+    ],
+    [
+      'a cut by a tool that does not touch',
+      [5, 1, 0],
+      undefined,
+      'subtract',
+      '"Rod" does not touch "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'a union with a tool inside',
+      [0, 1, 0],
+      { kind: 'sphere', radius: 0.2 },
+      'union',
+      '"Rod" is entirely inside "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ],
+    [
+      'an intersection with a target inside',
+      [0, 1, 0],
+      { kind: 'box', width: 3, height: 3, depth: 3 },
+      'intersect',
+      '"Crate" is entirely inside "Rod", so this would change nothing. Move "Rod" first. Nothing changed.'
+    ]
+  ] as const)(
+    'refuses %s and changes nothing',
+    async (_, position, geometry, operation, message) => {
+      const { tools, events } = await crateAndRod([...position], geometry)
+      const result = await tools.boolean.handler(
+        { name: 'Crate', tool: 'Rod', operation },
+        undefined
+      )
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(message)
+      expect(tools.scene().objects).toHaveLength(2)
+      expect(events).toEqual([])
+    }
+  )
 
   it('passes on the scene error for an unknown or unfit object', async () => {
     const { tools } = await crateAndRod([0, 1, 0])

@@ -1,26 +1,6 @@
-import type { BufferGeometry } from 'three'
 import { describe, expect, it } from 'vitest'
-import { buildGeometry, triangleCount } from './geometry'
+import { buildGeometry, triangleCount, meshVolume as volume } from './geometry'
 import type { BooleanGeometry, BooleanStep, Geometry } from './scene'
-
-/** Signed volume of a closed triangle mesh (divergence theorem); a hole shows as less volume. */
-function volume(geometry: BufferGeometry): number {
-  const position = geometry.getAttribute('position')
-  const index = geometry.index
-  const count = index ? index.count : position.count
-  const at = (i: number) => {
-    const v = index ? index.getX(i) : i
-    return [position.getX(v), position.getY(v), position.getZ(v)] as const
-  }
-  let total = 0
-  for (let i = 0; i < count; i += 3) {
-    const [ax, ay, az] = at(i)
-    const [bx, by, bz] = at(i + 1)
-    const [cx, cy, cz] = at(i + 2)
-    total += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6
-  }
-  return total
-}
 
 const cube: Geometry = { kind: 'box', width: 1, height: 1, depth: 1 }
 // A 12-sided prism: its cross-section is 3 r^2 = 0.27 for r = 0.3.

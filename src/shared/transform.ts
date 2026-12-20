@@ -133,6 +133,26 @@ export function keepWorldUnder(
   }
 }
 
+/**
+ * Whether `transform` places the node as its true matrix under `parent` does. False when that matrix
+ * holds a shear (a rotation under an unequal scale), which a position, rotation and scale cannot
+ * express (review, 4.5).
+ */
+export function matchesWorld(
+  nodes: readonly HierarchyNode[],
+  id: string,
+  parent: string | null,
+  transform: Transform
+): boolean {
+  const world = worldMatrix(nodes, id)
+  const local = parent === null ? world : worldMatrix(nodes, parent).invert().multiply(world)
+  const expected = local.elements
+  const actual = localMatrix(transform).elements
+  const size = Math.max(1, ...expected.map(Math.abs))
+  // The transform is rounded to 6 places; a shear shows far above that.
+  return expected.every((v, i) => Math.abs(v - (actual[i] ?? 0)) <= 1e-4 * size)
+}
+
 /** The node's centre in scene space. */
 export function worldPosition(nodes: readonly HierarchyNode[], id: string): Vec3 {
   const p = new Vector3().setFromMatrixPosition(worldMatrix(nodes, id))

@@ -396,6 +396,20 @@ describe('boolean (4.5)', () => {
     ])
   })
 
+  it('refuses a step that would come out skewed by an unequal scale', () => {
+    const skewed: SceneDocument = {
+      objects: [
+        box('a', { scale: [2, 1, 1] }),
+        box('b', { name: 'Rod', geometry: rod, rotation: [0, 0, Math.PI / 4] })
+      ]
+    }
+    expect(() =>
+      applySceneAction(skewed, { type: 'boolean', id: 'a', tool: 'b', operation: 'subtract' })
+    ).toThrow(
+      '"Box a" or a group above it is scaled unevenly and "Rod" is turned against it, so the result would come out skewed. Give them a scale of [1, 1, 1] and set their sizes in their shapes instead.'
+    )
+  })
+
   it('refuses itself, a group, a plane and a tool with objects inside', () => {
     const withChild: SceneDocument = {
       objects: [...doc.objects, box('k', { name: 'Kid', parent: 'b' })]
