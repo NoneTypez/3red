@@ -11,11 +11,12 @@ export const sceneMotion = {
 
 /**
  * The live glow on the shapes the current step changed: the indigo token as emissive colour. The strength
- * is tuned by eye on live screenshots, like the light intensities (4.3).
+ * was tuned by eye on live screenshots (design/compare/live-visualization): at 0.35 a red shape read pink
+ * and a grey one blue; at 0.12 the changed shapes still stand out and keep their own colour.
  */
 export const sceneGlow = {
   color: '#7c8cf8',
-  strength: 0.35
+  strength: 0.12
 } as const
 
 /** Ease-out cubic, the curve of every UI and 3D transition in DESIGN.md; t is clamped to [0, 1]. */
