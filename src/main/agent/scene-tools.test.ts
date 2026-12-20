@@ -735,7 +735,7 @@ describe('boolean', () => {
       [5, 1, 0],
       undefined,
       'subtract',
-      '"Rod" does not touch "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
+      '"Rod" does not reach into "Crate", so this would change nothing. Move "Rod" first. Nothing changed.'
     ],
     [
       'a union with a tool inside',
@@ -766,7 +766,43 @@ describe('boolean', () => {
     }
   )
 
-  it('keeps a small cut in a large target', async () => {
+  it('refuses a cut by a tool that only touches a face', async () => {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(
+      { ...box, name: 'Plate', geometry: { kind: 'box', width: 10, height: 0.1, depth: 10 } },
+      undefined
+    )
+    await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Cutter',
+        geometry: { kind: 'box', width: 4, height: 2, depth: 4 },
+        position: [1.3, 1.1, 2.7],
+        rotation: [0, 0.7, 0]
+      },
+      undefined
+    )
+    events.length = 0
+    const result = await tools.boolean.handler(
+      { name: 'Plate', tool: 'Cutter', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(result)).toBe(
+      '"Cutter" does not reach into "Plate", so this would change nothing. Move "Cutter" first. Nothing changed.'
+    )
+    expect(tools.scene().objects).toHaveLength(2)
+    expect(events).toEqual([])
+  })
+
+  it('keeps a graze and a small cut in a large target', async () => {
+    // The 1 x 2 x 1 crate rests on the grid (top at 2); the cutter dips 0.0001 into it.
+    const graze = await crateAndRod([0, 3.4999, 0], { kind: 'box', width: 2, height: 3, depth: 2 })
+    const grazed = await graze.tools.boolean.handler(
+      { name: 'Crate', tool: 'Rod', operation: 'subtract' },
+      undefined
+    )
+    expect(textOf(grazed)).toBe('Cut "Rod" out of "Crate".')
+
     const { tools } = setup()
     await tools.addPrimitive.handler(
       { ...box, name: 'Block', geometry: { kind: 'box', width: 20, height: 20, depth: 20 } },

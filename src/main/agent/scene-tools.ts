@@ -163,14 +163,17 @@ function failure(message: string) {
 }
 
 /**
- * Volumes closer than this share of the target's count as unchanged: CSG noise stays near 1e-16,
- * while a pin 0.02 wide in a block 20 across still changes about 1e-8 (review, 4.5).
+ * A step changes nothing when the volume moves by less than this share of the smaller shape (the
+ * target, or the tool as placed in it). Faces that only touch still split triangles and leave
+ * float32 noise of about 1e-9 of the target; a real graze or a thin pin removes far more than this
+ * share of itself (review, 4.5).
  */
-const SAME_VOLUME = 1e-9
+const SAME_VOLUME = 1e-5
 
 /**
  * Why a boolean result is refused, if it is: nothing left, or nothing changed because the shapes
- * do not touch or one holds the other (review, 4.5). The message tells the agent what to move.
+ * do not touch, only touch, or one holds the other (review, 4.5). The message tells the agent what
+ * to move.
  */
 function booleanRefusal(
   target: MeshObject,
@@ -178,12 +181,17 @@ function booleanRefusal(
   tool: string,
   operation: BooleanOperation
 ): string | undefined {
+  const step = next.geometry.kind === 'boolean' ? next.geometry.steps.at(-1) : undefined
   const before = buildGeometry(target.geometry)
   const after = buildGeometry(next.geometry)
+  const used = step ? buildGeometry(step.geometry) : undefined
   const empty = triangleCount(after) === 0
   const [was, now] = [meshVolume(before), meshVolume(after)]
+  const toolVolume =
+    used && step ? Math.abs(meshVolume(used) * step.scale[0] * step.scale[1] * step.scale[2]) : 0
   before.dispose()
   after.dispose()
+  used?.dispose()
   const name = `"${target.name}"`
   const by = `"${tool}"`
   if (empty) {
@@ -191,10 +199,10 @@ function booleanRefusal(
       ? `${by} covers all of ${name}: cutting it out would leave nothing. Nothing changed.`
       : `${name} and ${by} do not overlap, so their intersection is empty. Nothing changed.`
   }
-  if (Math.abs(now - was) <= SAME_VOLUME * Math.max(Math.abs(was), 1e-9)) {
+  if (Math.abs(now - was) <= SAME_VOLUME * Math.min(Math.abs(was), toolVolume)) {
     const why = {
       union: `${by} is entirely inside ${name}`,
-      subtract: `${by} does not touch ${name}`,
+      subtract: `${by} does not reach into ${name}`,
       intersect: `${name} is entirely inside ${by}`
     }[operation]
     return `${why}, so this would change nothing. Move ${by} first. Nothing changed.`
