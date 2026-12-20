@@ -70,7 +70,12 @@ app.whenReady().then(async () => {
     newId: randomUUID,
     now: () => new Date(),
     onConversation: (conversation) => {
-      broadcast({ type: 'conversation', id: conversation.id, messages: conversation.messages })
+      broadcast({
+        type: 'conversation',
+        id: conversation.id,
+        messages: conversation.messages,
+        log: session.log()
+      })
       broadcast({ type: 'scene', scene: conversation.scene })
     },
     onList: (list) => broadcast({ type: 'conversations', list }),
@@ -120,7 +125,8 @@ app.whenReady().then(async () => {
     session,
     isRunning: () => runner.status() === 'running',
     // The run reports itself through events; the invoke returns as soon as it starts.
-    run: (text) => void runner.run(text)
+    run: (text) => void runner.run(text),
+    now: Date.now
   })
   registerAgentIpc(
     ipcMain,
@@ -139,7 +145,8 @@ app.whenReady().then(async () => {
     broadcastAgentEvent([window], appUrl, {
       type: 'conversation',
       id: conversation.id,
-      messages: conversation.messages
+      messages: conversation.messages,
+      log: session.log()
     })
     broadcastAgentEvent([window], appUrl, { type: 'conversations', list: session.list() })
     if (startError !== null) {

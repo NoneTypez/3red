@@ -6,6 +6,7 @@ import {
   conversationIdSchema,
   conversationMessageSchema,
   conversationSummarySchema,
+  logEntrySchema,
   TARGET_LENGTH
 } from './conversation'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
@@ -84,11 +85,15 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
-  /** The window shows another conversation: its id and messages (its scene comes as `scene`). */
+  /**
+   * The window shows another conversation: its id, messages and action log (4.9); its scene comes
+   * as `scene`.
+   */
   z.strictObject({
     type: z.literal('conversation'),
     id: conversationIdSchema,
-    messages: z.array(conversationMessageSchema).readonly()
+    messages: z.array(conversationMessageSchema).readonly(),
+    log: z.array(logEntrySchema).readonly()
   }),
   /** The sidebar list, most recently updated first. */
   z.strictObject({

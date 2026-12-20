@@ -81,7 +81,7 @@ describe('agent store', () => {
         lastRunMs: 69_000
       })
       // Another chat has no run time of its own yet.
-      apply({ type: 'conversation', id: 'b0000000-0000-4000-8000-000000000000', messages: [] })
+      apply({ type: 'conversation', id: 'b0000000-0000-4000-8000-000000000000', messages: [], log: [] })
       expect(store.getState()).toMatchObject({ lastRunMs: null, lastRunFirstLineId: null })
     })
 
@@ -183,7 +183,8 @@ describe('agent store', () => {
       messages: [
         { role: 'user', text: 'add a cube', at: '2026-12-19T20:00:00.000Z' },
         { role: 'assistant', text: 'Added a cube.', at: '2026-12-19T20:00:03.000Z' }
-      ]
+      ],
+      log: []
     })
     const state = store.getState()
     expect(state.conversationId).toBe('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
@@ -201,7 +202,7 @@ describe('agent store', () => {
       store.getState().apply({ type: 'status', status })
       store
         .getState()
-        .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+        .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [], log: [] })
       expect(store.getState().status).toBe('idle')
     }
   )
@@ -211,7 +212,7 @@ describe('agent store', () => {
     store.getState().apply({ type: 'status', status: 'running' })
     store
       .getState()
-      .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [] })
+      .apply({ type: 'conversation', id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f', messages: [], log: [] })
     expect(store.getState().status).toBe('running')
   })
 
