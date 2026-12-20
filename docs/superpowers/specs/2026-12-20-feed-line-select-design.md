@@ -10,12 +10,12 @@ action (RU / EN) and the object name; clicking the row now selects that object i
   spaces ignored — the same rule the scene tools use). No such object: nothing is selected.
 - Clicking the selected row again clears the selection; Esc clears it when no large snapshot is open
   (Esc closes the snapshot first).
-- The selected object gets an indigo outline drawn along its edges (`EdgesGeometry` lines). A selected group
+- The selected object gets an indigo outline drawn along its edges (`EdgesGeometry` edges as 3 px `LineSegments2` lines). A selected group
   outlines every shape inside it.
 - The outline follows the object: transforms, material changes and boolean results rebuild it.
 - The selection is cleared when its object is gone (removed) and on a conversation switch.
 - `render_view` snapshots never show the outline.
-- The selected row has the surface-raised background; DESIGN.md gains a "selected" Feed row state.
+- The selected row has the surface-raised background; while a row is selected the last-step highlight is off on every other row, so only the selected row is raised. DESIGN.md gains a "selected" Feed row state.
 - Texts (owner-approved 2026-12-20, RU wording in `ru.json` and the vault table): `feed.select`
   "Select in scene", `feed.deselect` "Clear selection"; used as the row button's accessible name and title.
 
@@ -26,7 +26,7 @@ action (RU / EN) and the object name; clicking the row now selects that object i
 - A refused-call mark in the feed, `rename_object`.
 
 ## Approaches
-- **Outline:** edges as indigo lines (picked: simple, cheap, fits low-poly; lines are 1 px), OutlinePass
+- **Outline:** edges as indigo lines (picked: simple, cheap, fits low-poly; lines are 3 px on screen: 1 px was nearly invisible in a live check), OutlinePass
   silhouette (prettier, but changes the whole render pipeline), BoxHelper box (simplest, not an outline of
   the shape).
 - **Row → object:** match by name in the renderer at click time (picked: names are unique, no IPC change),

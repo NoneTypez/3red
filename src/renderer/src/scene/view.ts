@@ -10,6 +10,7 @@ import {
   PMREMGenerator,
   Scene,
   Sphere,
+  Vector2,
   Vector3,
   WebGLRenderer
 } from 'three'
@@ -199,9 +200,11 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
   scene.add(grid, objects, leaving)
   const animator = createAnimator(objects, leaving, { reducedMotion })
 
+  const outlineResolution = new Vector2()
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = canvas
     if (width === 0 || height === 0) return
+    outlineResolution.set(width, height)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -291,7 +294,7 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     const pixelRatio = renderer.getPixelRatio()
     const { width, height } = canvas
     // The outline is a view aid, not part of the model: keep it out of the snapshot.
-    setOutline(objects, null)
+    setOutline(objects, null, outlineResolution)
     try {
       renderer.setPixelRatio(1)
       renderer.setSize(SNAPSHOT_SIZE, SNAPSHOT_SIZE, false)
@@ -303,16 +306,16 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
       renderer.setPixelRatio(pixelRatio)
       // Drawing-buffer size back in CSS pixels; setSize multiplies by the pixel ratio again.
       renderer.setSize(width / pixelRatio, height / pixelRatio, false)
-      setOutline(objects, selected)
+      setOutline(objects, selected, outlineResolution)
     }
   }
 
   return {
     setDocument(doc, live = false) {
       // Lines are not synced like meshes: clear them so they never ride into a fading-out group.
-      setOutline(objects, null)
+      setOutline(objects, null, outlineResolution)
       animator.apply(doc, live, performance.now())
-      setOutline(objects, selected)
+      setOutline(objects, selected, outlineResolution)
       frame(true, live)
     },
     endGlow() {
@@ -326,14 +329,14 @@ export function createSceneView(canvas: HTMLCanvasElement): SceneView {
     snapshot,
     select(id) {
       selected = id
-      setOutline(objects, id)
+      setOutline(objects, id, outlineResolution)
     },
     dispose() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
       controls.dispose()
       animator.dispose()
-      setOutline(objects, null)
+      setOutline(objects, null, outlineResolution)
       syncScene(objects, emptyScene)
       grid.dispose()
       environment.dispose()

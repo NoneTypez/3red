@@ -49,7 +49,12 @@ test('clicking a feed row outlines its object, and snapshots never show the outl
   try {
     const { app, page } = await launchApp(userData)
     try {
-      await finishedRun(app, page)
+      // Two rows: the last step (render_view) is raised until another row is selected.
+      await finishedRun(app, page, true)
+      const rows = page.locator('[data-card="feed"] [data-row="tool"]')
+      await expect(page.locator('[data-card="feed"] [data-last="true"]')).toHaveClass(
+        /bg-surface-raised/
+      )
       const canvas = page.locator('[data-card="scene"] canvas')
       const before = await canvas.screenshot()
       const plain = await snapshotAfter(app, [], scene)
@@ -58,9 +63,9 @@ test('clicking a feed row outlines its object, and snapshots never show the outl
       await expect(canvas).toHaveAttribute('data-selected', 'box')
       const clear = page.getByRole('button', { name: 'Clear selection' })
       await expect(clear).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.locator('[data-card="feed"] [data-row="tool"]')).toHaveClass(
-        /bg-surface-raised/
-      )
+      // Only the selected row is raised: the last-step highlight is off.
+      await expect(rows.filter({ has: clear })).toHaveClass(/bg-surface-raised/)
+      await expect(rows.and(page.locator('.bg-surface-raised'))).toHaveCount(1)
       // The outline is drawn on the next frame: retry until the canvas differs.
       await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
       expect(plain).toBeTruthy()

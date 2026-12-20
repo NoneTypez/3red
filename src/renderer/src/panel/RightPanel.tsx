@@ -320,6 +320,7 @@ function FeedCard({
               onSnapshot={onSnapshot}
               selectable={objectOfRow(scene, row) !== null}
               selected={selectedRow === row.id && objectOfRow(scene, row) !== null}
+              dimLast={selectedRow !== null}
               onSelect={onSelect}
             />
           ))}
@@ -337,6 +338,7 @@ function FeedRowView({
   onSnapshot,
   selectable,
   selected,
+  dimLast,
   onSelect
 }: {
   t: TFunction
@@ -347,6 +349,8 @@ function FeedRowView({
   /** The row names an object in the scene: a click selects it in the 3D view (4.8). */
   selectable: boolean
   selected: boolean
+  /** A row is selected: the last-step highlight is off, so only the selected row is raised. */
+  dimLast: boolean
   onSelect: (id: number) => void
 }) {
   // The first row takes the free space above it, so a short feed sits at the bottom.
@@ -382,7 +386,7 @@ function FeedRowView({
       className={`${base} ${
         row.current
           ? 'bg-indigo/12 text-text'
-          : selected || row.last
+          : selected || (row.last && !dimLast)
             ? 'bg-surface-raised text-text'
             : 'text-text-muted'
       }`}
