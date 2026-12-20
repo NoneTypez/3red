@@ -15,6 +15,8 @@ function fakeSession() {
     open: vi.fn(async () => {}),
     addMessage: vi.fn(),
     setScene: vi.fn(),
+    log: vi.fn(() => []),
+    addLog: vi.fn(),
     idle: vi.fn(async () => {})
   } satisfies ConversationSession
 }

@@ -243,3 +243,58 @@ describe('conversation session', () => {
     expect(onList.mock.lastCall?.[0].map((s) => s.id)).toEqual([IDS[1]])
   })
 })
+
+describe('conversation session action log', () => {
+  const tool = {
+    kind: 'tool',
+    runMs: 120,
+    name: 'mcp__scene__add_primitive',
+    target: 'Crate'
+  } as const
+
+  it('stores log entries after the message count and loads them after a restart', async () => {
+    const first = setup()
+    await first.session.start()
+    first.session.addMessage('user', 'Crate')
+    first.session.addLog(tool)
+    expect(first.session.log()).toEqual([{ ...tool, after: 1 }])
+    await first.session.idle()
+
+    const second = setup()
+    let logSeen: unknown
+    second.onConversation.mockImplementation(() => {
+      logSeen = second.session.log()
+    })
+    await second.session.start()
+    expect(second.session.log()).toEqual([{ ...tool, after: 1 }])
+    expect(logSeen).toEqual([{ ...tool, after: 1 }])
+  })
+
+  it('opens a stored conversation with its own log and starts a new chat with none', async () => {
+    await store.save(stored({ id: IDS[2] }))
+    await store.appendLog(IDS[2], { ...tool, after: 1 })
+    const { session } = setup()
+    await session.start()
+    await session.newChat()
+    expect(session.log()).toEqual([])
+    await session.open(IDS[2])
+    expect(session.log()).toEqual([{ ...tool, after: 1 }])
+    await session.newChat()
+    expect(session.log()).toEqual([])
+  })
+
+  it('reports a failed log write and keeps saving', async () => {
+    const failing: ConversationStore = {
+      ...store,
+      appendLog: () => Promise.reject(new Error('disk full'))
+    }
+    const { session, onSaveError } = setup({ storeOverride: failing })
+    await session.start()
+    session.addMessage('user', 'Crate')
+    session.addLog(tool)
+    session.addMessage('assistant', 'Done.')
+    await session.idle()
+    expect(onSaveError).toHaveBeenCalledOnce()
+    expect((await store.load(session.current().id)).messages).toHaveLength(2)
+  })
+})

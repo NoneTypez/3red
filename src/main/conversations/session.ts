@@ -4,7 +4,8 @@
 import type {
   Conversation,
   ConversationMessage,
-  ConversationSummary
+  ConversationSummary,
+  LogEntry
 } from '../../shared/conversation'
 import { emptyScene, type SceneDocument } from '../../shared/scene'
 import type { ConversationStore } from './store'
@@ -21,6 +22,13 @@ export function titleFrom(text: string): string {
       .find((part) => part !== '') ?? ''
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…` : line
 }
+
+/** A log entry before the session places it after the current messages: all but `after`. */
+export type NewLogEntry = LogEntry extends infer Entry
+  ? Entry extends LogEntry
+    ? Omit<Entry, 'after'>
+    : never
+  : never
 
 export interface ConversationSessionDeps {
   store: ConversationStore
@@ -50,6 +58,10 @@ export interface ConversationSession {
   open(id: string): Promise<void>
   addMessage(role: ConversationMessage['role'], text: string): void
   setScene(scene: SceneDocument): void
+  /** The open conversation's action log (4.9); already set when onConversation fires. */
+  log(): readonly LogEntry[]
+  /** Appends to the action log, after the messages so far; the file write queues behind saves. */
+  addLog(entry: NewLogEntry): void
   /** Resolves once every save started so far has finished. */
   idle(): Promise<void>
 }
@@ -79,12 +91,14 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
     messages: [],
     scene: emptyScene
   }
+  let log: LogEntry[] = []
   let list: ConversationSummary[] = []
   // Saves run one after another, so an older state never overwrites a newer one.
   let saving: Promise<void> = Promise.resolve()
 
-  const show = (conversation: Conversation) => {
+  const show = (conversation: Conversation, entries: LogEntry[] = []) => {
     current = conversation
+    log = entries
     deps.onConversation(current)
   }
 
@@ -110,7 +124,8 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
       deps.onList(list)
       for (const { id } of list.slice(0, 1)) {
         try {
-          show(await store.load(id))
+          const [conversation, entries] = await Promise.all([store.load(id), store.loadLog(id)])
+          show(conversation, entries)
           return
         } catch {
           // Unreadable since it was listed: fall through to a new chat.
@@ -131,7 +146,8 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
     async open(id) {
       if (id === current.id) return
       await saving
-      show(await store.load(id))
+      const [conversation, entries] = await Promise.all([store.load(id), store.loadLog(id)])
+      show(conversation, entries)
     },
 
     addMessage(role, text) {
@@ -150,6 +166,15 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
     setScene(scene) {
       current = { ...current, scene }
       save()
+    },
+
+    log: () => log,
+
+    addLog(entry) {
+      const placed = { ...entry, after: current.messages.length } as LogEntry
+      log = [...log, placed]
+      const { id } = current
+      saving = saving.then(() => store.appendLog(id, placed)).catch(deps.onSaveError)
     },
 
     idle: () => saving
