@@ -23,7 +23,17 @@ import { z } from 'zod'
 const KEPT_SYSTEM = new Set(['task_started', 'task_progress', 'task_updated', 'task_notification'])
 const KEPT_TYPES = new Set(['assistant', 'user', 'result', 'rate_limit_event'])
 
-/** The message as a fixture line, with the home directory (also dashed, as in temp paths) written as ~; `undefined` drops it. */
+/** Account and plan details the tests never read: login expiry, overage settings, scope ids. */
+const PRIVATE_KEYS = new Set([
+  'credential_expires_at',
+  'fast_mode_disabled_reason',
+  'overageStatus',
+  'overageDisabledReason',
+  'isUsingOverage',
+  'usageScopes'
+])
+
+/** The message as a fixture line, without account details and with the home directory (also dashed, as in temp paths) written as ~; `undefined` drops it. */
 export function trimForFixture(message: SDKMessage, home: string): SDKMessage | undefined {
   const kept =
     KEPT_TYPES.has(message.type) ||
@@ -32,7 +42,7 @@ export function trimForFixture(message: SDKMessage, home: string): SDKMessage | 
   const text = JSON.stringify(message)
     .replaceAll(home, '~')
     .replaceAll(home.replaceAll('/', '-'), '~')
-  return JSON.parse(text)
+  return JSON.parse(text, (key, value) => (PRIVATE_KEYS.has(key) ? undefined : value))
 }
 
 const sceneServer = () =>

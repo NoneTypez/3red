@@ -32,6 +32,30 @@ describe('trimForFixture', () => {
     })
   })
 
+  it('drops account and plan details from limits and results', () => {
+    const limit = message({
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        status: 'allowed',
+        overageStatus: 'rejected',
+        overageDisabledReason: 'org_level_disabled',
+        isUsingOverage: false,
+        usageScopes: { others: { abc: { utilization: 0 } } }
+      }
+    })
+    expect(trimForFixture(limit, home)).toEqual({
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'allowed' }
+    })
+    const result = message({
+      type: 'result',
+      subtype: 'success',
+      credential_expires_at: '2027-01-01T00:00:00Z',
+      fast_mode_disabled_reason: 'x'
+    })
+    expect(trimForFixture(result, home)).toEqual({ type: 'result', subtype: 'success' })
+  })
+
   it('keeps the messages the event model reads, otherwise unchanged', () => {
     const kept = [
       { type: 'assistant', message: { content: [{ type: 'text', text: 'hi' }] } },

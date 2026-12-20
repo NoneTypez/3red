@@ -8,7 +8,8 @@ refused tool calls stop being invisible (today `toEvents` drops every `user` mes
 ## Goals
 - New `AgentEvent` types in `src/shared/ipc.ts` (zod), produced in main from SDK messages:
   - `task` — one type for `task_started`, `task_progress`, `task_updated`, `task_notification`:
-    task id, phase, description, short progress summary, final status; `ambient` tasks are dropped;
+    task id, phase, description, short progress summary, final status; `ambient` tasks are dropped where the SDK marks them
+    (start and notification), so consumers ignore task ids they have not seen start;
   - `limit` — `rate_limit_event`: status, reset time, utilization of the five-hour and seven-day windows;
   - `usage` — from `result`: cost (an estimate) and duration;
   - `toolResult` — `toolUseId`, whether the call was refused (`is_error`), and the refusal text, capped.

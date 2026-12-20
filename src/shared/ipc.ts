@@ -101,7 +101,9 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   }),
   /**
    * A subagent task (5.1) from the SDK's task_* messages; the same `taskId` across its life, and
-   * `toolUseId` of the Agent call that started it.
+   * `toolUseId` of the Agent call that started it. Ambient (housekeeping) tasks are dropped only on
+   * task_started / task_notification: progress and updates carry no such flag, so consumers ignore a
+   * `taskId` they have not seen start.
    */
   z.strictObject({
     type: z.literal('task'),
