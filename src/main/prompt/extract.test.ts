@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { extractPrompt } from './extract'
 
@@ -35,5 +37,16 @@ describe('extractPrompt', () => {
       kind: 'noPrompt',
       text: 'Which style do you want?'
     })
+  })
+})
+
+describe('extractPrompt on a recorded answer', () => {
+  it('parses the byte-prompt answer recorded live (format.live.test.ts)', () => {
+    const answer = readFileSync(join(import.meta.dirname, 'fixtures', 'clear-request.txt'), 'utf8')
+    const result = extractPrompt(answer)
+    if (result.kind !== 'prompt') throw new Error(`expected a prompt, got ${result.kind}`)
+    expect(result.prompt).toMatch(/^## Task\n/)
+    expect(result.prompt).not.toContain('````')
+    expect(result.assumptions).toMatch(/^Assumptions:/)
   })
 })

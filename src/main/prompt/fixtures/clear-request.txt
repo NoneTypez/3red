@@ -1,0 +1,31 @@
+````
+## Task
+Build a low-poly pine tree with two rocks beside it in the current three.js scene.
+
+## Why
+The owner wants a small nature prop set for the scene: one pine tree with a couple of rocks at its base. It should read clearly as "pine and rocks" at a glance and match a low-poly game-asset look: few faces, flat colors and no fine detail.
+
+## What to do
+- Call `list_objects` first. If the scene already has objects, put the new set on free ground and don't overlap them. Find out which primitive types `add_primitive` supports before you plan the shapes.
+- Pine tree: a trunk (a cylinder or similar) plus 2–3 stacked cone-like foliage tiers. Each tier should be narrower than the one below it, and the tiers should overlap slightly so there are no gaps. Keep the segment counts low (roughly 5–8 radial segments) so it looks faceted rather than smooth.
+- Rocks: 2 rocks next to the trunk, each clearly smaller than the tree. Give them different sizes and rotations, and scale each one unevenly so they look like rocks and not perfect spheres. A low-detail polyhedron works well.
+- Materials: brown trunk, dark green foliage and grey rocks. Use flat shading if `set_material` offers it.
+- Sit everything on the ground plane. The trunk base and the bottoms of the rocks should touch the ground and not float above it or sink deep into it.
+- Name the objects clearly (for example `pine_trunk`, `pine_foliage_1`, `rock_1`). Group the tree parts as `pine_tree`, then group the tree and both rocks as `pine_with_rocks` so the set can be moved as one piece.
+
+## Boundaries
+- Don't change or remove any object that was in the scene before you started.
+- Only use `boolean` if a simple shape really can't do the job. The scene should stay low-poly.
+
+## Result
+- Render the set from at least two angles with `render_view`, for example a three-quarter front view and a side view. Check that nothing is floating or intersecting badly and that it reads as a pine with rocks. Fix any problems you find and render again.
+- Report back in a few lines: the final object and group names, the rough size of the tree and rocks, where the set sits, and the final renders.
+
+## Assumptions
+- "A couple of rocks" means 2 rocks.
+- The scene has a ground plane at y = 0, and the tree is about 3 scene units tall.
+- If the scene is empty, the set goes at the origin.
+- Colors are brown, dark green and grey.
+````
+
+Assumptions: the prompt assumes 2 rocks, a tree about 3 units tall standing on y = 0, the set placed at the origin if the scene is empty, and brown/green/grey colors. To change any of these, delete or edit that line in the prompt's Assumptions section.
