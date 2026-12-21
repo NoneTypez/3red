@@ -49,13 +49,17 @@ describe('right panel', () => {
     ['running', en.status.running],
     ['done', en.status.done],
     ['stopped', en.status.stopped],
-    ['error', en.status.error]
+    ['error', en.status.error],
+    ['waiting', en.status.waiting],
+    ['limit', en.status.limitReached]
   ] as const)('shows the %s pill with the run time', (status, text) => {
     const html = card(panel({ status, runMs: 69_000 }), 'status')
     expect(html).toContain(`data-status="${status}"`)
     expect(html).toContain(text)
     expect(html).toContain(`${en.status.runTime}</span> 1:09`)
-    expect(html.includes('bg-red-card')).toBe(status === 'error')
+    // Mockup B: red card for error and limit, amber card while waiting.
+    expect(html.includes('bg-red-card')).toBe(status === 'error' || status === 'limit')
+    expect(html.includes('bg-amber-card')).toBe(status === 'waiting')
   })
 
   it('draws the Done check at 12 px, as in the mockup', () => {

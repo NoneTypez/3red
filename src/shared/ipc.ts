@@ -65,7 +65,24 @@ const limitWindowSchema = z.strictObject({
 })
 export type LimitWindow = z.infer<typeof limitWindowSchema>
 
-export const agentStatusSchema = z.enum(['idle', 'running', 'done', 'stopped', 'error'])
+/**
+ * `waiting`: the agent waits for the owner's answer (sent from 5.4); `limit`: the run ended after the
+ * subscription limit refused it.
+ */
+export const agentStatusSchema = z.enum([
+  'idle',
+  'running',
+  'waiting',
+  'done',
+  'stopped',
+  'error',
+  'limit'
+])
+
+/** A run is in progress: the timer runs, Stop works, chats cannot switch. */
+export function inRun(status: AgentStatus): boolean {
+  return status === 'running' || status === 'waiting'
+}
 
 export const agentEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('status'), status: agentStatusSchema }),

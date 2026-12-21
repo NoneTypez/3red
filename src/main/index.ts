@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
-import type { AgentEvent } from '../shared/ipc'
+import { type AgentEvent, inRun } from '../shared/ipc'
 import { agentOptions } from './agent/options'
 import { createAgentRunner } from './agent/run'
 import { createSceneTools } from './agent/scene-tools'
@@ -123,7 +123,7 @@ app.whenReady().then(async () => {
   })
   const controls = createConversationControls({
     session,
-    isRunning: () => runner.status() === 'running',
+    isRunning: () => inRun(runner.status()),
     // The run reports itself through events; the invoke returns as soon as it starts.
     run: (text) => void runner.run(text),
     now: Date.now

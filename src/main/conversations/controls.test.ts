@@ -202,17 +202,29 @@ describe('conversation controls writing the action log', () => {
     expect(session.addLog).toHaveBeenCalledExactlyOnceWith({ kind: 'stopped', runMs: 900 })
   })
 
-  it('logs a failed run with its last error as the reason', () => {
+  it.each(['error', 'limit'] as const)(
+    'logs a run that ended as %s as failed, with its last error as the reason',
+    (status) => {
+      const { session, state, controls } = started()
+      controls.record({ type: 'error', message: 'Rate limited' })
+      controls.record({ type: 'error', message: 'Login expired' })
+      state.clock = 70
+      controls.record({ type: 'status', status })
+      expect(session.addLog).toHaveBeenCalledExactlyOnceWith({
+        kind: 'failed',
+        runMs: 70,
+        reason: 'Login expired'
+      })
+    }
+  )
+
+  it('keeps logging a run that waits for an answer', () => {
     const { session, state, controls } = started()
-    controls.record({ type: 'error', message: 'Rate limited' })
-    controls.record({ type: 'error', message: 'Login expired' })
-    state.clock = 70
-    controls.record({ type: 'status', status: 'error' })
-    expect(session.addLog).toHaveBeenCalledExactlyOnceWith({
-      kind: 'failed',
-      runMs: 70,
-      reason: 'Login expired'
-    })
+    controls.record({ type: 'status', status: 'waiting' })
+    controls.record({ type: 'status', status: 'running' })
+    state.clock = 900
+    controls.record({ type: 'status', status: 'stopped' })
+    expect(session.addLog).toHaveBeenCalledExactlyOnceWith({ kind: 'stopped', runMs: 900 })
   })
 
   it('logs nothing before a run is running or for another conversation', () => {

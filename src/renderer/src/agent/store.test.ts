@@ -111,6 +111,45 @@ describe('agent store', () => {
       ])
     })
 
+    it('closes a run that hit the limit with a failed line, like an error', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'error', message: 'Limit reached' })
+      advance(43_000)
+      apply({ type: 'status', status: 'limit' })
+      expect(store.getState()).toMatchObject({ status: 'limit', lastRunMs: 43_000 })
+      expect(shown(store)).toEqual([['failed', 'Limit reached', 43_000]])
+    })
+
+    it('keeps the run open while waiting for an answer', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'status', status: 'running' })
+      advance(10_000)
+      apply({ type: 'status', status: 'waiting' })
+      expect(store.getState()).toMatchObject({
+        status: 'waiting',
+        runStartedAt: 1_000,
+        runFirstLineId: 0,
+        lastRunMs: null
+      })
+      apply({ type: 'status', status: 'running' })
+      advance(5_000)
+      apply({ type: 'status', status: 'stopped' })
+      expect(shown(store)).toEqual([['stopped', '', 15_000]])
+    })
+
+    it('keeps a waiting status when the conversation arrives (reload during a run)', () => {
+      const { store, apply } = timed()
+      apply({ type: 'status', status: 'waiting' })
+      apply({
+        type: 'conversation',
+        id: 'b0000000-0000-4000-8000-000000000000',
+        messages: [],
+        log: []
+      })
+      expect(store.getState()).toMatchObject({ status: 'waiting', runStartedAt: 1_000 })
+    })
+
     it('counts from the first running status, not from a repeated one', () => {
       const { store, apply, advance } = timed()
       apply({ type: 'status', status: 'running' })
