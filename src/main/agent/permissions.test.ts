@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BUILDER_AGENT, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
+import type { AgentQuestion } from '../../shared/ipc'
+import { BUILDER_AGENT, SCENE_TOOL_NAMES, toolPolicy } from './permissions'
 
 const context = {
   signal: new AbortController().signal,
@@ -7,7 +8,12 @@ const context = {
   requestId: 'req_test'
 }
 
-describe('sceneToolsOnly', () => {
+const noAsk = async (): Promise<string[]> => {
+  throw new Error('no question expected')
+}
+const sceneToolsOnly = toolPolicy({ ask: noAsk })
+
+describe('toolPolicy', () => {
   it('allows the scene tools', async () => {
     expect(SCENE_TOOL_NAMES).toEqual([
       'mcp__scene__add_primitive',
@@ -84,5 +90,82 @@ describe('sceneToolsOnly', () => {
         message: `Tool ${name} is not allowed in 3red.`
       })
     }
+  })
+})
+
+const lock: AgentQuestion = {
+  question: 'What kind of lock should the chest have?',
+  header: 'Lock',
+  options: [
+    { label: 'Simple hasp', description: 'A metal strap' },
+    { label: 'Padlock', description: 'A hanging lock' }
+  ]
+}
+const size: AgentQuestion = {
+  question: 'How big?',
+  header: 'Size',
+  options: [
+    { label: 'Small', description: '' },
+    { label: 'Large', description: '' }
+  ]
+}
+
+describe('toolPolicy AskUserQuestion (5.4)', () => {
+  it('asks the owner and returns the answers keyed by question text', async () => {
+    const asked: AgentQuestion[][] = []
+    const policy = toolPolicy({
+      ask: async (questions) => {
+        asked.push(questions)
+        return ['Padlock', 'Large']
+      }
+    })
+    const decision = await policy('AskUserQuestion', { questions: [lock, size] }, context)
+    expect(asked).toEqual([[lock, size]])
+    expect(decision).toEqual({
+      behavior: 'allow',
+      updatedInput: {
+        questions: [lock, size],
+        answers: { [lock.question]: 'Padlock', [size.question]: 'Large' }
+      }
+    })
+  })
+
+  it('passes the SDK abort signal to ask', async () => {
+    let signal: AbortSignal | undefined
+    const policy = toolPolicy({
+      ask: async (_, s) => {
+        signal = s
+        return ['Padlock']
+      }
+    })
+    await policy('AskUserQuestion', { questions: [lock] }, context)
+    expect(signal).toBe(context.signal)
+  })
+
+  it('denies a malformed question without asking', async () => {
+    const policy = toolPolicy({ ask: noAsk })
+    for (const input of [
+      {},
+      { questions: [] },
+      { questions: [{ ...lock, options: [lock.options[0]] }] }
+    ]) {
+      expect(await policy('AskUserQuestion', input, context)).toEqual({
+        behavior: 'deny',
+        message: 'AskUserQuestion needs 1-4 questions with 2-4 options each.'
+      })
+    }
+  })
+
+  it('stops the run when the question is cancelled', async () => {
+    const decision = await toolPolicy({ ask: noAsk })(
+      'AskUserQuestion',
+      { questions: [lock] },
+      context
+    )
+    expect(decision).toEqual({
+      behavior: 'deny',
+      message: 'The owner stopped the run.',
+      interrupt: true
+    })
   })
 })

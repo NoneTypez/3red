@@ -32,7 +32,8 @@ function setup(senderFrame: unknown = appFrame) {
     sendPrompt: vi.fn(),
     stop: vi.fn(),
     newConversation: vi.fn(),
-    openConversation: vi.fn()
+    openConversation: vi.fn(),
+    answer: vi.fn()
   }
   const onViewRendered = vi.fn()
   registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
@@ -107,6 +108,21 @@ describe('registerAgentIpc sender check', () => {
     const { call, onViewRendered } = setup({ url: 'https://example.com/', parent: null })
     await expect(call(IPC.viewRendered, { requestId: 'x', png: 'y' })).rejects.toThrow(/sender/)
     expect(onViewRendered).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerAgentIpc answer (5.4)', () => {
+  it('hands the app page answer to main as it came', async () => {
+    const { agent, call } = setup()
+    const answer = { id: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d', answers: ['Padlock'] }
+    await call(IPC.answer, answer)
+    expect(agent.answer).toHaveBeenCalledWith(answer)
+  })
+
+  it('rejects an answer from another page before it reaches main', async () => {
+    const { agent, call } = setup({ url: 'https://example.com/', parent: null })
+    await expect(call(IPC.answer, { id: 'x', answers: ['y'] })).rejects.toThrow(/sender/)
+    expect(agent.answer).not.toHaveBeenCalled()
   })
 })
 

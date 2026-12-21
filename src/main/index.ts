@@ -5,6 +5,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { type AgentEvent, inRun } from '../shared/ipc'
 import { agentOptions } from './agent/options'
+import { createQuestions } from './agent/questions'
 import { createAgentRunner } from './agent/run'
 import { createSceneTools } from './agent/scene-tools'
 import { streamingRun } from './agent/stream'
@@ -113,7 +114,7 @@ app.whenReady().then(async () => {
           broadcast(event)
         }
       })
-      const options = agentOptions({ sceneServer: tools.server })
+      const options = agentOptions({ sceneServer: tools.server, ask: questions.ask })
       return streamingRun(prompt, (input) => query({ prompt: input, options }))
     },
     emit: (event) => {
@@ -121,6 +122,8 @@ app.whenReady().then(async () => {
       broadcast(event)
     }
   })
+  // The agent's questions (5.4) report through the runner, so its status() knows about `waiting`.
+  const questions = createQuestions({ emit: (event) => runner.emit(event) })
   const controls = createConversationControls({
     session,
     isRunning: () => inRun(runner.status()),
@@ -132,9 +135,13 @@ app.whenReady().then(async () => {
     ipcMain,
     {
       sendPrompt: controls.sendPrompt,
-      stop: () => runner.stop(),
+      stop: () => {
+        questions.cancel()
+        return runner.stop()
+      },
       newConversation: controls.newConversation,
-      openConversation: controls.openConversation
+      openConversation: controls.openConversation,
+      answer: questions.answer
     },
     appUrl,
     views.reply
@@ -142,6 +149,8 @@ app.whenReady().then(async () => {
   const syncWindow = (window: BrowserWindow) => {
     const conversation = session.current()
     syncAgentState(window, appUrl, { scene: conversation.scene, status: runner.status() })
+    const question = questions.pending()
+    if (question) broadcastAgentEvent([window], appUrl, question)
     broadcastAgentEvent([window], appUrl, {
       type: 'conversation',
       id: conversation.id,

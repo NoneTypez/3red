@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine } from '../agent/store'
-import { chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
+import { chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 
 let id = 0
 const line = (kind: FeedLine['kind'], text = '', runMs?: number): FeedLine => ({
@@ -11,6 +11,33 @@ const line = (kind: FeedLine['kind'], text = '', runMs?: number): FeedLine => ({
 })
 
 describe('chatBlocks', () => {
+  it("places the agent's question after the line it came after, splitting the turn (5.4)", () => {
+    const lines = [
+      line('user', 'Chest'),
+      line('text', 'Building.'),
+      line('tool', 'AskUserQuestion')
+    ]
+    const after = [line('text', 'Padlock added.')]
+    const all = [...lines, ...after]
+    const kinds = (blocks: ReturnType<typeof chatBlocks>) =>
+      blocks.map((block) => (block.kind === 'agent' ? `agent:${block.texts.length}` : block.kind))
+    expect(kinds(chatBlocks(all, false, lines[2].id))).toEqual([
+      'user',
+      'agent:1',
+      'question',
+      'agent:1'
+    ])
+    // Still waiting: the card is last; once running again, the typing indicator follows it.
+    expect(kinds(chatBlocks(lines, false, lines[2].id))).toEqual(['user', 'agent:1', 'question'])
+    expect(kinds(chatBlocks(lines, true, lines[2].id))).toEqual([
+      'user',
+      'agent:1',
+      'question',
+      'agent:0'
+    ])
+    expect(kinds(chatBlocks(all, false))).toEqual(['user', 'agent:2'])
+  })
+
   it('is empty for an empty chat that is not running', () => {
     expect(chatBlocks([], false)).toEqual([])
   })
@@ -81,5 +108,22 @@ describe('submitsOnEnter', () => {
     [{ key: 'a', shiftKey: false, isComposing: false }, false]
   ])('%o sends: %s', (press, sends) => {
     expect(submitsOnEnter(press)).toBe(sends)
+  })
+})
+
+describe('optionOfKey (5.4)', () => {
+  const press = (key: string, extra: Partial<Parameters<typeof optionOfKey>[0]> = {}) =>
+    optionOfKey({ key, inField: false, modified: false, ...extra })
+
+  it('picks options 1-4 by their number key', () => {
+    expect(['1', '2', '3', '4'].map((key) => press(key))).toEqual([0, 1, 2, 3])
+  })
+
+  it('ignores other keys, keys typed in a field and keys with a modifier', () => {
+    expect(press('5')).toBeNull()
+    expect(press('0')).toBeNull()
+    expect(press('a')).toBeNull()
+    expect(press('2', { inField: true })).toBeNull()
+    expect(press('2', { modified: true })).toBeNull()
   })
 })

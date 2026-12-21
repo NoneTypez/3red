@@ -9,6 +9,7 @@ import { formatRunTime } from '../chat/blocks'
 import { SceneView } from '../scene/SceneView'
 import {
   AlertIcon,
+  AskIcon,
   BoxIcon,
   CheckIcon,
   CloseIcon,
@@ -196,6 +197,7 @@ export function PanelView({
         subagents={subagents}
         now={now}
         initialTab={feedTab}
+        waiting={status === 'waiting'}
       />
     </>
   )
@@ -315,7 +317,8 @@ function FeedCard({
   lines,
   subagents,
   now,
-  initialTab
+  initialTab,
+  waiting
 }: {
   t: TFunction
   rows: readonly FeedRow[]
@@ -328,6 +331,8 @@ function FeedCard({
   subagents: readonly SubagentRow[]
   now: number
   initialTab: FeedTab
+  /** The agent waits for the owner's answer: its current step is the question, in amber (5.4). */
+  waiting: boolean
 }) {
   const [tab, setTab] = useState(initialTab)
   const running = subagents.filter((row) => row.status === 'running').length
@@ -388,6 +393,7 @@ function FeedCard({
               selected={selectedRow === row.id && objectOfRow(scene, row) !== null}
               dimLast={selectedRow !== null}
               onSelect={onSelect}
+              waiting={waiting}
             />
           ))}
         </ol>
@@ -479,7 +485,8 @@ function FeedRowView({
   selectable,
   selected,
   dimLast,
-  onSelect
+  onSelect,
+  waiting
 }: {
   t: TFunction
   row: FeedRow
@@ -492,6 +499,7 @@ function FeedRowView({
   /** A row is selected: the last-step highlight is off, so only the selected row is raised. */
   dimLast: boolean
   onSelect: (id: number) => void
+  waiting: boolean
 }) {
   // The first row takes the free space above it, so a short feed sits at the bottom.
   const base = `flex h-[27px] flex-none items-center gap-row-gap rounded-feed-row px-sm text-body-small ${
@@ -518,17 +526,21 @@ function FeedRowView({
         <span>{t('feed.runFailed')}</span>
       </li>
     )
+  // Mockup B `li.amb`: the question the agent waits on, amber and without the now mark.
+  const asking = row.current && waiting
   return (
     <li
       data-row="tool"
       aria-current={row.current ? 'step' : undefined}
       data-last={row.last || undefined}
       className={`${base} ${
-        row.current
-          ? 'bg-indigo/12 text-text'
-          : selected || (row.last && !dimLast)
-            ? 'bg-surface-raised text-text'
-            : 'text-text-muted'
+        asking
+          ? 'bg-amber/10 text-text'
+          : row.current
+            ? 'bg-indigo/12 text-text'
+            : selected || (row.last && !dimLast)
+              ? 'bg-surface-raised text-text'
+              : 'text-text-muted'
       }`}
     >
       {selectable ? (
@@ -539,10 +551,10 @@ function FeedRowView({
           onClick={() => onSelect(row.id)}
           className="flex min-w-0 flex-1 items-center gap-row-gap self-stretch text-left"
         >
-          <ToolRowContent t={t} row={row} time={time} />
+          <ToolRowContent t={t} row={row} time={time} asking={asking} />
         </button>
       ) : row.snapshot === undefined ? (
-        <ToolRowContent t={t} row={row} time={time} />
+        <ToolRowContent t={t} row={row} time={time} asking={asking} />
       ) : (
         // A row with a snapshot opens it large in the 3D card (4.6).
         <button
@@ -552,7 +564,7 @@ function FeedRowView({
           onClick={() => onSnapshot(row.id)}
           className="flex min-w-0 flex-1 items-center gap-row-gap self-stretch text-left"
         >
-          <ToolRowContent t={t} row={row} time={time} />
+          <ToolRowContent t={t} row={row} time={time} asking={asking} />
           <img
             src={row.snapshot}
             alt=""
@@ -568,20 +580,25 @@ function FeedRowView({
 function ToolRowContent({
   t,
   row,
-  time
+  time,
+  asking
 }: {
   t: TFunction
   row: Extract<FeedRow, { kind: 'tool' }>
   time: ReactNode
+  asking: boolean
 }) {
   return (
     <>
       {time}
-      <ToolIcon icon={row.icon} className={row.current ? 'text-indigo' : ''} />
+      <ToolIcon
+        icon={row.icon}
+        className={asking ? 'text-amber' : row.current ? 'text-indigo' : ''}
+      />
       <span className="min-w-0 truncate">
         <ToolText t={t} row={row} />
       </span>
-      {row.current && (
+      {row.current && !asking && (
         <span className="ml-auto flex-none text-micro text-indigo-text">{t('feed.now')}</span>
       )}
     </>
@@ -607,6 +624,7 @@ function ToolText({ t, row }: { t: TFunction; row: Extract<FeedRow, { kind: 'too
 }
 
 function ToolIcon({ icon, className }: { icon?: ToolIconName; className: string }): ReactNode {
+  if (icon === 'ask') return <AskIcon className={className} />
   if (icon === 'box') return <BoxIcon className={className} />
   if (icon === 'paint') return <PaintIcon className={className} />
   if (icon === 'move') return <MoveIcon className={className} />

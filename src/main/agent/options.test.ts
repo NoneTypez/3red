@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { agentEnv, agentOptions } from './options'
-import { BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
+import { BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES } from './permissions'
 import { createSceneTools } from './scene-tools'
 import { BUILDER_SYSTEM_PROMPT, SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 const { server } = createSceneTools({ emit: () => {} })
 
 describe('agentOptions', () => {
-  const options = agentOptions({ sceneServer: server })
+  const ask = async () => ['Padlock']
+  const options = agentOptions({ sceneServer: server, ask })
 
-  it('gives the agent only the Agent built-in tool and only the scene MCP server', () => {
-    expect(options.tools).toEqual(['Agent'])
+  it('gives the agent only the Agent and AskUserQuestion built-in tools and only the scene MCP server', () => {
+    expect(options.tools).toEqual(['Agent', 'AskUserQuestion'])
     expect(options.allowedTools).toBeUndefined()
     expect(options.mcpServers).toEqual({ [SCENE_SERVER]: server })
     expect(options.strictMcpConfig).toBe(true)
@@ -25,6 +26,9 @@ describe('agentOptions', () => {
     expect(options.agents?.[BUILDER_AGENT]?.prompt).toBe(BUILDER_SYSTEM_PROMPT)
     expect(SCENE_SYSTEM_PROMPT).toContain('"builder" subagent')
     expect(BUILDER_SYSTEM_PROMPT).not.toContain('Agent tool')
+    // Only the agent asks the owner; the builder has no AskUserQuestion (5.4).
+    expect(SCENE_SYSTEM_PROMPT).toContain('AskUserQuestion')
+    expect(BUILDER_SYSTEM_PROMPT).not.toContain('AskUserQuestion')
     expect(SCENE_SYSTEM_PROMPT.startsWith(BUILDER_SYSTEM_PROMPT.split('\n\nCheck')[0])).toBe(true)
   })
 
@@ -36,9 +40,27 @@ describe('agentOptions', () => {
     expect(options.persistSession).toBe(false)
   })
 
-  it('asks every tool call through the whitelist in the default permission mode', () => {
+  it('asks every tool call through the whitelist in the default permission mode', async () => {
     expect(options.permissionMode).toBe('default')
-    expect(options.canUseTool).toBe(sceneToolsOnly)
+    const decide = async (name: string, input: Record<string, unknown>) =>
+      options.canUseTool?.(name, input, {
+        signal: new AbortController().signal,
+        toolUseID: 't',
+        requestId: 'r'
+      })
+    expect((await decide('Bash', {}))?.behavior).toBe('deny')
+    const question = {
+      question: 'Which lock?',
+      header: 'Lock',
+      options: [
+        { label: 'Padlock', description: '' },
+        { label: 'None', description: '' }
+      ]
+    }
+    expect(await decide('AskUserQuestion', { questions: [question] })).toMatchObject({
+      behavior: 'allow',
+      updatedInput: { answers: { 'Which lock?': 'Padlock' } }
+    })
     expect(options.allowDangerouslySkipPermissions).toBeUndefined()
   })
 
@@ -75,7 +97,9 @@ describe('agentEnv', () => {
   })
 
   it('is passed to the SDK subprocess', () => {
-    expect(agentOptions({ sceneServer: server, env: { PATH: '/bin' } }).env).toEqual({
+    expect(
+      agentOptions({ sceneServer: server, ask: async () => [], env: { PATH: '/bin' } }).env
+    ).toEqual({
       PATH: '/bin'
     })
   })

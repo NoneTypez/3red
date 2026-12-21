@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   agentEventSchema,
+  answerSchema,
   IPC,
   inRun,
   openConversationSchema,
   promptSchema,
+  questionsSchema,
   viewRenderReplySchema,
   viewRenderRequestSchema
 } from './ipc'
@@ -135,5 +137,55 @@ describe('IPC contract', () => {
     ]) {
       expect(viewRenderReplySchema.safeParse(payload).success).toBe(false)
     }
+  })
+})
+
+const option = (label: string) => ({ label, description: `${label} option` })
+const lockQuestion = {
+  question: 'What kind of lock should the chest have?',
+  header: 'Lock',
+  options: [option('Simple hasp'), option('Padlock')]
+}
+
+describe('agent questions (5.4)', () => {
+  it('accepts the SDK question shape and drops option previews', () => {
+    const parsed = questionsSchema.parse([
+      { ...lockQuestion, options: [{ ...option('Hasp'), preview: '<b>x</b>' }, option('None')] }
+    ])
+    expect(parsed[0].options[0]).toEqual(option('Hasp'))
+  })
+
+  it('takes 1-4 questions with 2-4 options each', () => {
+    const many = (n: number) => Array.from({ length: n }, () => lockQuestion)
+    expect(questionsSchema.safeParse(many(0)).success).toBe(false)
+    expect(questionsSchema.safeParse(many(4)).success).toBe(true)
+    expect(questionsSchema.safeParse(many(5)).success).toBe(false)
+    const withOptions = (n: number) => [
+      { ...lockQuestion, options: Array.from({ length: n }, (_, i) => option(`O${i}`)) }
+    ]
+    expect(questionsSchema.safeParse(withOptions(1)).success).toBe(false)
+    expect(questionsSchema.safeParse(withOptions(5)).success).toBe(false)
+  })
+
+  it('carries a question event', () => {
+    const event = { type: 'question', id: REQUEST_ID, questions: [lockQuestion] }
+    expect(agentEventSchema.parse(event)).toEqual(event)
+  })
+
+  it('takes one non-empty answer per question for a uuid', () => {
+    expect(answerSchema.parse({ id: REQUEST_ID, answers: [' Padlock '] })).toEqual({
+      id: REQUEST_ID,
+      answers: ['Padlock']
+    })
+    expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['  '] }).success).toBe(false)
+    expect(answerSchema.safeParse({ id: 'x', answers: ['Padlock'] }).success).toBe(false)
+    expect(answerSchema.safeParse({ id: REQUEST_ID, answers: [] }).success).toBe(false)
+    // A typed answer may be as long as a prompt (review r1).
+    expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['a'.repeat(20_000)] }).success).toBe(
+      true
+    )
+    expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['a'.repeat(20_001)] }).success).toBe(
+      false
+    )
   })
 })

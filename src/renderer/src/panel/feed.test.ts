@@ -51,6 +51,7 @@ describe('feed rows', () => {
         line(3, 'tool', 'mcp__scene__list_objects'),
         line(4, 'tool', 'Skill'),
         line(6, 'tool', 'Agent'),
+        line(7, 'tool', 'AskUserQuestion'),
         line(5, 'tool', 'toString')
       ],
       null
@@ -64,6 +65,7 @@ describe('feed rows', () => {
       ['list', undefined, 'mcp__scene__list_objects'],
       [null, undefined, 'Skill'],
       ['agent', undefined, 'Agent'],
+      ['ask', 'ask', 'AskUserQuestion'],
       [null, undefined, 'toString']
     ])
   })

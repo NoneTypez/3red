@@ -236,6 +236,13 @@ describe('createAgentRunner', () => {
     expect(runner.status()).toBe('done')
   })
 
+  it('passes events from outside the run through its emit and tracks their status (5.4)', async () => {
+    const { events, runner } = setup(fakeStart([]))
+    runner.emit({ type: 'status', status: 'waiting' })
+    expect(runner.status()).toBe('waiting')
+    expect(events).toEqual([{ type: 'status', status: 'waiting' }])
+  })
+
   describe('limit', () => {
     const limit = (status: string) =>
       ({ type: 'rate_limit_event', rate_limit_info: { status } }) as SDKMessage

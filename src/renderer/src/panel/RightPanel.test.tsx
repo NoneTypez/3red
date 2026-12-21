@@ -125,6 +125,20 @@ describe('right panel', () => {
     expect(html).toMatch(/aria-current="step"[\s\S]*0:41[\s\S]*current<\/span>/)
   })
 
+  it('shows the question step in amber without the current mark while waiting (5.4)', () => {
+    const html = card(
+      panel({
+        status: 'waiting',
+        runFirstLineId: 0,
+        lines: [{ id: 0, kind: 'tool', text: 'AskUserQuestion', runMs: 44_000 }]
+      }),
+      'feed'
+    )
+    expect(html).toContain(en.feed.tools.ask)
+    expect(html).toContain('bg-amber/10')
+    expect(html).not.toContain(`>${en.feed.now}</span>`)
+  })
+
   it('marks the last step of a done run with the raised row', () => {
     const html = card(
       panel({

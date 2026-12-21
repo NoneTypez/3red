@@ -33,6 +33,15 @@ export function AlertIcon({ className }: { className?: string }) {
   )
 }
 
+/** The agent's question (mockup B `#ask`): a speech bubble. */
+export function AskIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
+    </Icon>
+  )
+}
+
 export function BoxIcon({ className }: { className?: string }) {
   return (
     <Icon className={className}>

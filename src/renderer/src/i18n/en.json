@@ -77,7 +77,8 @@
         "intersect": "intersect"
       },
       "view": "view",
-      "agent": "subagent"
+      "agent": "subagent",
+      "ask": "ask, question in the chat"
     },
     "angles": {
       "three-quarter": "3/4",
@@ -95,7 +96,6 @@
       "close": "Close snapshot",
       "alt": "Agent's view, {{angle}}"
     },
-    "ask": "ask, question in the chat",
     "stopped": "stopped by you",
     "error": "error, scene tool failed",
     "runFailed": "error, run failed",

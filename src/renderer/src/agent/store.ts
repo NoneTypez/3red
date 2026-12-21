@@ -4,7 +4,7 @@ import type {
   ConversationSummary,
   LogEntry
 } from '../../../shared/conversation'
-import { type AgentEvent, type AgentStatus, inRun } from '../../../shared/ipc'
+import { type AgentEvent, type AgentQuestion, type AgentStatus, inRun } from '../../../shared/ipc'
 import {
   type BooleanOperation,
   emptyScene,
@@ -95,6 +95,25 @@ const subagentStatus = {
   stopped: 'stopped'
 } as const
 
+/** The agent's question (5.4) as the card shows it; answered ones stay until the next prompt. */
+export interface QuestionState {
+  id: string
+  questions: readonly AgentQuestion[]
+  /** The question being answered. */
+  index: number
+  /** Options picked so far on a multi-choice current question. */
+  picks: readonly number[]
+  answers: readonly string[]
+  /** The options picked for each answered question (none for a typed answer). */
+  chosen: readonly (readonly number[])[]
+  answered: boolean
+  /** The last line before the question (null in an empty chat): the chat shows the card after it. */
+  afterLine: number | null
+}
+
+/** Sends the answers of question `id` to main. */
+export type SendAnswer = (id: string, answers: string[]) => Promise<void>
+
 export interface AgentState {
   status: AgentStatus
   lines: readonly FeedLine[]
@@ -115,6 +134,14 @@ export interface AgentState {
   lastRunMs: number | null
   /** The subagents of the current run, or of the last one until the next starts or the chat changes. */
   subagents: readonly SubagentRow[]
+  /** The agent's last question; null when there is none to show. */
+  question: QuestionState | null
+  /** Picks option `option`: answers a single-choice question, toggles on a multi-choice one. */
+  pick(option: number, send: SendAnswer): void
+  /** A typed answer to the current question. */
+  answerText(text: string, send: SendAnswer): void
+  /** Answers a multi-choice question with its picks, joined as the SDK expects. */
+  submitPicks(send: SendAnswer): void
   /** Applies one agent event from the main process. */
   apply(event: AgentEvent): void
   /** Switches chats (new or open); a failed switch becomes an error line. */
@@ -186,6 +213,43 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         addLine('error', error instanceof Error ? error.message : String(error))
       }
     }
+    /** Records the answer to the current question; after the last one sends them all. */
+    const answer = (text: string, chosen: readonly number[], send: SendAnswer) => {
+      const question = get().question
+      if (!question || question.answered || !text) return
+      const answers = [...question.answers, text]
+      const answered = answers.length === question.questions.length
+      set({
+        question: {
+          ...question,
+          index: answered ? question.index : question.index + 1,
+          picks: [],
+          answers,
+          chosen: [...question.chosen, chosen],
+          answered
+        }
+      })
+      if (!answered) return
+      void reportFailure(async () => {
+        try {
+          await send(question.id, answers)
+        } catch (error) {
+          // Not sent: the agent still waits, so the owner answers again from the first question.
+          const shown = get().question
+          if (shown?.id === question.id) {
+            set({
+              question: { ...shown, index: 0, picks: [], answers: [], chosen: [], answered: false }
+            })
+          }
+          throw error
+        }
+      })
+    }
+    const current = () => {
+      const question = get().question
+      return question && !question.answered ? question.questions[question.index] : undefined
+    }
+
     /** Closes the shown run with the status it ended in: a stopped or failed line, and its errors. */
     const endRun = (status: AgentStatus) => {
       const runMs = sinceStart()
@@ -222,6 +286,33 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       lastRunFirstLineId: null,
       lastRunMs: null,
       subagents: [],
+      question: null,
+      pick(option, send) {
+        const question = get().question
+        const asked = current()
+        if (!question || !asked?.options[option]) return
+        if (!asked.multiSelect) {
+          answer(asked.options[option].label, [option], send)
+          return
+        }
+        const { picks } = question
+        set({
+          question: {
+            ...question,
+            picks: picks.includes(option)
+              ? picks.filter((picked) => picked !== option)
+              : [...picks, option]
+          }
+        })
+      },
+      answerText: (text, send) => answer(text.trim(), [], send),
+      submitPicks(send) {
+        // In the options' order, whatever order they were picked in.
+        const picks = [...(get().question?.picks ?? [])].sort((a, b) => a - b)
+        const asked = current()
+        if (!asked) return
+        answer(picks.map((option) => asked.options[option].label).join(', '), picks, send)
+      },
       apply(event) {
         switch (event.type) {
           case 'status':
@@ -338,14 +429,26 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                     status: 'idle' as const,
                     stopping: false,
                     lastRunMs: null,
-                    lastRunFirstLineId: null
+                    lastRunFirstLineId: null,
+                    question: null
                   }
             )
             earlySnapshots.clear()
-            set({
-              subagents: [],
-              conversationId: event.id,
-              lines: feedOf(event.messages, event.log).map((line) => ({ ...line, id: nextId++ }))
+            set((state) => {
+              const lines = feedOf(event.messages, event.log).map((line) => ({
+                ...line,
+                id: nextId++
+              }))
+              return {
+                subagents: [],
+                conversationId: event.id,
+                lines,
+                // A reload during the wait: the card follows the restored chat.
+                question: state.question && {
+                  ...state.question,
+                  afterLine: lines.at(-1)?.id ?? null
+                }
+              }
             })
             // A reload mid-run: the restored rows belong to earlier runs, not to the running one.
             if (get().runStartedAt !== null) set({ runFirstLineId: nextId })
@@ -353,10 +456,25 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
           case 'conversations':
             set({ conversations: event.list })
             return
+          case 'question':
+            set({
+              question: {
+                id: event.id,
+                questions: event.questions,
+                index: 0,
+                picks: [],
+                answers: [],
+                chosen: [],
+                answered: false,
+                afterLine: get().lines.at(-1)?.id ?? null
+              }
+            })
+            return
         }
       },
       switchTo: (action) => reportFailure(action),
       send: (text, sendPrompt) => {
+        set({ question: null })
         addLine('user', text)
         return reportFailure(() => sendPrompt(text))
       },

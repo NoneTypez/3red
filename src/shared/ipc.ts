@@ -26,11 +26,16 @@ export const IPC = {
   /** main → renderer (send): take a snapshot of the scene (render_view, 4.6) */
   viewRender: '3red:view:render',
   /** renderer → main (invoke): the snapshot, or why there is none */
-  viewRendered: '3red:view:rendered'
+  viewRendered: '3red:view:rendered',
+  /** renderer → main (invoke): the owner's answer to the agent's question (5.4) */
+  answer: '3red:agent:answer'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
-export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(20_000) })
+/** The longest prompt, and the longest typed answer to the agent's question (5.4). */
+const PROMPT_LENGTH = 20_000
+
+export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(PROMPT_LENGTH) })
 
 export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
 
@@ -58,6 +63,37 @@ export { TARGET_LENGTH }
 
 /** Longest text from the SDK (refusal, task description or summary) an event carries. */
 export const SDK_TEXT_LENGTH = 500
+
+/**
+ * The SDK's AskUserQuestion questions (5.4): 1-4, each with 2-4 options. Not strict: an option's
+ * `preview` is dropped, the card does not show it.
+ */
+export const questionsSchema = z
+  .array(
+    z.object({
+      question: z.string().min(1).max(SDK_TEXT_LENGTH),
+      header: z.string().max(SDK_TEXT_LENGTH),
+      options: z
+        .array(
+          z.object({
+            label: z.string().min(1).max(SDK_TEXT_LENGTH),
+            description: z.string().max(SDK_TEXT_LENGTH)
+          })
+        )
+        .min(2)
+        .max(4),
+      multiSelect: z.boolean().optional()
+    })
+  )
+  .min(1)
+  .max(4)
+export type AgentQuestion = z.infer<typeof questionsSchema>[number]
+
+/** The owner's answer: one per question, in order; several picks are already joined. */
+export const answerSchema = z.strictObject({
+  id: z.uuid(),
+  answers: z.array(z.string().trim().min(1).max(PROMPT_LENGTH)).min(1).max(4)
+})
 
 const limitWindowSchema = z.strictObject({
   utilization: z.number().nonnegative(),
@@ -147,6 +183,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     costUsd: z.number().nonnegative(),
     durationMs: z.number().int().nonnegative()
   }),
+  /** The agent asks the owner (5.4); the run waits until `IPC.answer` names this `id`. */
+  z.strictObject({ type: z.literal('question'), id: z.uuid(), questions: questionsSchema }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
   /**
@@ -178,6 +216,8 @@ export interface ThreeRedApi {
   stop(): Promise<void>
   newConversation(): Promise<void>
   openConversation(id: string): Promise<void>
+  /** Answers the agent's question `id` (5.4). */
+  answer(id: string, answers: string[]): Promise<void>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
   /**

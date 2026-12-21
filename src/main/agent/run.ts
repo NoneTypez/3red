@@ -124,5 +124,6 @@ export function createAgentRunner({
     return lastStatus
   }
 
-  return { run, stop, status }
+  // emit: events from outside the run itself (a question's waiting / running, 5.4) keep status() true.
+  return { run, stop, status, emit }
 }
