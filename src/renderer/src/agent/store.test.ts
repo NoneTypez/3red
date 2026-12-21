@@ -137,6 +137,30 @@ describe('agent store', () => {
       expect(store.getState().lines[0]).toMatchObject({ resetsAt: 1797801000 })
     })
 
+    it('closes input until the reset across a chat switch, and a new run clears it (5.7)', () => {
+      const { store, apply } = timed()
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'limit', status: 'rejected', resetsAt: 1797801000 })
+      apply({ type: 'status', status: 'limit' })
+      expect(store.getState().closedUntil).toBe(1797801000)
+      apply({
+        type: 'conversation',
+        id: 'b0000000-0000-4000-8000-000000000000',
+        messages: [],
+        log: []
+      })
+      expect(store.getState()).toMatchObject({ status: 'idle', closedUntil: 1797801000 })
+      apply({ type: 'status', status: 'running' })
+      expect(store.getState().closedUntil).toBeNull()
+    })
+
+    it('keeps input open after a run the limit refused without a reset time', () => {
+      const { store, apply } = timed()
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'status', status: 'limit' })
+      expect(store.getState().closedUntil).toBeNull()
+    })
+
     it('keeps the run open while waiting for an answer', () => {
       const { store, apply, advance } = timed()
       apply({ type: 'status', status: 'running' })

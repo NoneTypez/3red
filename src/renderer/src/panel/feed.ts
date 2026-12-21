@@ -65,9 +65,10 @@ export type FeedRow =
     }
   | { id: number; kind: 'stopped'; runMs?: number }
   | { id: number; kind: 'failed'; runMs?: number }
+  | { id: number; kind: 'limit'; runMs?: number }
 
 /**
- * The feed rows for the store lines: tool calls and the stopped / failed end of a run.
+ * The feed rows for the store lines: tool calls and the stopped / failed / limit end of a run.
  * `runFirstLineId` is the first line id of the running run, null when no run goes on;
  * `doneFirstLineId` the first line id of the run that just ended done, null otherwise.
  */
@@ -93,12 +94,8 @@ export function feedRows(
         current: false,
         last: false
       })
-    } else if (line.kind === 'stopped' || line.kind === 'failed') {
-      rows.push(
-        line.kind === 'stopped'
-          ? { id: line.id, kind: 'stopped', runMs: line.runMs }
-          : { id: line.id, kind: 'failed', runMs: line.runMs }
-      )
+    } else if (line.kind === 'stopped' || line.kind === 'failed' || line.kind === 'limit') {
+      rows.push({ id: line.id, kind: line.kind, runMs: line.runMs })
     }
   }
   const last = rows.at(-1)

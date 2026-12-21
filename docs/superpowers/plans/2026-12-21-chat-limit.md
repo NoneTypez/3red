@@ -37,9 +37,9 @@
 - [ ] Tests pass; commit `feat(ui): limit line in the store (5.7)`.
 
 ### Task 3: Chat line, feed row, closed composer (taste)
-**Files:** `chat/blocks.ts`, `chat/ChatPanel.tsx`, `panel/feed.ts`, `panel/RightPanel.tsx`, `panel/limit.ts` (helper `limitResetOf(event, nowMs): number | null` = `resetsAt` of a `rejected` event still ahead, else null), tests.
+**Files:** `chat/blocks.ts`, `chat/ChatPanel.tsx`, `panel/feed.ts`, `panel/RightPanel.tsx`, `panel/limit.ts` (helper `resetClockOf(seconds, nowMs)`: clock time today, with the day otherwise), tests.
 - [ ] Tests: `chatBlocks` limit block; `Block` renders `chat.limitReached` with the time; feed row `data-row="limit"` with `feed.limit`; ChatView with `closedUntil` ahead renders the closed placeholder, `chat.opensAt`, disabled Send and a read-only textarea; reopens after the time passes.
-- [ ] Implement per mockup B `.compose.closed`, `.sys.err`, feed `li.red`; ChatPanel computes `closedUntil` from status + store limit; reopen timer.
+- [ ] Implement per mockup B `.compose.closed`, `.sys.err`, feed `li.red`; store `closedUntil` (set by a limit line, cleared by a new run); ChatPanel reopen timer.
 - [ ] Tests pass; commit `feat(ui): chat limit line and closed composer (5.7)`.
 
 ### Task 4: e2e, screenshots, roadmap, PR

@@ -36,8 +36,10 @@ failure ("The run failed at ...") and the composer stays open.
   last limit event has `resetsAt`, else the `failed` line as today; `feedOf` maps the log entry.
 - Chat: `chatBlocks` gives a `limit` block; `Block` draws it like the failed line with a clock icon.
 - Feed: `feedRows` gives a `limit` row, drawn red with `feed.limit`.
-- Composer closed while `status === 'limit'`, the store's last limit event is `rejected` with `resetsAt`
-  ahead of now. A timer re-renders at the reset time. Time format as the meter: `clockOf`, with the
+- Composer closed while the store's `closedUntil` (the reset time of the limit line the last run ended
+  with) is ahead of now. Builder's call: a store field, not `status === 'limit'`, because a chat switch
+  resets the status to idle while the limit is account-wide; a new run clears it, a restart forgets it.
+  A timer re-renders at the reset time; the draft is kept. Time format as the meter: `clockOf`, with the
   weekday (`weekClockOf`) when the reset is not today.
 - Visual details follow mockup B `.compose.closed` and `.sys.err` with DESIGN.md tokens; built with the
   taste skill (owner's pick).

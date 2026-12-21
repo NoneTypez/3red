@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LimitEvent } from '../../../shared/ipc'
-import { limitMeter } from './limit'
+import { clockOf, limitMeter, resetClockOf, weekClockOf } from './limit'
 
 const limit = (fields: Partial<LimitEvent> = {}): LimitEvent => ({
   type: 'limit',
@@ -62,5 +62,15 @@ describe('limitMeter', () => {
     })
     expect(limitMeter(event, 5000)?.week).toBeUndefined()
     expect(limitMeter(limit({ sevenDay: { utilization: 0.41 } }), 0)?.week).toBeUndefined()
+  })
+})
+
+describe('resetClockOf (5.7)', () => {
+  it('gives the clock time on the same day and adds the day otherwise', () => {
+    const noon = new Date(2026, 11, 21, 12, 0).getTime()
+    const evening = new Date(2026, 11, 21, 18, 0).getTime() / 1000
+    const nextDay = new Date(2026, 11, 22, 9, 30).getTime() / 1000
+    expect(resetClockOf(evening, noon)).toBe(clockOf(evening))
+    expect(resetClockOf(nextDay, noon)).toBe(weekClockOf(nextDay))
   })
 })

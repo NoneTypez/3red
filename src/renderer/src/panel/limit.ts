@@ -58,3 +58,9 @@ export const clockOf = (seconds: number) => clock.format(seconds * 1000)
 
 /** A weekly reset time with its day, e.g. Mon 18:00. */
 export const weekClockOf = (seconds: number) => weekClock.format(seconds * 1000)
+
+/** A limit reset time (unix seconds): the clock time on the day of `nowMs`, else with its day (5.7). */
+export function resetClockOf(seconds: number, nowMs: number): string {
+  const sameDay = new Date(seconds * 1000).toDateString() === new Date(nowMs).toDateString()
+  return sameDay ? clockOf(seconds) : weekClockOf(seconds)
+}

@@ -3,7 +3,8 @@ import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 
 import { useStore } from 'zustand'
 import { type AgentStatus, inRun } from '../../../shared/ipc'
 import type { AgentStore, FeedLine, QuestionState, SendAnswer } from '../agent/store'
-import { AlertIcon, Icon } from '../ui/Icon'
+import { resetClockOf } from '../panel/limit'
+import { AlertIcon, ClockIcon, Icon } from '../ui/Icon'
 import { type ChatBlock, chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
 import { QuestionCard } from './QuestionCard'
@@ -57,6 +58,8 @@ export function ChatPanel({
   const lines = useStore(store, (state) => state.lines)
   const stopping = useStore(store, (state) => state.stopping)
   const question = useStore(store, (state) => state.question)
+  const closedUntil = useStore(store, (state) => state.closedUntil)
+  const opensAt = useOpensAt(closedUntil)
   return (
     <ChatView
       t={t}
@@ -64,6 +67,7 @@ export function ChatPanel({
       lines={lines}
       stopping={stopping}
       question={question}
+      opensAt={opensAt}
       onSend={(text) => void store.getState().send(text, sendPrompt)}
       onStop={() => void store.getState().stop(stopRun)}
       onPick={(option) => store.getState().pick(option, sendAnswer)}
@@ -73,6 +77,21 @@ export function ChatPanel({
   )
 }
 
+/** `closedUntil` while it is ahead, else undefined: input opens by itself at the reset (5.7). */
+function useOpensAt(closedUntil: number | null): number | undefined {
+  const [now, setNow] = useState(Date.now)
+  const ahead = closedUntil !== null && closedUntil * 1000 > now
+  useEffect(() => {
+    if (closedUntil === null) return
+    const delay = closedUntil * 1000 - Date.now()
+    if (delay <= 0) return setNow(Date.now())
+    // shortcut: setTimeout drifts after the Mac sleeps; the next render after wake rechecks `now`.
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(delay, 2 ** 31 - 1))
+    return () => clearTimeout(timer)
+  }, [closedUntil])
+  return ahead ? (closedUntil as number) : undefined
+}
+
 /** The chat column for a given state; `onSend` gets the trimmed text of a prompt. */
 export function ChatView({
   t,
@@ -80,6 +99,7 @@ export function ChatView({
   lines,
   stopping,
   question = null,
+  opensAt,
   onSend,
   onStop,
   onPick = () => {},
@@ -92,6 +112,8 @@ export function ChatView({
   stopping: boolean
   /** The agent's question (5.4); answered while the status is `waiting`. */
   question?: QuestionState | null
+  /** The limit refused the last run: input is closed until this time, in unix seconds (5.7). */
+  opensAt?: number
   onSend: (text: string) => void
   onStop: () => void
   onPick?: (option: number) => void
@@ -142,7 +164,7 @@ export function ChatView({
       } else if (asked?.multiSelect) onSubmitPicks()
       return
     }
-    if (!text || running) return
+    if (!text || running || closed) return
     setDraft('')
     onSend(text)
   }
@@ -153,7 +175,13 @@ export function ChatView({
     event.currentTarget.form?.requestSubmit()
   }
 
-  const placeholder = t(running ? 'chat.replyPlaceholder' : 'chat.placeholder')
+  const closed = opensAt !== undefined && !running
+  const placeholder = t(
+    closed ? 'chat.closedPlaceholder' : running ? 'chat.replyPlaceholder' : 'chat.placeholder'
+  )
+  const hint = closed
+    ? t('chat.opensAt', { time: resetClockOf(opensAt, Date.now()) })
+    : t(asking ? 'chat.waitingHint' : running ? 'chat.runningHint' : 'chat.enterHint')
   return (
     // Colours, type, radii and spacing are DESIGN.md tokens (styles/app.css).
     <div className="flex min-h-0 flex-1 flex-col text-body text-text">
@@ -188,10 +216,14 @@ export function ChatView({
       </div>
       <form
         onSubmit={submit}
-        className="mx-chat mb-xl rounded-composer border border-hairline bg-surface pt-3.5 pr-3.5 pb-2.5 pl-4"
+        // Closed (mockup B `.compose.closed`): no fill, a dashed hairline border.
+        className={`mx-chat mb-xl rounded-composer border border-hairline pt-3.5 pr-3.5 pb-2.5 pl-4 ${
+          closed ? 'border-dashed bg-transparent' : 'bg-surface'
+        }`}
       >
         <textarea
-          value={draft}
+          readOnly={closed}
+          value={closed ? '' : draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
@@ -199,9 +231,7 @@ export function ChatView({
           className="block h-11 w-full resize-none bg-transparent text-text outline-none placeholder:text-text-muted"
         />
         <div className="flex items-center justify-between gap-3">
-          <span className="text-label font-normal text-text-muted">
-            {t(asking ? 'chat.waitingHint' : running ? 'chat.runningHint' : 'chat.enterHint')}
-          </span>
+          <span className="text-label font-normal text-text-muted tabular-nums">{hint}</span>
           {running ? (
             // Distinct keys: React must swap the node, or a click on Stop that lands just after the
             // run ends would hit a reused node that is already the submit button.
@@ -220,7 +250,7 @@ export function ChatView({
             <button
               key="send"
               type="submit"
-              disabled={!draft.trim()}
+              disabled={closed || !draft.trim()}
               className={`${buttonClasses} ${sendClasses}`}
             >
               {t('chat.send')}
@@ -294,6 +324,13 @@ export function Block({ block, t }: { block: ChatBlock; t: TFunction }) {
               reason: block.reason.replace(/[\s.]+$/, '') || t('status.error')
             })}
           </span>
+        </p>
+      )
+    case 'limit':
+      return (
+        <p data-kind="limit" className={`${systemClasses} text-red-text`}>
+          <ClockIcon />
+          <span>{t('chat.limitReached', { time: resetClockOf(block.resetsAt, Date.now()) })}</span>
         </p>
       )
     case 'error':

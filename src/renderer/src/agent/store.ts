@@ -148,6 +148,11 @@ export interface AgentState {
   question: QuestionState | null
   /** The last subscription limit event (5.5); account-wide, so kept across chats. */
   limit: LimitEvent | null
+  /**
+   * Input is closed until this time (unix seconds): the reset of the limit that refused the last
+   * run (5.7). Kept across chats, as the limit is account-wide; a new run clears it.
+   */
+  closedUntil: number | null
   /** The last finished run's cost estimate in USD; null before one, during a run and after a chat switch. */
   runCostUsd: number | null
   /** Picks option `option`: answers a single-choice question, toggles on a multi-choice one. */
@@ -289,8 +294,10 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       const reason = failed ? errors.pop() : undefined
       for (const message of errors) addLine('error', message)
       if (status === 'stopped') addLine('stopped', '', { runMs })
-      else if (resetsAt !== undefined) addLine('limit', '', { runMs, resetsAt })
-      else if (failed) addLine('failed', reason ?? '', { runMs })
+      else if (resetsAt !== undefined) {
+        addLine('limit', '', { runMs, resetsAt })
+        set({ closedUntil: resetsAt })
+      } else if (failed) addLine('failed', reason ?? '', { runMs })
     }
 
     return {
@@ -307,6 +314,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       subagents: [],
       question: null,
       limit: null,
+      closedUntil: null,
       runCostUsd: null,
       pick(option, send) {
         const question = get().question
@@ -343,7 +351,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                   runStartedAt: now(),
                   runFirstLineId: nextId,
                   subagents: [],
-                  runCostUsd: null
+                  runCostUsd: null,
+                  closedUntil: null
                 })
                 runErrors = []
               }

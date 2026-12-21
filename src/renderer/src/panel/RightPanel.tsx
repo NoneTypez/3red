@@ -12,6 +12,7 @@ import {
   AskIcon,
   BoxIcon,
   CheckIcon,
+  ClockIcon,
   CloseIcon,
   MoveIcon,
   PaintIcon,
@@ -588,6 +589,14 @@ function FeedRowView({
         {time}
         <AlertIcon />
         <span>{t('feed.runFailed')}</span>
+      </li>
+    )
+  if (row.kind === 'limit')
+    return (
+      <li data-row="limit" className={`${base} bg-red/10 text-red-text`}>
+        {time}
+        <ClockIcon />
+        <span>{t('feed.limit')}</span>
       </li>
     )
   // Mockup B `li.amb`: the question the agent waits on, amber and without the now mark.
