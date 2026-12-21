@@ -11,6 +11,33 @@ const line = (kind: FeedLine['kind'], text = '', runMs?: number): FeedLine => ({
 })
 
 describe('chatBlocks', () => {
+  it("places the agent's question after the line it came after, splitting the turn (5.4)", () => {
+    const lines = [
+      line('user', 'Chest'),
+      line('text', 'Building.'),
+      line('tool', 'AskUserQuestion')
+    ]
+    const after = [line('text', 'Padlock added.')]
+    const all = [...lines, ...after]
+    const kinds = (blocks: ReturnType<typeof chatBlocks>) =>
+      blocks.map((block) => (block.kind === 'agent' ? `agent:${block.texts.length}` : block.kind))
+    expect(kinds(chatBlocks(all, false, lines[2].id))).toEqual([
+      'user',
+      'agent:1',
+      'question',
+      'agent:1'
+    ])
+    // Still waiting: the card is last; once running again, the typing indicator follows it.
+    expect(kinds(chatBlocks(lines, false, lines[2].id))).toEqual(['user', 'agent:1', 'question'])
+    expect(kinds(chatBlocks(lines, true, lines[2].id))).toEqual([
+      'user',
+      'agent:1',
+      'question',
+      'agent:0'
+    ])
+    expect(kinds(chatBlocks(all, false))).toEqual(['user', 'agent:2'])
+  })
+
   it('is empty for an empty chat that is not running', () => {
     expect(chatBlocks([], false)).toEqual([])
   })

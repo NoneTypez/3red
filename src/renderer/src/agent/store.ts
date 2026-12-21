@@ -107,6 +107,8 @@ export interface QuestionState {
   /** The options picked for each answered question (none for a typed answer). */
   chosen: readonly (readonly number[])[]
   answered: boolean
+  /** The last line before the question (null in an empty chat): the chat shows the card after it. */
+  afterLine: number | null
 }
 
 /** Sends the answers of question `id` to main. */
@@ -438,7 +440,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                 picks: [],
                 answers: [],
                 chosen: [],
-                answered: false
+                answered: false,
+                afterLine: get().lines.at(-1)?.id ?? null
               }
             })
             return

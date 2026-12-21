@@ -106,6 +106,7 @@ describe('agent question card (5.4)', () => {
     answers: [],
     chosen: [],
     answered: false,
+    afterLine: null,
     ...extra
   })
 
@@ -119,6 +120,20 @@ describe('agent question card (5.4)', () => {
     expect(html).toContain(en.chat.waitingHint)
     expect(html).not.toContain(en.chat.runningHint)
     expect(html).not.toContain(en.chat.working)
+  })
+
+  it('shows the card where the agent asked, before the reply that came after it', () => {
+    const html = panel({
+      status: 'done',
+      lines: [
+        { id: 0, kind: 'user', text: 'Chest' },
+        { id: 1, kind: 'text', text: 'Body built.' },
+        { id: 2, kind: 'text', text: 'Padlock added.' }
+      ],
+      question: question({ answers: ['Padlock'], chosen: [[1]], answered: true, afterLine: 1 })
+    })
+    expect(html.indexOf('Body built.')).toBeLessThan(html.indexOf('data-question'))
+    expect(html.indexOf('data-question')).toBeLessThan(html.indexOf('Padlock added.'))
   })
 
   it('marks the multi-choice picks as pressed', () => {

@@ -11,11 +11,28 @@ export type ChatBlock =
   | { kind: 'stopped'; key: string; runMs: number }
   | { kind: 'failed'; key: string; reason: string; runMs: number }
   | { kind: 'error'; key: string; text: string }
+  /** Where the agent's question card goes (5.4). */
+  | { kind: 'question'; key: string }
 
-/** Groups feed lines into chat blocks; while `running`, the last agent turn shows it is working. */
-export function chatBlocks(lines: readonly FeedLine[], running: boolean): ChatBlock[] {
+/**
+ * Groups feed lines into chat blocks; while `running`, the last agent turn shows it is working.
+ * `questionAfter` places the agent's question after that line (null: before every line, undefined:
+ * no question); text after the card starts a new agent turn.
+ */
+export function chatBlocks(
+  lines: readonly FeedLine[],
+  running: boolean,
+  questionAfter?: number | null
+): ChatBlock[] {
   const blocks: ChatBlock[] = []
+  let asked = questionAfter === undefined
+  const ask = () => {
+    asked = true
+    blocks.push({ kind: 'question', key: 'question' })
+  }
+  if (questionAfter === null) ask()
   for (const line of lines) {
+    if (!asked && questionAfter != null && line.id > questionAfter) ask()
     const key = `line-${line.id}`
     const last = blocks.at(-1)
     switch (line.kind) {
@@ -39,6 +56,7 @@ export function chatBlocks(lines: readonly FeedLine[], running: boolean): ChatBl
         break
     }
   }
+  if (!asked) ask()
   if (running) {
     const last = blocks.at(-1)
     if (last?.kind === 'agent') last.working = true

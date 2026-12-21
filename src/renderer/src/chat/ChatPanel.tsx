@@ -103,7 +103,7 @@ export function ChatView({
 
   const running = inRun(status)
   // While the agent waits for an answer it is not working: no typing indicator (mockup B).
-  const blocks = chatBlocks(lines, status === 'running')
+  const blocks = chatBlocks(lines, status === 'running', question?.afterLine)
   const asking = status === 'waiting' && question !== null && !question.answered
   const asked = asking ? question.questions[question.index] : undefined
 
@@ -172,9 +172,14 @@ export function ChatView({
             <span>{t('chat.empty.hint')}</span>
           </div>
         ) : (
-          blocks.map((block) => <Block key={block.key} block={block} t={t} />)
+          blocks.map((block) =>
+            block.kind === 'question' && question ? (
+              <QuestionCard key={block.key} question={question} onPick={onPick} />
+            ) : (
+              <Block key={block.key} block={block} t={t} />
+            )
+          )
         )}
-        {question && <QuestionCard question={question} onPick={onPick} />}
       </div>
       <form
         onSubmit={submit}
@@ -225,6 +230,9 @@ export function ChatView({
 /** One chat block as mockup B draws it. */
 export function Block({ block, t }: { block: ChatBlock; t: TFunction }) {
   switch (block.kind) {
+    case 'question':
+      // ChatView draws the question card itself: it needs the store's question and actions.
+      return null
     case 'user':
       // The owner's message: plain text, right-aligned bubble at most 75% wide.
       return (

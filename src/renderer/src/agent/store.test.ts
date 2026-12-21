@@ -591,8 +591,18 @@ describe('agent questions (5.4)', () => {
       picks: [],
       answers: [],
       chosen: [],
-      answered: false
+      answered: false,
+      afterLine: null
     })
+  })
+
+  it('remembers the last line before the question, so the chat shows it in place', () => {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({ type: 'tool', name: 'AskUserQuestion' })
+    const last = store.getState().lines.at(-1)?.id
+    store.getState().apply({ type: 'question', id: ID, questions: [lock] })
+    expect(store.getState().question?.afterLine).toBe(last)
   })
 
   it('answers a single-choice question with the picked label, once', () => {
