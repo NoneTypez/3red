@@ -1,6 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { freshUserData, launchApp, removeUserData, snapshotAfter } from './app'
+import { freshUserData, launchApp, removeUserData, send, snapshotAfter } from './app'
 
 // Feed row click (4.8): selects the row's object in the 3D view with an indigo edge outline.
 
@@ -17,13 +17,6 @@ const scene = { objects: [box] }
 // One pixel PNG: the feed shows whatever the tool sent.
 const png =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
-
-function send(app: ElectronApplication, events: unknown[]): Promise<void> {
-  return app.evaluate(({ BrowserWindow }, events) => {
-    for (const event of events)
-      BrowserWindow.getAllWindows()[0]?.webContents.send('3red:agent:event', event)
-  }, events)
-}
 
 /** A finished run that added Crate (plus a render_view row with a snapshot when asked). */
 async function finishedRun(app: ElectronApplication, page: Page, withSnapshot = false) {

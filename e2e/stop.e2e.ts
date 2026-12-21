@@ -1,17 +1,9 @@
-import type { ElectronApplication } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import en from '../src/renderer/src/i18n/en.json' with { type: 'json' }
 import ru from '../src/renderer/src/i18n/ru.json' with { type: 'json' }
-import { freshUserData, launchApp, removeUserData } from './app'
+import { freshUserData, launchApp, removeUserData, send } from './app'
 
 // Stop during a subagent (5.6): the status card, the Subagents tab and the feed all show the stop.
-
-function send(app: ElectronApplication, events: unknown[]): Promise<void> {
-  return app.evaluate(({ BrowserWindow }, events) => {
-    for (const event of events)
-      BrowserWindow.getAllWindows()[0]?.webContents.send('3red:agent:event', event)
-  }, events)
-}
 
 // The UI language follows the system: accept either dictionary's "1 running".
 const oneRunning = [en, ru].map((d) => d.subagents.running_one.replace('{{count}}', '1'))

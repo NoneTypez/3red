@@ -1,7 +1,9 @@
 // Task 5.1: record real Agent SDK messages as test fixtures for the event model.
 // Writes src/main/agent/fixtures/<scenario>.jsonl, one SDK message per line, trimmed of private data.
 //
-// Run outside the sandbox (uses the local Claude Code login): node scripts/record-agent-events.ts
+// Run outside the sandbox (uses the local Claude Code login):
+//   node scripts/record-agent-events.ts <scenario>...
+// Only the named fixtures are rewritten; recorded ones are kept as they are.
 // Only this script gives the agent the subagent tool, to record task_* messages; the app does not
 // (ADR-005). Its scene tools are stand-ins with the app's names: one succeeds, one always refuses.
 
@@ -183,10 +185,11 @@ const scenarios: Record<string, () => Promise<AsyncIterable<SDKMessage>>> = {
   'stopped-subagent-run': stoppedSubagentRun
 }
 
-// Records the scenarios named on the command line, or all of them.
 if (import.meta.main) {
   const names = process.argv.slice(2)
-  for (const name of names.length > 0 ? names : Object.keys(scenarios)) {
+  if (names.length === 0)
+    throw new Error(`Name the scenarios to record: ${Object.keys(scenarios).join(', ')}`)
+  for (const name of names) {
     const scenario = scenarios[name]
     if (!scenario) throw new Error(`Unknown scenario ${name}`)
     await record(name, await scenario())
