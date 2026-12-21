@@ -69,7 +69,31 @@ export interface FeedLine {
   angle?: ViewAngle
   /** `tool`: the render_view snapshot as a data URL, once it arrived (4.6). */
   snapshot?: string
+  /** `tool`: the Agent call whose subagent made this call (5.3). */
+  parentToolUseId?: string
 }
+
+/** A subagent of the current or last run (5.3); not kept with the chat. */
+export interface SubagentRow {
+  taskId: string
+  /** The Agent call that started it; its own tool calls name it as their parent. */
+  toolUseId: string
+  /** The task description the agent gave it. */
+  name: string
+  status: 'running' | 'done' | 'error' | 'stopped'
+  /** `now` clock times. */
+  startedAt: number
+  endedAt?: number
+  /** The id of its last tool line. */
+  stepLineId?: number
+}
+
+const subagentStatus = {
+  running: 'running',
+  completed: 'done',
+  failed: 'error',
+  stopped: 'stopped'
+} as const
 
 export interface AgentState {
   status: AgentStatus
@@ -89,6 +113,8 @@ export interface AgentState {
   lastRunFirstLineId: number | null
   /** How long the last finished run took, in milliseconds; null before any run in this chat. */
   lastRunMs: number | null
+  /** The subagents of the current run, or of the last one until the next starts or the chat changes. */
+  subagents: readonly SubagentRow[]
   /** Applies one agent event from the main process. */
   apply(event: AgentEvent): void
   /** Switches chats (new or open); a failed switch becomes an error line. */
@@ -125,6 +151,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         toolUseId?: string
         angle?: ViewAngle
         snapshot?: string
+        parentToolUseId?: string
       } = {}
     ) =>
       set((state) => ({
@@ -140,7 +167,10 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             ...(extra.operation === undefined ? {} : { operation: extra.operation }),
             ...(extra.toolUseId === undefined ? {} : { toolUseId: extra.toolUseId }),
             ...(extra.angle === undefined ? {} : { angle: extra.angle }),
-            ...(extra.snapshot === undefined ? {} : { snapshot: extra.snapshot })
+            ...(extra.snapshot === undefined ? {} : { snapshot: extra.snapshot }),
+            ...(extra.parentToolUseId === undefined
+              ? {}
+              : { parentToolUseId: extra.parentToolUseId })
           }
         ]
       }))
@@ -167,7 +197,11 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         runStartedAt: null,
         runFirstLineId: null,
         lastRunFirstLineId: state.runFirstLineId,
-        lastRunMs: runMs
+        lastRunMs: runMs,
+        // No more task events come for this run.
+        subagents: state.subagents.map((row) =>
+          row.status === 'running' ? { ...row, status: 'stopped', endedAt: now() } : row
+        )
       }))
       const failed = status === 'error' || status === 'limit'
       const reason = failed ? errors.pop() : undefined
@@ -187,12 +221,13 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       runFirstLineId: null,
       lastRunFirstLineId: null,
       lastRunMs: null,
+      subagents: [],
       apply(event) {
         switch (event.type) {
           case 'status':
             if (inRun(event.status)) {
               if (get().runStartedAt === null) {
-                set({ runStartedAt: now(), runFirstLineId: nextId })
+                set({ runStartedAt: now(), runFirstLineId: nextId, subagents: [] })
                 runErrors = []
               }
             } else {
@@ -217,7 +252,55 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
               operation: event.operation,
               toolUseId: event.toolUseId,
               angle: event.angle,
-              snapshot: early
+              snapshot: early,
+              parentToolUseId: event.parentToolUseId
+            })
+            if (event.parentToolUseId !== undefined) {
+              const stepLineId = nextId - 1
+              set((state) => ({
+                subagents: state.subagents.map((row) =>
+                  row.toolUseId === event.parentToolUseId ? { ...row, stepLineId } : row
+                )
+              }))
+            }
+            return
+          }
+          case 'task': {
+            const { subagents, lines, runFirstLineId } = get()
+            if (subagents.some((row) => row.taskId === event.taskId)) {
+              const status = subagentStatus[event.status]
+              set({
+                subagents: subagents.map((row) =>
+                  row.taskId === event.taskId
+                    ? { ...row, status, ...(status === 'running' ? {} : { endedAt: now() }) }
+                    : row
+                )
+              })
+              return
+            }
+            // Only a task an Agent call of the running run started; ambient tasks have none (5.1).
+            const { toolUseId } = event
+            if (runFirstLineId === null || toolUseId === undefined || event.status !== 'running')
+              return
+            const startedByAgent = lines.some(
+              (line) =>
+                line.id >= runFirstLineId &&
+                line.kind === 'tool' &&
+                line.text === 'Agent' &&
+                line.toolUseId === toolUseId
+            )
+            if (!startedByAgent) return
+            set({
+              subagents: [
+                ...subagents,
+                {
+                  taskId: event.taskId,
+                  toolUseId,
+                  name: event.description ?? '',
+                  status: 'running',
+                  startedAt: now()
+                }
+              ]
             })
             return
           }
@@ -260,6 +343,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             )
             earlySnapshots.clear()
             set({
+              subagents: [],
               conversationId: event.id,
               lines: feedOf(event.messages, event.log).map((line) => ({ ...line, id: nextId++ }))
             })

@@ -39,7 +39,7 @@ export function createConversationControls(deps: {
     if (runStartedAt === null) return
     const runMs = Math.max(0, Math.round(deps.now() - runStartedAt))
     if (event.type === 'tool') {
-      const { type: _, toolUseId: __, ...call } = event
+      const { type: _, toolUseId: __, parentToolUseId: ___, ...call } = event
       session.addLog({ kind: 'tool', runMs, ...call })
     } else if (event.type === 'error') {
       runErrors.push(event.message)

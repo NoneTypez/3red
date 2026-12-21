@@ -126,11 +126,19 @@ function resultText(content: unknown): string {
 export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: boolean } {
   if (message.type === 'assistant') {
     const events: AgentEvent[] = []
+    // A subagent's message names the Agent call it runs under (5.3).
+    const parent = message.parent_tool_use_id
     for (const block of message.message.content) {
-      if (block.type === 'text' && block.text.trim())
+      // A subagent's text is its report to the agent, not the agent's reply in the chat.
+      if (block.type === 'text' && block.text.trim() && !parent)
         events.push({ type: 'text', text: block.text })
       if (block.type === 'tool_use') {
-        const target = targetOf(block.input)
+        // An Agent call is named by its task description in the feed (5.3).
+        const target = targetOf(
+          block.name === 'Agent'
+            ? { name: (block.input as { description?: unknown }).description }
+            : block.input
+        )
         const shape = shapeOf(block.input)
         const operation = operationOf(block.input)
         const angle = block.name === RENDER_VIEW ? angleOf(block.input) : undefined
@@ -141,7 +149,8 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
           ...(shape ? { shape } : {}),
           ...(operation ? { operation } : {}),
           ...(angle ? { angle } : {}),
-          ...(typeof block.id === 'string' && block.id ? { toolUseId: block.id } : {})
+          ...(typeof block.id === 'string' && block.id ? { toolUseId: block.id } : {}),
+          ...(parent ? { parentToolUseId: parent } : {})
         })
       }
     }

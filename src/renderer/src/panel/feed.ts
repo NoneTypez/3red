@@ -22,7 +22,9 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__ungroup: { key: 'ungroup' },
   mcp__scene__set_parent: { key: 'setParent' },
   mcp__scene__boolean: { key: 'boolean' },
-  mcp__scene__render_view: { key: 'view' }
+  mcp__scene__render_view: { key: 'view' },
+  // The agent hands a part to the builder subagent (5.3); the target is its task.
+  Agent: { key: 'agent' }
 }
 
 /** The dictionary key under `feed.tools` for a tool line, or null when it has none. */

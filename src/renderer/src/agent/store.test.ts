@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
+import { toEvents } from '../../../main/agent/events'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { createAgentStore } from './store'
 
@@ -430,5 +434,126 @@ describe('agent store restoring the action log', () => {
     expect(lines[2]).toMatchObject({ angle: 'top' })
     expect(lines[2]).not.toHaveProperty('snapshot')
     expect(new Set(lines.map(({ id }) => id)).size).toBe(lines.length)
+  })
+})
+
+describe('subagents (5.3)', () => {
+  const agentCall = { type: 'tool', name: 'Agent', toolUseId: 'toolu_agent' } as const
+  const started = {
+    type: 'task',
+    taskId: 'task_1',
+    status: 'running',
+    description: 'Build the lid',
+    toolUseId: 'toolu_agent'
+  } as const
+
+  function running() {
+    const clock = { now: 1000 }
+    const store = createAgentStore({ now: () => clock.now })
+    const { apply } = store.getState()
+    apply({ type: 'status', status: 'running' })
+    apply(agentCall)
+    return { store, apply, clock }
+  }
+
+  it('adds a row when the task of an Agent call of this run starts', () => {
+    const { store, apply, clock } = running()
+    clock.now = 1200
+    apply(started)
+    expect(store.getState().subagents).toEqual([
+      {
+        taskId: 'task_1',
+        toolUseId: 'toolu_agent',
+        name: 'Build the lid',
+        status: 'running',
+        startedAt: 1200
+      }
+    ])
+  })
+
+  it('ignores a task no Agent call of this run started (ambient tasks)', () => {
+    const { store, apply } = running()
+    apply({ ...started, toolUseId: 'toolu_other' })
+    apply({ type: 'task', taskId: 'task_2', status: 'running', description: 'Housekeeping' })
+    apply({ type: 'task', taskId: 'task_3', status: 'completed' })
+    expect(store.getState().subagents).toEqual([])
+  })
+
+  it("takes the subagent's last tool call as its step", () => {
+    const { store, apply } = running()
+    apply(started)
+    apply({ type: 'tool', name: 'mcp__scene__list_objects', parentToolUseId: 'toolu_agent' })
+    apply({
+      type: 'tool',
+      name: 'mcp__scene__add_primitive',
+      target: 'Lid',
+      shape: 'box',
+      parentToolUseId: 'toolu_agent'
+    })
+    apply({ type: 'tool', name: 'mcp__scene__render_view', angle: 'front' })
+    const { subagents, lines } = store.getState()
+    expect(lines.find((line) => line.id === subagents[0].stepLineId)).toMatchObject({
+      text: 'mcp__scene__add_primitive',
+      target: 'Lid',
+      parentToolUseId: 'toolu_agent'
+    })
+  })
+
+  it.each([
+    ['completed', 'done'],
+    ['failed', 'error'],
+    ['stopped', 'stopped']
+  ] as const)('shows a %s task as %s with its end time', (taskStatus, status) => {
+    const { store, apply, clock } = running()
+    apply(started)
+    clock.now = 5000
+    apply({ type: 'task', taskId: 'task_1', status: taskStatus })
+    expect(store.getState().subagents[0]).toMatchObject({ status, endedAt: 5000 })
+  })
+
+  it('marks a subagent still running at the end of the run as stopped', () => {
+    const { store, apply, clock } = running()
+    apply(started)
+    clock.now = 3000
+    apply({ type: 'status', status: 'stopped' })
+    expect(store.getState().subagents[0]).toMatchObject({ status: 'stopped', endedAt: 3000 })
+  })
+
+  it('keeps the list after the run and clears it when the next run starts', () => {
+    const { store, apply } = running()
+    apply(started)
+    apply({ type: 'task', taskId: 'task_1', status: 'completed' })
+    apply({ type: 'status', status: 'done' })
+    expect(store.getState().subagents).toHaveLength(1)
+    apply({ type: 'status', status: 'running' })
+    expect(store.getState().subagents).toEqual([])
+  })
+
+  it('the recorded subagent run gives one builder row, done, on its add_primitive step', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'status', status: 'running' })
+    const fixture = join(import.meta.dirname, '../../../main/agent/fixtures/subagent-run.jsonl')
+    for (const line of readFileSync(fixture, 'utf8').trim().split('\n'))
+      for (const event of toEvents(JSON.parse(line) as SDKMessage).events) apply(event)
+    apply({ type: 'status', status: 'done' })
+    const { subagents, lines } = store.getState()
+    expect(subagents).toHaveLength(1)
+    expect(subagents[0]).toMatchObject({ name: 'Add Crate cube', status: 'done' })
+    expect(lines.find((line) => line.id === subagents[0].stepLineId)?.target).toBe('Crate')
+    // The subagent's own report to the agent is not a chat line.
+    expect(lines.filter((line) => line.kind === 'text')).toHaveLength(1)
+  })
+
+  it('clears the list when the chat changes', () => {
+    const { store, apply } = running()
+    apply(started)
+    apply({
+      type: 'conversation',
+      id: '00000000-0000-4000-8000-000000000000',
+      messages: [],
+      log: []
+    })
+    expect(store.getState().subagents).toEqual([])
   })
 })
