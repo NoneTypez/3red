@@ -154,6 +154,15 @@ describe('agent store', () => {
       expect(store.getState().closedUntil).toBeNull()
     })
 
+    it('keeps input open and adds no limit line when a rejected run still ends done (5.2)', () => {
+      const { store, apply } = timed()
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'limit', status: 'rejected', resetsAt: 1797801000 })
+      apply({ type: 'status', status: 'done' })
+      expect(store.getState().closedUntil).toBeNull()
+      expect(shown(store)).toEqual([])
+    })
+
     it('keeps input open after a run the limit refused without a reset time', () => {
       const { store, apply } = timed()
       apply({ type: 'status', status: 'running' })

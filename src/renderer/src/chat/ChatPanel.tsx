@@ -79,17 +79,16 @@ export function ChatPanel({
 
 /** `closedUntil` while it is ahead, else undefined: input opens by itself at the reset (5.7). */
 function useOpensAt(closedUntil: number | null): number | undefined {
-  const [now, setNow] = useState(Date.now)
-  const ahead = closedUntil !== null && closedUntil * 1000 > now
+  const [, rerender] = useState(0)
   useEffect(() => {
     if (closedUntil === null) return
     const delay = closedUntil * 1000 - Date.now()
-    if (delay <= 0) return setNow(Date.now())
-    // shortcut: setTimeout drifts after the Mac sleeps; the next render after wake rechecks `now`.
-    const timer = setTimeout(() => setNow(Date.now()), Math.min(delay, 2 ** 31 - 1))
+    if (delay <= 0) return
+    // A late timer (the Mac slept) still re-renders; the check below reads the clock then.
+    const timer = setTimeout(() => rerender((n) => n + 1), Math.min(delay, 2 ** 31 - 1))
     return () => clearTimeout(timer)
   }, [closedUntil])
-  return ahead ? (closedUntil as number) : undefined
+  return closedUntil !== null && closedUntil * 1000 > Date.now() ? closedUntil : undefined
 }
 
 /** The chat column for a given state; `onSend` gets the trimmed text of a prompt. */
