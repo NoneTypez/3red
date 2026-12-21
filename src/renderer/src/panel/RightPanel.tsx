@@ -176,17 +176,21 @@ export function PanelView({
 const pillStyles: Record<AgentStatus, string> = {
   idle: 'bg-surface-raised text-text-muted',
   running: 'bg-indigo/14 text-indigo-text',
+  waiting: 'bg-amber/16 text-amber-text',
   done: 'bg-surface-raised text-text',
   stopped: 'bg-surface-raised text-text-muted',
-  error: 'bg-red/16 text-red-text'
+  error: 'bg-red/16 text-red-text',
+  limit: 'bg-red/16 text-red-text'
 }
 
 const pillTexts: Record<AgentStatus, string> = {
   idle: 'status.ready',
   running: 'status.running',
+  waiting: 'status.waiting',
   done: 'status.done',
   stopped: 'status.stopped',
-  error: 'status.error'
+  error: 'status.error',
+  limit: 'status.limitReached'
 }
 
 function StatusCard({
@@ -198,13 +202,17 @@ function StatusCard({
   status: AgentStatus
   runMs: number | null
 }) {
-  const failed = status === 'error'
+  // Mockup B: a red card for error and limit, an amber one while the agent waits for an answer.
+  const card =
+    status === 'error' || status === 'limit'
+      ? 'border-red/50 bg-red-card'
+      : status === 'waiting'
+        ? 'border-amber/55 bg-amber-card'
+        : 'border-hairline bg-surface'
   return (
     <div
       data-card="status"
-      className={`flex h-12 flex-none items-center gap-md rounded-card border px-md text-body-small tabular-nums ${
-        failed ? 'border-red/50 bg-red-card' : 'border-hairline bg-surface'
-      }`}
+      className={`flex h-12 flex-none items-center gap-md rounded-card border px-md text-body-small tabular-nums ${card}`}
     >
       <span
         data-status={status}
