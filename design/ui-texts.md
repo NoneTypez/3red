@@ -69,6 +69,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.boolean.subtract` | Action in a feed row (`boolean`, subtract; approved in 4.5, no mockup icon) | all but idle | — |
 | `feed.tools.boolean.intersect` | Action in a feed row (`boolean`, intersect; approved in 4.5, no mockup icon) | all but idle | — |
 | `feed.tools.view` | Action in a feed row (`render_view`; approved in 4.6, no mockup icon) | all but idle | — |
+| `feed.tools.agent` | Action in a feed row (the agent hands a part to the builder subagent; the task bold after it; 5.3) | all but idle | — |
 | `feed.angles.*` | The snapshot angle shown bold after `feed.tools.view` (three-quarter, front, back, left, right, top, bottom; 4.6) | all but idle | — |
 | `feed.select` | Accessible name and tooltip of a feed row whose object is in the scene (button; click outlines it in 3D; approved in 4.8) | row names an object, not selected | — |
 | `feed.deselect` | Same button while its object is selected; click clears the outline (approved in 4.8) | row selected | — |
@@ -80,6 +81,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.error` | Feed row: a scene tool failed (not used until tool failures are reported) | error | 287 |
 | `feed.runFailed` | Feed row: the run failed, for any reason (owner-approved 2026-12-19) | error | — |
 | `feed.limit` | Feed row: the limit was reached | limit | 288 |
+| `subagents.running_*` | Count right of the tabs on the Subagents tab, `{{count}}` running (5.3; no queue is shown) | subagents | — |
+| `subagents.empty` | Subagents tab when the run has none (5.3) | subagents | — |
 | `subagents.summary_*` | Count above the subagent list, `{{count}}` running and `{{queued}}` queued | subagents | 272 |
 | `subagents.queued` | Status of a queued subagent | subagents | 292 |
 | `subagents.startsAfter` | Step column of a queued subagent | subagents | 292 |

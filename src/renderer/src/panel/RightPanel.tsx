@@ -4,7 +4,7 @@ import { useStore } from 'zustand'
 import type { AgentStatus, ThreeRedApi } from '../../../shared/ipc'
 import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
-import type { AgentStore, FeedLine } from '../agent/store'
+import type { AgentStore, FeedLine, SubagentRow } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
 import { SceneView } from '../scene/SceneView'
 import {
@@ -20,8 +20,7 @@ import { type FeedRow, feedRows, objectOfRow, type ToolIconName } from './feed'
 
 /**
  * The right panel (task 3.7, mockup B): the status card, the 3D view card and the action feed card.
- * The limit bar and the Subagents tab wait for their data in stage 5; object tags over the 3D view
- * come in stage 4 (owner, 2026-12-19).
+ * The feed card has the Subagents tab (5.3); the limit bar waits for 5.5.
  */
 export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   const status = useStore(store, (state) => state.status)
@@ -35,6 +34,8 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   )
   const lastRunMs = useStore(store, (state) => state.lastRunMs)
   const runMs = useRunTime(runStartedAt, lastRunMs)
+  const subagents = useStore(store, (state) => state.subagents)
+  const now = useNow(subagents.some((row) => row.status === 'running'))
   return (
     <PanelView
       t={t}
@@ -45,6 +46,8 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       lines={lines}
       runFirstLineId={runFirstLineId}
       doneFirstLineId={doneFirstLineId}
+      subagents={subagents}
+      now={now}
       onRenderRequest={window.threeRed.onRenderRequest}
     />
   )
@@ -62,6 +65,18 @@ function useRunTime(runStartedAt: number | null, lastRunMs: number | null): numb
   return runStartedAt === null ? lastRunMs : Math.max(0, now - runStartedAt)
 }
 
+/** The clock, ticking each second while `ticking`. */
+function useNow(ticking: boolean): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!ticking) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [ticking])
+  return now
+}
+
 export interface PanelViewProps {
   t: TFunction
   status: AgentStatus
@@ -74,6 +89,12 @@ export interface PanelViewProps {
   runFirstLineId: number | null
   /** The first line id of the run that ended done, whose last step is marked; null otherwise. */
   doneFirstLineId?: number | null
+  /** The subagents of the current or last run (5.3). */
+  subagents?: readonly SubagentRow[]
+  /** The clock the subagent times are measured with (the store's `now`). */
+  now?: number
+  /** The feed card tab shown first. */
+  feedTab?: FeedTab
   /** Answers main's snapshot requests with the 3D view (render_view, 4.6). */
   onRenderRequest?: ThreeRedApi['onRenderRequest']
 }
@@ -88,6 +109,9 @@ export function PanelView({
   lines,
   runFirstLineId,
   doneFirstLineId = null,
+  subagents = [],
+  now = 0,
+  feedTab = 'feed',
   onRenderRequest
 }: PanelViewProps) {
   const rows = useMemo(
@@ -168,6 +192,10 @@ export function PanelView({
         onSnapshot={toggleSnapshot}
         selectedRow={selectedRow}
         onSelect={toggleSelect}
+        lines={lines}
+        subagents={subagents}
+        now={now}
+        initialTab={feedTab}
       />
     </>
   )
@@ -278,7 +306,11 @@ function FeedCard({
   openSnapshot,
   onSnapshot,
   selectedRow,
-  onSelect
+  onSelect,
+  lines,
+  subagents,
+  now,
+  initialTab
 }: {
   t: TFunction
   rows: readonly FeedRow[]
@@ -287,7 +319,13 @@ function FeedCard({
   onSnapshot: (id: number) => void
   selectedRow: number | null
   onSelect: (id: number) => void
+  lines: readonly FeedLine[]
+  subagents: readonly SubagentRow[]
+  now: number
+  initialTab: FeedTab
 }) {
+  const [tab, setTab] = useState(initialTab)
+  const running = subagents.filter((row) => row.status === 'running').length
   const listRef = useRef<HTMLOListElement>(null)
   // The newest step stays in sight, as in a log.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows change.
@@ -301,16 +339,31 @@ function FeedCard({
       className="flex h-[226px] flex-none flex-col overflow-hidden rounded-card border border-hairline bg-surface"
     >
       <div className="flex h-10 flex-none items-center gap-lg border-b border-hairline px-md text-body-small">
-        <span className="flex h-10 items-center border-b-2 border-indigo font-semibold text-text">
-          {t('feed.tab')}
-        </span>
-        {rows.length > 0 && (
+        <div role="tablist" className="flex h-10 items-center gap-lg">
+          <TabButton selected={tab === 'feed'} onClick={() => setTab('feed')}>
+            {t('feed.tab')}
+          </TabButton>
+          <TabButton selected={tab === 'subagents'} onClick={() => setTab('subagents')}>
+            {t('feed.subagentsTab')}
+            <span className="rounded-full bg-surface-raised px-1.5 text-micro leading-[18px] text-text-muted tabular-nums">
+              {subagents.length}
+            </span>
+          </TabButton>
+        </div>
+        {tab === 'feed' && rows.length > 0 && (
           <span className="ml-auto text-label font-normal text-text-muted tabular-nums">
             {t('feed.steps', { count: rows.length })}
           </span>
         )}
+        {tab === 'subagents' && running > 0 && (
+          <span className="ml-auto text-label font-normal text-text-muted tabular-nums">
+            {t('subagents.running', { count: running })}
+          </span>
+        )}
       </div>
-      {rows.length === 0 ? (
+      {tab === 'subagents' ? (
+        <SubagentList t={t} subagents={subagents} lines={lines} now={now} />
+      ) : rows.length === 0 ? (
         <p className="m-auto text-body-small text-text-muted">{t('feed.empty')}</p>
       ) : (
         <ol
@@ -335,6 +388,80 @@ function FeedCard({
         </ol>
       )}
     </div>
+  )
+}
+
+type FeedTab = 'feed' | 'subagents'
+
+function TabButton({
+  selected,
+  onClick,
+  children
+}: {
+  selected: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onClick}
+      className={`flex h-10 items-center gap-1.5 border-b-2 ${
+        selected
+          ? 'border-indigo font-semibold text-text'
+          : 'border-transparent text-text-muted hover:text-text'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** The Subagents tab (mockup B `.subs`): name, status pill, last step, time. */
+function SubagentList({
+  t,
+  subagents,
+  lines,
+  now
+}: {
+  t: TFunction
+  subagents: readonly SubagentRow[]
+  lines: readonly FeedLine[]
+  now: number
+}) {
+  if (subagents.length === 0)
+    return <p className="m-auto text-body-small text-text-muted">{t('subagents.empty')}</p>
+  return (
+    <ul className="min-h-0 flex-1 overflow-y-auto p-1.5 tabular-nums">
+      {subagents.map((row) => {
+        const line = lines.find((l) => l.id === row.stepLineId)
+        const [step] = line === undefined ? [] : feedRows([line], null)
+        return (
+          <li
+            data-subagent
+            key={row.taskId}
+            className="grid h-10 grid-cols-[140px_110px_1fr_40px] items-center gap-row-gap border-b border-hairline px-sm text-body-small text-text-muted last:border-b-0"
+          >
+            <span className="truncate font-medium text-text">{row.name}</span>
+            <span
+              data-status={row.status}
+              className={`inline-flex h-6 items-center gap-1.5 justify-self-start rounded-card px-2.5 text-label ${pillStyles[row.status]}`}
+            >
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+              {t(pillTexts[row.status])}
+            </span>
+            <span className="min-w-0 truncate">
+              {step?.kind === 'tool' && <ToolText t={t} row={step} />}
+            </span>
+            <span className="text-right">
+              {formatRunTime(Math.max(0, (row.endedAt ?? now) - row.startedAt))}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -442,24 +569,33 @@ function ToolRowContent({
   row: Extract<FeedRow, { kind: 'tool' }>
   time: ReactNode
 }) {
-  // render_view names its angle in the dictionary's words (4.6).
-  const target = row.angle === undefined ? row.target : t(`feed.angles.${row.angle}`)
   return (
     <>
       {time}
       <ToolIcon icon={row.icon} className={row.current ? 'text-indigo' : ''} />
       <span className="min-w-0 truncate">
-        {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}
-        {row.action === null ? row.name : t(`feed.tools.${row.action}`)}
-        {target !== undefined && (
-          <>
-            {' '}
-            <b className="font-medium text-text">{target}</b>
-          </>
-        )}
+        <ToolText t={t} row={row} />
       </span>
       {row.current && (
         <span className="ml-auto flex-none text-micro text-indigo-text">{t('feed.now')}</span>
+      )}
+    </>
+  )
+}
+
+/** A tool step in words: the action, then its target in bold. */
+function ToolText({ t, row }: { t: TFunction; row: Extract<FeedRow, { kind: 'tool' }> }) {
+  // render_view names its angle in the dictionary's words (4.6).
+  const target = row.angle === undefined ? row.target : t(`feed.angles.${row.angle}`)
+  return (
+    <>
+      {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}
+      {row.action === null ? row.name : t(`feed.tools.${row.action}`)}
+      {target !== undefined && (
+        <>
+          {' '}
+          <b className="font-medium text-text">{target}</b>
+        </>
       )}
     </>
   )

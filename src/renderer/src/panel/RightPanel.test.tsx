@@ -180,7 +180,8 @@ describe('right panel', () => {
     )
     expect(html).toContain(`${en.feed.tools.view} <b class="font-medium text-text">3/4</b>`)
     expect(html).toContain(`${en.feed.tools.view} <b class="font-medium text-text">front</b>`)
-    expect(html.match(/<button/g)).toHaveLength(1)
+    // The two tab buttons come first (5.3).
+    expect(html.match(/<button(?! type="button" role="tab")/g)).toHaveLength(1)
     expect(html).toContain(`aria-label="${en.feed.snapshot.show}"`)
     expect(html).toMatch(
       /<img[^>]*src="data:image\/png;base64,AAA"[^>]*class="[^"]*h-\[21px\] w-\[37px\]/
@@ -232,9 +233,82 @@ describe('right panel', () => {
       }),
       'feed'
     )
-    expect(html.match(/<button/g)).toHaveLength(1)
+    // The two tab buttons come first (5.3).
+    expect(html.match(/<button(?! type="button" role="tab")/g)).toHaveLength(1)
     expect(html).toMatch(
       /<li[^>]*>\s*<button type="button" title="Select in scene" aria-pressed="false"[^>]*>[\s\S]*?Crate[\s\S]*?<\/li>/
+    )
+  })
+})
+
+describe('subagents tab (5.3)', () => {
+  const lines = [
+    { id: 0, kind: 'tool' as const, text: 'Agent', target: 'Lid builder', toolUseId: 'toolu_a' },
+    {
+      id: 1,
+      kind: 'tool' as const,
+      text: 'mcp__scene__add_primitive',
+      target: 'Strap R',
+      shape: 'box' as const,
+      parentToolUseId: 'toolu_a'
+    }
+  ]
+  const subagents = [
+    {
+      taskId: 't1',
+      toolUseId: 'toolu_a',
+      name: 'Strap builder',
+      status: 'running' as const,
+      startedAt: 1000,
+      stepLineId: 1
+    },
+    {
+      taskId: 't2',
+      toolUseId: 'toolu_b',
+      name: 'Lock detail',
+      status: 'done' as const,
+      startedAt: 1000,
+      endedAt: 4000
+    }
+  ]
+  const tabs = (html: string) => html.match(/<div role="tablist"[\s\S]*?<\/div>/)?.[0] ?? ''
+
+  it('shows the Feed tab first and the Subagents tab with its count', () => {
+    const html = card(panel({ lines, subagents, now: 9000 }), 'feed')
+    expect(tabs(html)).toMatch(/aria-selected="true"[^>]*>Feed/)
+    expect(tabs(html)).toMatch(/aria-selected="false"[^>]*>Subagents<span[^>]*>2<\/span>/)
+    expect(html).toContain('2 steps')
+    expect(html).not.toContain('Strap builder')
+  })
+
+  it('counts zero subagents on the tab before any run', () => {
+    expect(tabs(card(panel(), 'feed'))).toMatch(/Subagents<span[^>]*>0<\/span>/)
+  })
+
+  it('lists each subagent with its pill, step and time on the Subagents tab', () => {
+    const html = card(panel({ lines, subagents, now: 9000, feedTab: 'subagents' }), 'feed')
+    expect(html).toContain(t('subagents.running', { count: 1 }))
+    expect(html).not.toContain('2 steps')
+    const rows = html.match(/<li data-subagent[\s\S]*?<\/li>/g) ?? []
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('Strap builder')
+    expect(rows[0]).toContain('data-status="running"')
+    expect(rows[0]).toContain(en.status.running)
+    expect(rows[0]).toContain('add box <b class="font-medium text-text">Strap R</b>')
+    expect(rows[0]).toContain('0:08')
+    expect(rows[1]).toContain('data-status="done"')
+    expect(rows[1]).toContain('0:03')
+  })
+
+  it('shows the empty text when the run has no subagents', () => {
+    const html = card(panel({ feedTab: 'subagents' }), 'feed')
+    expect(html).toContain(en.subagents.empty)
+  })
+
+  it("names the agent's Agent call in the feed as a subagent with its task", () => {
+    const html = card(panel({ lines }), 'feed')
+    expect(html).toContain(
+      `${en.feed.tools.agent} <b class="font-medium text-text">Lid builder</b>`
     )
   })
 })

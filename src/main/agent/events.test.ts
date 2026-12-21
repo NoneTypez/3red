@@ -52,6 +52,8 @@ describe('toEvents on recorded runs', () => {
     const child = only(events, 'tool').find((t) => t.name === 'mcp__scene__add_primitive')
     expect(child).toMatchObject({ target: 'Crate', parentToolUseId: agentCall?.toolUseId })
     expect(agentCall).not.toHaveProperty('parentToolUseId')
+    // The feed names the Agent call by its task description.
+    expect(agentCall?.target).toBe('Add Crate cube')
   })
 
   it("drops a subagent's text: it is not the agent's reply", () => {

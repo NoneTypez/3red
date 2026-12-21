@@ -80,7 +80,8 @@
         "subtract": "вырезать из",
         "intersect": "пересечь"
       },
-      "view": "снимок"
+      "view": "снимок",
+      "agent": "субагент"
     },
     "angles": {
       "three-quarter": "3/4",
@@ -110,7 +111,12 @@
     "summary_many": "{{count}} работают, {{queued}} в очереди",
     "summary_other": "{{count}} работают, {{queued}} в очереди",
     "queued": "В очереди",
-    "startsAfter": "Начнёт после «{{name}}»"
+    "startsAfter": "Начнёт после «{{name}}»",
+    "running_one": "{{count}} работает",
+    "running_few": "{{count}} работают",
+    "running_many": "{{count}} работают",
+    "running_other": "{{count}} работают",
+    "empty": "В этом прогоне субагентов нет."
   },
   "language": {
     "label": "Язык",

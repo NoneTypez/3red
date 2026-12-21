@@ -133,7 +133,12 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
       if (block.type === 'text' && block.text.trim() && !parent)
         events.push({ type: 'text', text: block.text })
       if (block.type === 'tool_use') {
-        const target = targetOf(block.input)
+        // An Agent call is named by its task description in the feed (5.3).
+        const target = targetOf(
+          block.name === 'Agent'
+            ? { name: (block.input as { description?: unknown }).description }
+            : block.input
+        )
         const shape = shapeOf(block.input)
         const operation = operationOf(block.input)
         const angle = block.name === RENDER_VIEW ? angleOf(block.input) : undefined

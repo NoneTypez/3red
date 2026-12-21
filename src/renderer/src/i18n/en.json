@@ -76,7 +76,8 @@
         "subtract": "subtract from",
         "intersect": "intersect"
       },
-      "view": "view"
+      "view": "view",
+      "agent": "subagent"
     },
     "angles": {
       "three-quarter": "3/4",
@@ -104,7 +105,10 @@
     "summary_one": "{{count}} running, {{queued}} queued",
     "summary_other": "{{count}} running, {{queued}} queued",
     "queued": "Queued",
-    "startsAfter": "Starts after {{name}}"
+    "startsAfter": "Starts after {{name}}",
+    "running_one": "{{count}} running",
+    "running_other": "{{count}} running",
+    "empty": "No subagents in this run."
   },
   "language": {
     "label": "Language",
