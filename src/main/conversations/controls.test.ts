@@ -174,12 +174,17 @@ describe('conversation controls writing the action log', () => {
     return ready
   }
 
-  it('logs each tool call with its time in the run, without its tool_use id', () => {
+  it('logs each tool call with its time in the run, without its tool_use ids', () => {
     const { session, state, controls } = started()
     state.clock = 120
     controls.record(add)
     state.clock = 450
-    controls.record({ type: 'tool', name: 'mcp__scene__render_view', angle: 'top' })
+    controls.record({
+      type: 'tool',
+      name: 'mcp__scene__render_view',
+      angle: 'top',
+      parentToolUseId: 'toolu_agent'
+    })
     controls.record({ type: 'status', status: 'done' })
     expect(session.addLog.mock.calls).toEqual([
       [

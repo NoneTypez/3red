@@ -92,7 +92,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
    * The agent called a tool (full SDK name, e.g. mcp__scene__add_primitive); `target` is the name
    * of the object it works on, when its input names one; `shape` the primitive it adds, if any;
    * `operation` the boolean operation it runs, if any (4.5); `angle` the snapshot angle of
-   * render_view and `toolUseId` the SDK's tool_use id, which a later `snapshot` event names (4.6).
+   * render_view and `toolUseId` the SDK's tool_use id, which a later `snapshot` event names (4.6);
+   * `parentToolUseId` the Agent call whose subagent made this call (5.3).
    */
   z.strictObject({
     type: z.literal('tool'),
@@ -101,7 +102,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     shape: z.enum(primitiveKinds).optional(),
     operation: z.enum(booleanOperations).optional(),
     angle: z.enum(viewAngles).optional(),
-    toolUseId: toolUseIdSchema.optional()
+    toolUseId: toolUseIdSchema.optional(),
+    parentToolUseId: toolUseIdSchema.optional()
   }),
   /** A render_view snapshot (base64 PNG) for the tool line with the same `toolUseId` (4.6). */
   z.strictObject({

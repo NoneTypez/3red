@@ -2,8 +2,8 @@
 // setup (MCP connectors, plugins, skills, settings, memory). ADR-005.
 
 import type { McpSdkServerConfigWithInstance, Options } from '@anthropic-ai/claude-agent-sdk'
-import { SCENE_SERVER, sceneToolsOnly } from './permissions'
-import { SCENE_SYSTEM_PROMPT } from './system-prompt'
+import { BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
+import { BUILDER_SYSTEM_PROMPT, SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 export interface AgentOptionsDeps {
   sceneServer: McpSdkServerConfigWithInstance
@@ -32,8 +32,17 @@ export function agentOptions({
     env,
     // A string is a custom prompt: Claude Code's own prompt (files, shell, git) is not sent.
     systemPrompt: SCENE_SYSTEM_PROMPT,
-    // No built-in tools (Bash, Read, Write, Agent, Skill...); scene tools come from the MCP server.
-    tools: [],
+    // No built-in tools (Bash, Read, Write, Skill...) but Agent, which canUseTool lets start only the
+    // builder; scene tools come from the MCP server.
+    tools: ['Agent'],
+    // No Agent in its tools: a subagent cannot start subagents of its own.
+    agents: {
+      [BUILDER_AGENT]: {
+        description: 'Builds one part of an asset with the scene tools.',
+        prompt: BUILDER_SYSTEM_PROMPT,
+        tools: [...SCENE_TOOL_NAMES]
+      }
+    },
     mcpServers: { [SCENE_SERVER]: sceneServer },
     // Ignore .mcp.json, user settings, plugins and claude.ai connectors.
     strictMcpConfig: true,

@@ -1,19 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { agentEnv, agentOptions } from './options'
-import { SCENE_SERVER, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
+import { BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
 import { createSceneTools } from './scene-tools'
-import { SCENE_SYSTEM_PROMPT } from './system-prompt'
+import { BUILDER_SYSTEM_PROMPT, SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 const { server } = createSceneTools({ emit: () => {} })
 
 describe('agentOptions', () => {
   const options = agentOptions({ sceneServer: server })
 
-  it('gives the agent no built-in tools and only the scene MCP server', () => {
-    expect(options.tools).toEqual([])
+  it('gives the agent only the Agent built-in tool and only the scene MCP server', () => {
+    expect(options.tools).toEqual(['Agent'])
     expect(options.allowedTools).toBeUndefined()
     expect(options.mcpServers).toEqual({ [SCENE_SERVER]: server })
     expect(options.strictMcpConfig).toBe(true)
+  })
+
+  it('gives it one subagent, the builder, with the scene tools only (no Agent: no nesting)', () => {
+    expect(Object.keys(options.agents ?? {})).toEqual([BUILDER_AGENT])
+    expect(options.agents?.[BUILDER_AGENT]?.tools).toEqual([...SCENE_TOOL_NAMES])
+  })
+
+  it('tells only the agent, not the builder, when to hand work on', () => {
+    expect(options.agents?.[BUILDER_AGENT]?.prompt).toBe(BUILDER_SYSTEM_PROMPT)
+    expect(SCENE_SYSTEM_PROMPT).toContain('"builder" subagent')
+    expect(BUILDER_SYSTEM_PROMPT).not.toContain('Agent tool')
+    expect(SCENE_SYSTEM_PROMPT.startsWith(BUILDER_SYSTEM_PROMPT.split('\n\nCheck')[0])).toBe(true)
   })
 
   it("ignores the owner's settings, plugins, skills and memory", () => {

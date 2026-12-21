@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
+import { BUILDER_AGENT, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
 
 const context = {
   signal: new AbortController().signal,
@@ -24,6 +24,14 @@ describe('sceneToolsOnly', () => {
     for (const name of SCENE_TOOL_NAMES) {
       expect((await sceneToolsOnly(name, {}, context))?.behavior).toBe('allow')
     }
+  })
+
+  it('allows the Agent tool only for the builder subagent', async () => {
+    const decide = async (input: Record<string, unknown>) =>
+      (await sceneToolsOnly('Agent', input, context))?.behavior
+    expect(await decide({ subagent_type: BUILDER_AGENT, prompt: 'x' })).toBe('allow')
+    expect(await decide({ subagent_type: 'general-purpose', prompt: 'x' })).toBe('deny')
+    expect(await decide({ prompt: 'x' })).toBe('deny')
   })
 
   it('denies Bash, Write and every other tool', async () => {

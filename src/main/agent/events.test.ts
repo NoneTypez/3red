@@ -48,6 +48,19 @@ describe('toEvents on recorded runs', () => {
     expect(new Set(tasks.map((t) => t.taskId)).size).toBe(1)
     const agentCall = only(events, 'tool').find((t) => t.name === 'Agent')
     expect(tasks[0].toolUseId).toBe(agentCall?.toolUseId)
+    // The subagent's own tool call names the Agent call it runs under.
+    const child = only(events, 'tool').find((t) => t.name === 'mcp__scene__add_primitive')
+    expect(child).toMatchObject({ target: 'Crate', parentToolUseId: agentCall?.toolUseId })
+    expect(agentCall).not.toHaveProperty('parentToolUseId')
+  })
+
+  it("drops a subagent's text: it is not the agent's reply", () => {
+    const events = eventsOf({
+      type: 'assistant',
+      parent_tool_use_id: 'toolu_parent',
+      message: { content: [{ type: 'text', text: 'Added the crate.' }] }
+    })
+    expect(events).toEqual([])
   })
 
   it('stopped-run: the error result still gives its usage, before the error line', () => {

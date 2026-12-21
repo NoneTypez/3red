@@ -19,12 +19,17 @@ export const SCENE_TOOL_NAMES: readonly string[] = [
   'render_view'
 ].map((tool) => `mcp__${SCENE_SERVER}__${tool}`)
 
+/** The one subagent the agent may start (5.3): it builds with the scene tools only. */
+export const BUILDER_AGENT = 'builder'
+
 /**
  * Not enough on its own: the SDK skips canUseTool for tools already allowed by settings, allowedTools
  * or a permissive permissionMode. The run must also pass `tools: []`, `settingSources: []` and the
  * default permissionMode (wired and tested with the agent run, #24 / task 1.7).
  */
-export const sceneToolsOnly: CanUseTool = async (toolName) => {
+export const sceneToolsOnly: CanUseTool = async (toolName, input) => {
   if (SCENE_TOOL_NAMES.includes(toolName)) return { behavior: 'allow' }
+  // Built-in agent types (general-purpose and others) are refused: only the builder runs.
+  if (toolName === 'Agent' && input.subagent_type === BUILDER_AGENT) return { behavior: 'allow' }
   return { behavior: 'deny', message: `Tool ${toolName} is not allowed in 3red.` }
 }
