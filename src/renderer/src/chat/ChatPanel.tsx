@@ -3,7 +3,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 
 import { useStore } from 'zustand'
 import { type AgentStatus, inRun } from '../../../shared/ipc'
 import type { AgentStore, FeedLine, QuestionState, SendAnswer } from '../agent/store'
-import { resetClockOf } from '../panel/limit'
+import { recheckDelay, resetClockOf } from '../panel/limit'
 import { AlertIcon, ClockIcon, Icon } from '../ui/Icon'
 import { type ChatBlock, chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
@@ -79,15 +79,14 @@ export function ChatPanel({
 
 /** `closedUntil` while it is ahead, else undefined: input opens by itself at the reset (5.7). */
 function useOpensAt(closedUntil: number | null): number | undefined {
-  const [, rerender] = useState(0)
+  const [tick, rerender] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` re-arms the timer after each check
   useEffect(() => {
-    if (closedUntil === null) return
-    const delay = closedUntil * 1000 - Date.now()
-    if (delay <= 0) return
-    // A late timer (the Mac slept) still re-renders; the check below reads the clock then.
-    const timer = setTimeout(() => rerender((n) => n + 1), Math.min(delay, 2 ** 31 - 1))
+    const delay = recheckDelay(closedUntil, Date.now())
+    if (delay === null) return
+    const timer = setTimeout(() => rerender((n) => n + 1), delay)
     return () => clearTimeout(timer)
-  }, [closedUntil])
+  }, [closedUntil, tick])
   return closedUntil !== null && closedUntil * 1000 > Date.now() ? closedUntil : undefined
 }
 

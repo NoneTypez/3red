@@ -64,3 +64,12 @@ export function resetClockOf(seconds: number, nowMs: number): string {
   const sameDay = new Date(seconds * 1000).toDateString() === new Date(nowMs).toDateString()
   return sameDay ? clockOf(seconds) : weekClockOf(seconds)
 }
+
+/**
+ * How long the closed composer waits before it checks the clock again: until the reset, at most a
+ * minute, so a late or early timer (sleep, clock correction) still opens it soon (5.7). Null: open.
+ */
+export function recheckDelay(closedUntil: number | null, nowMs: number): number | null {
+  if (closedUntil === null || closedUntil * 1000 <= nowMs) return null
+  return Math.min(closedUntil * 1000 - nowMs, 60_000)
+}
