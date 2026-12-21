@@ -105,6 +105,24 @@ describe('formatPrompt', () => {
     })
   })
 
+  it('reports a success result marked as an error', async () => {
+    const query = fakeQuery([
+      { type: 'result', subtype: 'success', is_error: true, result: 'Not logged in' }
+    ])
+    expect(await formatPrompt('x', { root, skillDir, query })).toEqual({
+      kind: 'error',
+      message: 'Not logged in'
+    })
+  })
+
+  it('names the subtype when an error result has no text', async () => {
+    const query = fakeQuery([{ type: 'result', subtype: 'error_max_turns', errors: [] }])
+    expect(await formatPrompt('x', { root, skillDir, query })).toEqual({
+      kind: 'error',
+      message: 'The formatting run failed: error_max_turns'
+    })
+  })
+
   it('reports a run without a result', async () => {
     const query = fakeQuery([{ type: 'assistant' }])
     expect(await formatPrompt('x', { root, skillDir, query })).toMatchObject({ kind: 'error' })

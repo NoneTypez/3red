@@ -55,9 +55,11 @@ the app reads `prompt-template.md` and puts it into the run's system prompt; no 
   tools (named from `SCENE_TOOL_NAMES`) and no files, repository or shell, so no byte-standard block, branch
   or PR rules; you have no file access; then `prompt-template.md` verbatim. Exact wording is the builder's,
   shown to the owner in the PR.
-- Live check: a scenario in `scripts/record-agent-events.ts` that runs the real options on a clear request and
-  writes the fixture the parser test reads; the formatted prompt is shown to the owner.
+- Live check: `src/main/prompt/format.live.test.ts`, skipped unless `THREERED_LIVE=1` (run outside the
+  sandbox), runs the real `formatPrompt` on a clear request, checks the model called `Skill` once with the
+  byte-prompt skill, and writes the raw answer to the fixture the parser test reads. A Vitest file, not a
+  scenario in `scripts/record-agent-events.ts`: the scripts run with Node's type stripping and cannot import
+  `src/main` modules, which use extensionless imports.
 
 ## Left to the builder
-- How the script reaches `src/main/prompt` (the scripts run with Node's type stripping).
 - Test names and the exact system prompt text.

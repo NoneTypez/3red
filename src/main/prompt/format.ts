@@ -87,8 +87,10 @@ export async function formatPrompt(
       options: promptOptions({ pluginDir, template, env })
     })) {
       if (message.type !== 'result') continue
-      if (message.subtype === 'success') return extractPrompt(message.result)
-      return { kind: 'error', message: message.errors.join('\n') }
+      // A success result can still be an error, e.g. "Not logged in" (as in agent/events.ts).
+      if (message.subtype === 'success' && !message.is_error) return extractPrompt(message.result)
+      const text = message.subtype === 'success' ? message.result : message.errors.join('\n')
+      return { kind: 'error', message: text || `The formatting run failed: ${message.subtype}` }
     }
     return { kind: 'error', message: 'The formatting run ended without a result.' }
   } catch (error) {
