@@ -188,7 +188,7 @@ questions (answered in the UI), the limit meter and run cost; Stop halts everyth
 | 5.4 | Agent questions: `AskUserQuestion` → option card in the UI → answer returned | Agent waits, owner answers | `canUseTool` test; live | 5.2 | claude-api | 30 | done (#92) |
 | 5.5 | Limit meter (utilization, reset time, warning) and run cost marked as an estimate | Usage visible live | Test on logs; live | 5.1 | dataviz | 25 | done (#93) |
 | 5.6 | Stop halts the agent and subagents; UI per mockup | Full stop | e2e plus live: statuses → stopped | 1.8a, 1.8b, 5.3 | TDD | 20 | done (#94) |
-| 5.7 | Chat limit line and closed composer per mockup `#limit` | Owner sees in the chat that the limit is reached and cannot send | Unit + e2e; live | 5.2, 5.5 | TDD | 25 | in progress |
+| 5.7 | Chat limit line and closed composer per mockup `#limit` | Owner sees in the chat that the limit is reached and cannot send | Unit + e2e; live | 5.2, 5.5 | TDD | 25 | done (#95) |
 
 ### Stage 6 — Prompt preparation (byte-prompt)
 **Result:** every request is formatted by `byte-prompt`; the owner answers its questions, edits or confirms
@@ -196,7 +196,7 @@ the prompt, and only then the agent starts.
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 6.1 | Separate SDK run limited to the Skill tool: `byte-prompt` formats the raw text; the app extracts the prompt | Function raw text → formatted prompt | Parser unit test; live | 1.2, 5.1 | claude-api, TDD | 30 | todo |
+| 6.1 | Separate SDK run limited to the Skill tool: `byte-prompt` formats the raw text; the app extracts the prompt | Function raw text → formatted prompt | Parser unit test; live | 1.2, 5.1 | claude-api, TDD | 30 | in progress |
 | 6.2 | Prompt card: show, Confirm, Edit | Prompt visible before the run | Component test; live | 6.1, 3.6 | frontend-design | 25 | todo |
 | 6.3 | `byte-prompt` questions go through the card from 5.4 | Clarifications can be answered | Live on a vague request | 6.2, 5.4 | — | 15 | todo |
 | 6.4 | The confirmed prompt starts the agent; raw and formatted texts saved in the conversation | Full path from request to agent | Storage test; live | 6.2 | TDD | 20 | todo |

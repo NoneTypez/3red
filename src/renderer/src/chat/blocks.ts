@@ -11,6 +11,8 @@ export type ChatBlock =
   | { kind: 'stopped'; key: string; runMs: number }
   | { kind: 'failed'; key: string; reason: string; runMs: number }
   | { kind: 'error'; key: string; text: string }
+  /** The subscription limit refused the run; `resetsAt` in unix seconds (5.7). */
+  | { kind: 'limit'; key: string; resetsAt: number }
   /** Where the agent's question card goes (5.4). */
   | { kind: 'question'; key: string }
 
@@ -53,6 +55,9 @@ export function chatBlocks(
         break
       case 'error':
         blocks.push({ kind: 'error', key, text: line.text })
+        break
+      case 'limit':
+        blocks.push({ kind: 'limit', key, resetsAt: line.resetsAt ?? 0 })
         break
     }
   }

@@ -49,7 +49,8 @@ describe('logEntrySchema', () => {
     ],
     ['a render_view call', { kind: 'tool', after: 1, runMs: 5, name: 'x', angle: 'top' }],
     ['a stopped run', { kind: 'stopped', after: 1, runMs: 900 }],
-    ['a failed run', { kind: 'failed', after: 1, runMs: 900, reason: '' }]
+    ['a failed run', { kind: 'failed', after: 1, runMs: 900, reason: '' }],
+    ['a run refused by the limit', { kind: 'limit', after: 1, runMs: 900, resetsAt: 1797801000 }]
   ])('accepts %s', (_, entry) => {
     expect(logEntrySchema.safeParse(entry).success).toBe(true)
   })
@@ -59,7 +60,8 @@ describe('logEntrySchema', () => {
     ['a negative run time', { kind: 'stopped', after: 1, runMs: -1 }],
     ['a fractional message count', { kind: 'stopped', after: 0.5, runMs: 1 }],
     ['an unknown kind', { kind: 'error', after: 1, runMs: 1 }],
-    ['a failed run without a reason', { kind: 'failed', after: 1, runMs: 1 }]
+    ['a failed run without a reason', { kind: 'failed', after: 1, runMs: 1 }],
+    ['a limit entry without its reset time', { kind: 'limit', after: 1, runMs: 1 }]
   ])('rejects %s', (_, entry) => {
     expect(logEntrySchema.safeParse(entry).success).toBe(false)
   })

@@ -23,14 +23,16 @@ describe('feed rows', () => {
         line(2, 'text', 'Adding.'),
         line(3, 'error', 'Boom'),
         line(4, 'stopped', '', { runMs: 41_000 }),
-        line(5, 'failed', 'Boom', { runMs: 2_000 })
+        line(5, 'failed', 'Boom', { runMs: 2_000 }),
+        line(6, 'limit', '', { runMs: 43_000, resetsAt: 1797801000 })
       ],
       null
     )
     expect(rows.map((row) => [row.id, row.kind])).toEqual([
       [1, 'tool'],
       [4, 'stopped'],
-      [5, 'failed']
+      [5, 'failed'],
+      [6, 'limit']
     ])
     expect(rows[0]).toMatchObject({
       action: 'add.box',

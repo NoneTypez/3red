@@ -223,6 +223,36 @@ describe('conversation controls writing the action log', () => {
     }
   )
 
+  it('logs a run refused by the limit with the reset time of its last limit event (5.7)', () => {
+    const { session, state, controls } = started()
+    controls.record({ type: 'limit', status: 'allowed', resetsAt: 1797800000 })
+    controls.record({ type: 'limit', status: 'rejected', resetsAt: 1797801000 })
+    controls.record({ type: 'error', message: 'Rate limited' })
+    state.clock = 70
+    controls.record({ type: 'status', status: 'limit' })
+    expect(session.addLog).toHaveBeenCalledExactlyOnceWith({
+      kind: 'limit',
+      runMs: 70,
+      resetsAt: 1797801000
+    })
+  })
+
+  it('does not carry a reset time over to the next run', () => {
+    const { session, state, controls } = started()
+    controls.record({ type: 'limit', status: 'rejected', resetsAt: 1797801000 })
+    controls.record({ type: 'status', status: 'error' })
+    controls.sendPrompt('again')
+    controls.record({ type: 'status', status: 'running' })
+    controls.record({ type: 'error', message: 'Rate limited' })
+    state.clock = 70
+    controls.record({ type: 'status', status: 'limit' })
+    expect(session.addLog).toHaveBeenLastCalledWith({
+      kind: 'failed',
+      runMs: 70,
+      reason: 'Rate limited'
+    })
+  })
+
   it('keeps logging a run that waits for an answer', () => {
     const { session, state, controls } = started()
     controls.record({ type: 'status', status: 'waiting' })

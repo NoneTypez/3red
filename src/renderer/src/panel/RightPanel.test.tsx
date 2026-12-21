@@ -177,6 +177,17 @@ describe('right panel', () => {
     expect(html).not.toContain('aria-current')
   })
 
+  it('shows the end of a run the limit refused as a red limit row (5.7)', () => {
+    const html = card(
+      panel({ lines: [{ id: 0, kind: 'limit', text: '', runMs: 43_000, resetsAt: 1797801000 }] }),
+      'feed'
+    )
+    expect(html).toMatch(/data-row="limit" class="[^"]*text-red-text/)
+    expect(html).toContain('0:43')
+    expect(html).toContain(en.feed.limit)
+    expect(html).not.toContain(en.feed.runFailed)
+  })
+
   it('shows a render_view row with its angle and, once it came, a preview button (4.6)', () => {
     const html = card(
       panel({

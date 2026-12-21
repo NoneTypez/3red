@@ -85,6 +85,11 @@ describe('chatBlocks', () => {
     ])
     expect(new Set(blocks.map((block) => block.key)).size).toBe(3)
   })
+
+  it('keeps the limit line with its reset time (5.7)', () => {
+    const blocks = chatBlocks([{ ...line('limit', '', 43_000), resetsAt: 1797801000 }], false)
+    expect(blocks).toMatchObject([{ kind: 'limit', resetsAt: 1797801000 }])
+  })
 })
 
 describe('formatRunTime', () => {

@@ -58,7 +58,8 @@ const logPlace = {
 
 /**
  * One line of the action log `<id>.jsonl` (4.9): a tool call of a run, or the end of a stopped or
- * failed run with its last error as the reason. Snapshots are not stored.
+ * failed run with its last error as the reason, or of a run the limit refused with its reset time
+ * (unix seconds, 5.7). Snapshots are not stored.
  */
 export const logEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -71,7 +72,8 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
     angle: z.enum(viewAngles).optional()
   }),
   z.strictObject({ kind: z.literal('stopped'), ...logPlace }),
-  z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() })
+  z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() }),
+  z.strictObject({ kind: z.literal('limit'), ...logPlace, resetsAt: z.number().positive() })
 ])
 
 export type LogEntry = z.infer<typeof logEntrySchema>

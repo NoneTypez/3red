@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from '../i18n'
 import en from '../i18n/en.json'
+import { resetClockOf } from '../panel/limit'
 import { Block, ChatView } from './ChatPanel'
 
 const t = (await createI18n('en')).t
@@ -85,6 +86,35 @@ describe('chat messages', () => {
     ).toContain(
       'The run failed at 1:09: Login expired. The scene is kept. Send a message to try again.'
     )
+  })
+})
+
+describe('subscription limit (5.7)', () => {
+  const resetsAt = 1797801000
+
+  it('shows the limit line with the reset time in red with the clock icon', () => {
+    const html = renderToStaticMarkup(<Block block={{ kind: 'limit', key: 'l', resetsAt }} t={t} />)
+    expect(html).toMatch(/data-kind="limit" class="[^"]*text-red-text/)
+    expect(html).toContain(
+      '<circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path>'
+    )
+    expect(html).toContain(t('chat.limitReached', { time: resetClockOf(resetsAt, Date.now()) }))
+  })
+
+  it('closes the composer until the reset: placeholder, opening time, Send disabled', () => {
+    const html = panel({ status: 'limit', opensAt: resetsAt })
+    expect(html).toContain(`placeholder="${en.chat.closedPlaceholder}"`)
+    expect(html).toMatch(/<textarea[^>]* readOnly=""|<textarea[^>]* readonly=""/)
+    expect(html).toContain(t('chat.opensAt', { time: resetClockOf(resetsAt, Date.now()) }))
+    expect(html).toMatch(/<button type="submit" disabled=""[^>]*>Send<\/button>/)
+    expect(html).toContain('border-dashed')
+    expect(html).not.toContain(en.chat.enterHint)
+  })
+
+  it('keeps the composer open without an opening time', () => {
+    const html = panel({ status: 'limit' })
+    expect(html).toContain(`placeholder="${en.chat.placeholder}"`)
+    expect(html).not.toContain('border-dashed')
   })
 })
 
