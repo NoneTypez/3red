@@ -209,6 +209,8 @@ export type ViewRenderRequest = z.infer<typeof viewRenderRequestSchema>
 export type ViewRenderReply = z.infer<typeof viewRenderReplySchema>
 export type AgentStatus = z.infer<typeof agentStatusSchema>
 export type AgentEvent = z.infer<typeof agentEventSchema>
+/** The last limit event is the limit meter's source (5.5). */
+export type LimitEvent = Extract<AgentEvent, { type: 'limit' }>
 
 /** What the preload script exposes to the renderer as `window.threeRed`. */
 export interface ThreeRedApi {
