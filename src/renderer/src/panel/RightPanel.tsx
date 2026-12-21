@@ -221,6 +221,15 @@ const pillTexts: Record<AgentStatus, string> = {
   limit: 'status.limitReached'
 }
 
+/** The pill's mark: a check for Done, a dot otherwise. */
+function PillMark({ status }: { status: AgentStatus }) {
+  return status === 'done' ? (
+    <CheckIcon size="size-3" />
+  ) : (
+    <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+  )
+}
+
 function StatusCard({
   t,
   status,
@@ -246,11 +255,7 @@ function StatusCard({
         data-status={status}
         className={`inline-flex h-6 items-center gap-1.5 rounded-card px-2.5 text-label ${pillStyles[status]}`}
       >
-        {status === 'done' ? (
-          <CheckIcon size="size-3" />
-        ) : (
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        )}
+        <PillMark status={status} />
         {t(pillTexts[status])}
       </span>
       <span aria-hidden="true" className="h-5 w-px bg-hairline" />
@@ -327,12 +332,12 @@ function FeedCard({
   const [tab, setTab] = useState(initialTab)
   const running = subagents.filter((row) => row.status === 'running').length
   const listRef = useRef<HTMLOListElement>(null)
-  // The newest step stays in sight, as in a log.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows change.
+  // The newest step stays in sight, as in a log, also when the Feed tab is opened again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows or the tab change.
   useEffect(() => {
     const list = listRef.current
     if (list) list.scrollTop = list.scrollHeight
-  }, [rows])
+  }, [rows, tab])
   return (
     <div
       data-card="feed"
@@ -449,7 +454,7 @@ function SubagentList({
               data-status={row.status}
               className={`inline-flex h-6 items-center gap-1.5 justify-self-start rounded-card px-2.5 text-label ${pillStyles[row.status]}`}
             >
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+              <PillMark status={row.status} />
               {t(pillTexts[row.status])}
             </span>
             <span className="min-w-0 truncate">

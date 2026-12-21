@@ -297,6 +297,9 @@ describe('subagents tab (5.3)', () => {
     expect(rows[0]).toContain('add box <b class="font-medium text-text">Strap R</b>')
     expect(rows[0]).toContain('0:08')
     expect(rows[1]).toContain('data-status="done"')
+    // Done carries the same check as the status pill.
+    expect(rows[1]).toContain('<svg')
+    expect(rows[0]).not.toContain('<svg')
     expect(rows[1]).toContain('0:03')
   })
 
