@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import type { AgentStatus } from '../../../shared/ipc'
+import { type AgentStatus, inRun } from '../../../shared/ipc'
 import type { AgentStore, FeedLine } from '../agent/store'
 import { AlertIcon, Icon } from '../ui/Icon'
 import { type ChatBlock, chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
@@ -28,10 +28,12 @@ const systemClasses = 'flex items-center gap-row-gap text-body-small tabular-num
 const statusKeys = {
   idle: 'status.ready',
   running: 'status.running',
+  waiting: 'status.waiting',
   done: 'status.done',
   error: 'status.error',
-  stopped: 'status.stopped'
-} as const
+  stopped: 'status.stopped',
+  limit: 'status.limitReached'
+} as const satisfies Record<AgentStatus, string>
 
 /**
  * The chat column of mockup B: messages (the owner's bubbles, the agent's markdown replies beside
@@ -82,7 +84,7 @@ export function ChatView({
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
 
-  const running = status === 'running'
+  const running = inRun(status)
   const blocks = chatBlocks(lines, running)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on every new line and run change

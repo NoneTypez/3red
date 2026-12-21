@@ -4,7 +4,7 @@ import type {
   ConversationSummary,
   LogEntry
 } from '../../../shared/conversation'
-import type { AgentEvent, AgentStatus } from '../../../shared/ipc'
+import { type AgentEvent, type AgentStatus, inRun } from '../../../shared/ipc'
 import {
   type BooleanOperation,
   emptyScene,
@@ -169,10 +169,11 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         lastRunFirstLineId: state.runFirstLineId,
         lastRunMs: runMs
       }))
-      const reason = status === 'error' ? errors.pop() : undefined
+      const failed = status === 'error' || status === 'limit'
+      const reason = failed ? errors.pop() : undefined
       for (const message of errors) addLine('error', message)
       if (status === 'stopped') addLine('stopped', '', { runMs })
-      else if (status === 'error') addLine('failed', reason ?? '', { runMs })
+      else if (failed) addLine('failed', reason ?? '', { runMs })
     }
 
     return {
@@ -189,7 +190,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       apply(event) {
         switch (event.type) {
           case 'status':
-            if (event.status === 'running') {
+            if (inRun(event.status)) {
               if (get().runStartedAt === null) {
                 set({ runStartedAt: now(), runFirstLineId: nextId })
                 runErrors = []
@@ -244,10 +245,11 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             else addLine('error', event.message)
             return
           case 'conversation':
-            // A finished run's Done / Stopped / Error belongs to the chat it ran in. A running status
-            // stays: after a reload during a run, the status arrives before the conversation.
+            // A finished run's Done / Stopped / Error belongs to the chat it ran in. A running or
+            // waiting status stays: after a reload during a run, the status arrives before the
+            // conversation.
             set((state) =>
-              state.status === 'running'
+              inRun(state.status)
                 ? {}
                 : {
                     status: 'idle' as const,
