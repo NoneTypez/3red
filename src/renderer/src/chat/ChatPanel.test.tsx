@@ -136,6 +136,12 @@ describe('agent question card (5.4)', () => {
     expect(html.indexOf('data-question')).toBeLessThan(html.indexOf('Padlock added.'))
   })
 
+  it('dims and locks an unanswered card once the run stopped', () => {
+    const html = panel({ status: 'stopped', question: question() })
+    expect(html).toContain('opacity-60')
+    expect(html).toMatch(/<fieldset disabled=""/)
+  })
+
   it('marks the multi-choice picks as pressed', () => {
     const html = panel({
       status: 'waiting',

@@ -174,7 +174,12 @@ export function ChatView({
         ) : (
           blocks.map((block) =>
             block.kind === 'question' && question ? (
-              <QuestionCard key={block.key} question={question} onPick={onPick} />
+              <QuestionCard
+                key={block.key}
+                question={question}
+                waiting={status === 'waiting'}
+                onPick={onPick}
+              />
             ) : (
               <Block key={block.key} block={block} t={t} />
             )

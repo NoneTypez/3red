@@ -7,21 +7,25 @@ import type { QuestionState } from '../agent/store'
  */
 export function QuestionCard({
   question,
+  waiting,
   onPick
 }: {
   question: QuestionState
+  /** The agent waits for the answer; a stopped or ended run leaves the card closed. */
+  waiting: boolean
   onPick: (option: number) => void
 }) {
   const shown = question.questions.slice(0, question.index + 1)
+  const open = waiting && !question.answered
   return (
     <div
       data-question
       className={`flex flex-col gap-sm rounded-card border border-amber/55 bg-amber/7 p-3.5 ${
-        question.answered ? 'opacity-60' : ''
+        open ? '' : 'opacity-60'
       }`}
     >
       {shown.map((asked, at) => {
-        const active = at === question.index && !question.answered
+        const active = open && at === question.index
         const picked = active ? question.picks : (question.chosen[at] ?? [])
         return (
           <fieldset key={asked.question} disabled={!active} className="flex flex-col gap-sm">
