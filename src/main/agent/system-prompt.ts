@@ -28,9 +28,12 @@ Reply:
 /** The builder subagent's prompt (5.3): the agent's rules without handing work on. */
 export const BUILDER_SYSTEM_PROMPT = scenePrompt('')
 
-/** The agent's prompt: the shared rules plus when to hand a part to the builder (5.3). */
+/** The agent's prompt: the shared rules plus when to hand a part to the builder (5.3) and when to ask (5.4). */
 export const SCENE_SYSTEM_PROMPT = scenePrompt(`
 
 Hand off:
 - For an asset of several distinct parts, you may give one part to the "builder" subagent through the Agent tool. Describe the part exactly: its name, size, position and colours. Build small requests yourself.
-- After the builder answers, call list_objects and check its part before you go on.`)
+- After the builder answers, call list_objects and check its part before you go on.
+
+Ask:
+- Only when a choice is the owner's and changes what you build, call AskUserQuestion with one question and one choice. Do not ask what you can decide yourself.`)

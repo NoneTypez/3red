@@ -26,6 +26,9 @@ describe('agentOptions', () => {
     expect(options.agents?.[BUILDER_AGENT]?.prompt).toBe(BUILDER_SYSTEM_PROMPT)
     expect(SCENE_SYSTEM_PROMPT).toContain('"builder" subagent')
     expect(BUILDER_SYSTEM_PROMPT).not.toContain('Agent tool')
+    // Only the agent asks the owner; the builder has no AskUserQuestion (5.4).
+    expect(SCENE_SYSTEM_PROMPT).toContain('AskUserQuestion')
+    expect(BUILDER_SYSTEM_PROMPT).not.toContain('AskUserQuestion')
     expect(SCENE_SYSTEM_PROMPT.startsWith(BUILDER_SYSTEM_PROMPT.split('\n\nCheck')[0])).toBe(true)
   })
 
