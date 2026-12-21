@@ -2,7 +2,13 @@
 // setup (MCP connectors, plugins, skills, settings, memory). ADR-005.
 
 import type { McpSdkServerConfigWithInstance, Options } from '@anthropic-ai/claude-agent-sdk'
-import { type AskOwner, BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES, toolPolicy } from './permissions'
+import {
+  type AskOwner,
+  BUILDER_AGENT,
+  SCENE_SERVER,
+  SCENE_TOOL_NAMES,
+  toolPolicy
+} from './permissions'
 import { BUILDER_SYSTEM_PROMPT, SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 export interface AgentOptionsDeps {
