@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { createI18n } from '../i18n'
 import en from '../i18n/en.json'
+import { clockOf, weekClockOf } from './limit'
 import { PanelView, type PanelViewProps, SnapshotPanel } from './RightPanel'
 
 const t = (await createI18n('en')).t
@@ -327,5 +328,54 @@ describe('subagents tab (5.3)', () => {
     expect(html).toContain(
       `${en.feed.tools.agent} <b class="font-medium text-text">Lid builder</b>`
     )
+  })
+})
+
+describe('limit meter in the status card (5.5)', () => {
+  const resetsAt = 1797801000
+  const status = (props: Partial<PanelViewProps>) => card(panel(props), 'status')
+
+  it('shows no limit row without a meter', () => {
+    expect(status({ meter: null })).not.toContain(en.status.limit)
+  })
+
+  it('shows the five-hour usage and reset', () => {
+    const html = status({ meter: { percent: 38, tone: 'normal', resetsAt } })
+    expect(html).toContain(en.status.limit)
+    expect(html).toContain('38% used')
+    expect(html).toContain(`resets ${clockOf(resetsAt)}`)
+    expect(html).toContain('width:38%')
+    expect(html).toContain('bg-indigo')
+  })
+
+  it('warns near the limit', () => {
+    const html = status({ meter: { percent: 86, tone: 'warning', resetsAt } })
+    expect(html).toContain('86% used, close to the limit')
+    expect(html).toContain('bg-amber')
+    expect(html).toContain('text-amber-text')
+  })
+
+  it('is red when the limit is reached', () => {
+    const html = status({
+      status: 'limit',
+      runMs: 1_000,
+      meter: { percent: 100, tone: 'full', resetsAt }
+    })
+    expect(html).toContain('100% used')
+    expect(html).not.toContain('close to the limit')
+    expect(html).toMatch(/class="[^"]*bg-red(?!-)/)
+    expect(html).toContain('text-red-text')
+  })
+
+  it('puts the weekly window in the tooltip', () => {
+    const html = status({
+      meter: { percent: 38, tone: 'normal', resetsAt, week: { percent: 41, resetsAt: 1798066800 } }
+    })
+    expect(html).toContain(`title="Week: 41% used, resets ${weekClockOf(1798066800)}"`)
+  })
+
+  it('marks the run cost as an estimate', () => {
+    expect(status({ status: 'done', runMs: 1_000, costUsd: 0.4213 })).toContain('≈ $0.42 est.')
+    expect(status({ status: 'done', runMs: 1_000, costUsd: null })).not.toContain('$')
   })
 })

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import type { AgentStatus, ThreeRedApi } from '../../../shared/ipc'
+import type { AgentStatus, LimitEvent, ThreeRedApi } from '../../../shared/ipc'
 import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
 import type { AgentStore, FeedLine, SubagentRow } from '../agent/store'
@@ -18,6 +18,7 @@ import {
   SquareIcon
 } from '../ui/Icon'
 import { type FeedRow, feedRows, objectOfRow, type ToolIconName } from './feed'
+import { clockOf, type LimitMeter, limitMeter, weekClockOf } from './limit'
 
 /**
  * The right panel (task 3.7, mockup B): the status card, the 3D view card and the action feed card.
@@ -37,6 +38,8 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   const runMs = useRunTime(runStartedAt, lastRunMs)
   const subagents = useStore(store, (state) => state.subagents)
   const now = useNow(subagents.some((row) => row.status === 'running'))
+  const meter = useLimitMeter(useStore(store, (state) => state.limit))
+  const costUsd = useStore(store, (state) => state.runCostUsd)
   return (
     <PanelView
       t={t}
@@ -49,9 +52,24 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       doneFirstLineId={doneFirstLineId}
       subagents={subagents}
       now={now}
+      meter={meter}
+      costUsd={costUsd}
       onRenderRequest={window.threeRed.onRenderRequest}
     />
   )
+}
+
+/** The limit meter, recomputed each minute while shown so a passed reset (even after sleep) hides it. */
+function useLimitMeter(limit: LimitEvent | null) {
+  const [, setTick] = useState(0)
+  const meter = limitMeter(limit, Date.now())
+  const shown = meter !== null
+  useEffect(() => {
+    if (!shown) return
+    const timer = setInterval(() => setTick((tick) => tick + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [shown])
+  return meter
 }
 
 /** The run time to show: counting each second while a run goes on, else the last run's. */
@@ -96,6 +114,10 @@ export interface PanelViewProps {
   now?: number
   /** The feed card tab shown first. */
   feedTab?: FeedTab
+  /** The five-hour limit window to show (5.5); null when unknown or reset. */
+  meter?: LimitMeter | null
+  /** The last run's cost estimate in USD (5.5). */
+  costUsd?: number | null
   /** Answers main's snapshot requests with the 3D view (render_view, 4.6). */
   onRenderRequest?: ThreeRedApi['onRenderRequest']
 }
@@ -113,6 +135,8 @@ export function PanelView({
   subagents = [],
   now = 0,
   feedTab = 'feed',
+  meter = null,
+  costUsd = null,
   onRenderRequest
 }: PanelViewProps) {
   const rows = useMemo(
@@ -155,7 +179,7 @@ export function PanelView({
   const count = scene.objects.filter((o) => !isGroup(o)).length
   return (
     <>
-      <StatusCard t={t} status={status} runMs={runMs} />
+      <StatusCard t={t} status={status} runMs={runMs} meter={meter} costUsd={costUsd} />
       <div
         data-card="scene"
         className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-hairline bg-viewport"
@@ -235,11 +259,15 @@ function PillMark({ status }: { status: AgentStatus }) {
 function StatusCard({
   t,
   status,
-  runMs
+  runMs,
+  meter,
+  costUsd
 }: {
   t: TFunction
   status: AgentStatus
   runMs: number | null
+  meter: LimitMeter | null
+  costUsd: number | null
 }) {
   // Mockup B: a red card for error and limit, an amber one while the agent waits for an answer.
   const card =
@@ -267,6 +295,42 @@ function StatusCard({
         <span>
           <span className="text-text-muted">{t('status.runTime')}</span> {formatRunTime(runMs)}
         </span>
+      )}
+      {costUsd !== null && (
+        <span className="text-text-muted">{t('status.cost', { cost: costUsd.toFixed(2) })}</span>
+      )}
+      {meter && <LimitRow t={t} meter={meter} />}
+    </div>
+  )
+}
+
+const meterFill = { normal: 'bg-indigo', warning: 'bg-amber', full: 'bg-red' } as const
+const meterText = { normal: '', warning: 'text-amber-text', full: 'text-red-text' } as const
+
+/** The five-hour limit bar of mockup B; the weekly window is its tooltip (5.5). */
+function LimitRow({ t, meter }: { t: TFunction; meter: LimitMeter }) {
+  const { percent, tone, resetsAt, week } = meter
+  const title = week
+    ? t('status.week', { percent: week.percent, time: weekClockOf(week.resetsAt) })
+    : undefined
+  return (
+    <div className="ml-auto flex items-center gap-row-gap" title={title}>
+      <span className="text-text-muted">{t('status.limit')}</span>
+      <div
+        // The text next to it says the same; the bar is for the eye.
+        aria-hidden="true"
+        className="h-1.5 w-40 overflow-hidden rounded-track bg-surface-raised"
+      >
+        <i
+          className={`block h-full rounded-track ${meterFill[tone]}`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <span className={meterText[tone]}>
+        {t(tone === 'warning' ? 'status.nearLimit' : 'status.used', { percent })}
+      </span>
+      {resetsAt !== undefined && (
+        <span className="text-text-muted">{t('status.resets', { time: clockOf(resetsAt) })}</span>
       )}
     </div>
   )

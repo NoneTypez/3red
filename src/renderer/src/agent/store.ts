@@ -4,7 +4,13 @@ import type {
   ConversationSummary,
   LogEntry
 } from '../../../shared/conversation'
-import { type AgentEvent, type AgentQuestion, type AgentStatus, inRun } from '../../../shared/ipc'
+import {
+  type AgentEvent,
+  type AgentQuestion,
+  type AgentStatus,
+  inRun,
+  type LimitEvent
+} from '../../../shared/ipc'
 import {
   type BooleanOperation,
   emptyScene,
@@ -136,6 +142,10 @@ export interface AgentState {
   subagents: readonly SubagentRow[]
   /** The agent's last question; null when there is none to show. */
   question: QuestionState | null
+  /** The last subscription limit event (5.5); account-wide, so kept across chats. */
+  limit: LimitEvent | null
+  /** The last finished run's cost estimate in USD; null before one, during a run and after a chat switch. */
+  runCostUsd: number | null
   /** Picks option `option`: answers a single-choice question, toggles on a multi-choice one. */
   pick(option: number, send: SendAnswer): void
   /** A typed answer to the current question. */
@@ -287,6 +297,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       lastRunMs: null,
       subagents: [],
       question: null,
+      limit: null,
+      runCostUsd: null,
       pick(option, send) {
         const question = get().question
         const asked = current()
@@ -318,7 +330,12 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
           case 'status':
             if (inRun(event.status)) {
               if (get().runStartedAt === null) {
-                set({ runStartedAt: now(), runFirstLineId: nextId, subagents: [] })
+                set({
+                  runStartedAt: now(),
+                  runFirstLineId: nextId,
+                  subagents: [],
+                  runCostUsd: null
+                })
                 runErrors = []
               }
             } else {
@@ -430,7 +447,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                     stopping: false,
                     lastRunMs: null,
                     lastRunFirstLineId: null,
-                    question: null
+                    question: null,
+                    runCostUsd: null
                   }
             )
             earlySnapshots.clear()
@@ -455,6 +473,12 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             return
           case 'conversations':
             set({ conversations: event.list })
+            return
+          case 'limit':
+            set({ limit: event })
+            return
+          case 'usage':
+            set({ runCostUsd: event.costUsd })
             return
           case 'question':
             set({

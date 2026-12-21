@@ -14,6 +14,7 @@ import { createConversationSession } from './conversations/session'
 import { createConversationStore } from './conversations/store'
 import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
+import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
 import { createViewRequests } from './view-requests'
 import { mainWindowOptions } from './window-options'
@@ -97,6 +98,10 @@ app.whenReady().then(async () => {
     startError = `Could not read the saved conversations: ${error instanceof Error ? error.message : String(error)}`
   }
 
+  // The limit meter (5.5) shows the last known limit from the start, before any run sends a new one.
+  const limits = createLimitStore(app.getPath('userData'))
+  let lastLimit = await limits.load()
+
   // render_view (4.6): the window renders snapshots on request; one broker for all runs.
   const views = createViewRequests({
     send: (request) => sendViewRequest(BrowserWindow.getAllWindows(), appUrl, request)
@@ -120,6 +125,10 @@ app.whenReady().then(async () => {
     emit: (event) => {
       controls.record(event)
       broadcast(event)
+      if (event.type === 'limit') {
+        lastLimit = event
+        limits.save(event).catch((error) => console.error('3red: could not save the limit', error))
+      }
     }
   })
   // The agent's questions (5.4) report through the runner, so its status() knows about `waiting`.
@@ -149,6 +158,7 @@ app.whenReady().then(async () => {
   const syncWindow = (window: BrowserWindow) => {
     const conversation = session.current()
     syncAgentState(window, appUrl, { scene: conversation.scene, status: runner.status() })
+    if (lastLimit) broadcastAgentEvent([window], appUrl, lastLimit)
     const question = questions.pending()
     if (question) broadcastAgentEvent([window], appUrl, question)
     broadcastAgentEvent([window], appUrl, {

@@ -40,7 +40,9 @@
     "limit": "Limit",
     "used": "{{percent}}% used",
     "nearLimit": "{{percent}}% used, close to the limit",
-    "resets": "resets {{time}}"
+    "resets": "resets {{time}}",
+    "week": "Week: {{percent}}% used, resets {{time}}",
+    "cost": "≈ ${{cost}} est."
   },
   "scene": {
     "label": "3D scene",
