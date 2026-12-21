@@ -184,8 +184,8 @@ questions (answered in the UI), the limit meter and run cost; Stop halts everyth
 |---|---|---|---|---|---|---|---|
 | 5.1 | Event model: SDK messages (`task_*`, `result`, `rate_limit_event`, tool results) → app events (session state dropped: the SDK sends it only behind an undocumented env var) | One clear event stream | Unit tests on SDK logs recorded by `scripts/record-agent-events.ts` (spike 1.1 logs were lost) | 1.1, 1.3 | TDD | 30 | done (#89) |
 | 5.2 | Main agent status: running / waiting for answer / done / stopped / error | Always visible | Reducer test; live during a run | 5.1, 3.7 | frontend-design | 20 | done (#90) |
-| 5.3 | Subagent list: started, short progress, done / failed / stopped | Subagents visible | Test on logs; live with a subagent request | 5.1 | TDD | 25 | in progress |
-| 5.4 | Agent questions: `AskUserQuestion` → option card in the UI → answer returned | Agent waits, owner answers | `canUseTool` test; live | 5.2 | claude-api | 30 | todo |
+| 5.3 | Subagent list: started, short progress, done / failed / stopped | Subagents visible | Test on logs; live with a subagent request | 5.1 | TDD | 25 | done (#91) |
+| 5.4 | Agent questions: `AskUserQuestion` → option card in the UI → answer returned | Agent waits, owner answers | `canUseTool` test; live | 5.2 | claude-api | 30 | in progress |
 | 5.5 | Limit meter (utilization, reset time, warning) and run cost marked as an estimate | Usage visible live | Test on logs; live | 5.1 | dataviz | 25 | todo |
 | 5.6 | Stop halts the agent and subagents; UI per mockup | Full stop | e2e plus live: statuses → stopped | 1.8a, 1.8b, 5.3 | TDD | 20 | todo |
 
