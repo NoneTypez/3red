@@ -696,3 +696,61 @@ describe('agent questions (5.4)', () => {
     expect(store.getState().question).toBeNull()
   })
 })
+
+describe('limit and run cost (5.5)', () => {
+  const otherChat = {
+    type: 'conversation' as const,
+    id: '00000000-0000-4000-8000-000000000000',
+    messages: [],
+    log: []
+  }
+  const limit = (utilization: number) => ({
+    type: 'limit' as const,
+    status: 'allowed' as const,
+    fiveHour: { utilization }
+  })
+
+  it('keeps the last limit event across chat switches', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply(limit(0.2))
+    apply(limit(0.42))
+    apply(otherChat)
+    expect(store.getState().limit).toEqual(limit(0.42))
+  })
+
+  it('shows the cost of the last run until the next one starts', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    expect(store.getState().runCostUsd).toBeNull()
+    apply({ type: 'status', status: 'running' })
+    apply({ type: 'usage', costUsd: 0.4213, durationMs: 1 })
+    apply({ type: 'status', status: 'done' })
+    expect(store.getState().runCostUsd).toBe(0.4213)
+    apply({ type: 'status', status: 'running' })
+    expect(store.getState().runCostUsd).toBeNull()
+  })
+
+  it('drops the cost on a chat switch', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'status', status: 'running' })
+    apply({ type: 'usage', costUsd: 0.4213, durationMs: 1 })
+    apply({ type: 'status', status: 'done' })
+    apply(otherChat)
+    expect(store.getState().runCostUsd).toBeNull()
+  })
+
+  it('reads the limit and the cost from the recorded run', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'status', status: 'running' })
+    const fixture = join(import.meta.dirname, '../../../main/agent/fixtures/scene-run.jsonl')
+    for (const line of readFileSync(fixture, 'utf8').trim().split('\n'))
+      for (const event of toEvents(JSON.parse(line) as SDKMessage).events) apply(event)
+    apply({ type: 'status', status: 'done' })
+    const { limit: last, runCostUsd } = store.getState()
+    expect(last?.fiveHour?.utilization).toBe(0.42)
+    expect(runCostUsd).toBeGreaterThan(0)
+  })
+})
