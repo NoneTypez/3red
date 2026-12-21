@@ -614,6 +614,22 @@ describe('agent questions (5.4)', () => {
     expect(store.getState().question).toMatchObject({ answered: true, chosen: [[1]] })
   })
 
+  it('opens the card again with the error line when the answer could not be sent', async () => {
+    const { store } = asked([lock, lock])
+    const send = vi.fn(async () => {
+      throw new Error('Not sent')
+    })
+    store.getState().pick(0, send)
+    store.getState().answerText('My own lock', send)
+    await vi.waitFor(() => expect(store.getState().lines.at(-1)?.text).toBe('Not sent'))
+    expect(store.getState().question).toMatchObject({
+      answered: false,
+      index: 0,
+      answers: [],
+      chosen: []
+    })
+  })
+
   it('moves to the next question and sends all answers after the last', () => {
     const { store, send } = asked([lock, lock])
     store.getState().pick(0, send)
@@ -661,8 +677,15 @@ describe('agent questions (5.4)', () => {
 
   it('keeps the question when a reloaded window gets the conversation during the wait', () => {
     const { store } = asked([lock])
-    store.getState().apply({ type: 'conversation', id: ID, messages: [], log: [] })
+    store.getState().apply({
+      type: 'conversation',
+      id: ID,
+      messages: [{ role: 'user', text: 'Chest', at: '2026-12-21T10:00:00.000Z' }],
+      log: []
+    })
     expect(store.getState().question?.id).toBe(ID)
+    // The card follows the restored chat instead of standing above it.
+    expect(store.getState().question?.afterLine).toBe(store.getState().lines.at(-1)?.id)
   })
 
   it('drops the question with the chat when no run goes on', () => {

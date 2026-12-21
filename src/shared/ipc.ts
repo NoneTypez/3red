@@ -32,7 +32,10 @@ export const IPC = {
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
-export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(20_000) })
+/** The longest prompt, and the longest typed answer to the agent's question (5.4). */
+const PROMPT_LENGTH = 20_000
+
+export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(PROMPT_LENGTH) })
 
 export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
 
@@ -89,7 +92,7 @@ export type AgentQuestion = z.infer<typeof questionsSchema>[number]
 /** The owner's answer: one per question, in order; several picks are already joined. */
 export const answerSchema = z.strictObject({
   id: z.uuid(),
-  answers: z.array(z.string().trim().min(1).max(SDK_TEXT_LENGTH)).min(1).max(4)
+  answers: z.array(z.string().trim().min(1).max(PROMPT_LENGTH)).min(1).max(4)
 })
 
 const limitWindowSchema = z.strictObject({

@@ -180,5 +180,12 @@ describe('agent questions (5.4)', () => {
     expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['  '] }).success).toBe(false)
     expect(answerSchema.safeParse({ id: 'x', answers: ['Padlock'] }).success).toBe(false)
     expect(answerSchema.safeParse({ id: REQUEST_ID, answers: [] }).success).toBe(false)
+    // A typed answer may be as long as a prompt (review r1).
+    expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['a'.repeat(20_000)] }).success).toBe(
+      true
+    )
+    expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['a'.repeat(20_001)] }).success).toBe(
+      false
+    )
   })
 })

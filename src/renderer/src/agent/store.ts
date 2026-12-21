@@ -229,7 +229,21 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
           answered
         }
       })
-      if (answered) void reportFailure(() => send(question.id, answers))
+      if (!answered) return
+      void reportFailure(async () => {
+        try {
+          await send(question.id, answers)
+        } catch (error) {
+          // Not sent: the agent still waits, so the owner answers again from the first question.
+          const shown = get().question
+          if (shown?.id === question.id) {
+            set({
+              question: { ...shown, index: 0, picks: [], answers: [], chosen: [], answered: false }
+            })
+          }
+          throw error
+        }
+      })
     }
     const current = () => {
       const question = get().question
@@ -420,10 +434,21 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                   }
             )
             earlySnapshots.clear()
-            set({
-              subagents: [],
-              conversationId: event.id,
-              lines: feedOf(event.messages, event.log).map((line) => ({ ...line, id: nextId++ }))
+            set((state) => {
+              const lines = feedOf(event.messages, event.log).map((line) => ({
+                ...line,
+                id: nextId++
+              }))
+              return {
+                subagents: [],
+                conversationId: event.id,
+                lines,
+                // A reload during the wait: the card follows the restored chat.
+                question: state.question && {
+                  ...state.question,
+                  afterLine: lines.at(-1)?.id ?? null
+                }
+              }
             })
             // A reload mid-run: the restored rows belong to earlier runs, not to the running one.
             if (get().runStartedAt !== null) set({ runFirstLineId: nextId })
