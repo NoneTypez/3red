@@ -54,4 +54,13 @@ describe('limitMeter', () => {
     expect(limitMeter(event, 0)?.week).toEqual({ percent: 41, resetsAt: 5 })
     expect(limitMeter(limit(), 0)?.week).toBeUndefined()
   })
+
+  it('drops a weekly window that has reset or has no reset time', () => {
+    const event = limit({
+      fiveHour: { utilization: 0.42, resetsAt: 9000 },
+      sevenDay: { utilization: 0.41, resetsAt: 5 }
+    })
+    expect(limitMeter(event, 5000)?.week).toBeUndefined()
+    expect(limitMeter(limit({ sevenDay: { utilization: 0.41 } }), 0)?.week).toBeUndefined()
+  })
 })

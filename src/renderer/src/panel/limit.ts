@@ -10,7 +10,8 @@ export interface LimitMeter {
   percent: number
   tone: LimitTone
   resetsAt?: number
-  week?: { percent: number; resetsAt?: number }
+  /** The weekly window, shown only with a reset time still ahead. */
+  week?: { percent: number; resetsAt: number }
 }
 
 const percentOf = (window: LimitWindow) =>
@@ -33,17 +34,13 @@ export function limitMeter(event: LimitEvent | null, nowMs: number): LimitMeter 
         ? 'warning'
         : 'normal'
   const week = event.sevenDay
+  const weekAhead = week?.resetsAt !== undefined && week.resetsAt * 1000 > nowMs
   return {
     percent,
     tone,
     ...(resetsAt !== undefined ? { resetsAt } : {}),
-    ...(week
-      ? {
-          week: {
-            percent: percentOf(week),
-            ...(week.resetsAt !== undefined ? { resetsAt: week.resetsAt } : {})
-          }
-        }
+    ...(week && weekAhead
+      ? { week: { percent: percentOf(week), resetsAt: week.resetsAt as number } }
       : {})
   }
 }

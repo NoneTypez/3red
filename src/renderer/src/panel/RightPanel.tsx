@@ -59,17 +59,16 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   )
 }
 
-/** The limit meter, recomputed when the five-hour window resets so the row goes away on time. */
+/** The limit meter, recomputed each minute while shown so a passed reset (even after sleep) hides it. */
 function useLimitMeter(limit: LimitEvent | null) {
   const [, setTick] = useState(0)
   const meter = limitMeter(limit, Date.now())
-  const resetsAt = meter?.resetsAt
+  const shown = meter !== null
   useEffect(() => {
-    if (resetsAt === undefined) return
-    // A second past the reset, so an early timer never leaves the row up (the effect would not rerun).
-    const timer = setTimeout(() => setTick((tick) => tick + 1), resetsAt * 1000 - Date.now() + 1000)
-    return () => clearTimeout(timer)
-  }, [resetsAt])
+    if (!shown) return
+    const timer = setInterval(() => setTick((tick) => tick + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [shown])
   return meter
 }
 
@@ -312,10 +311,7 @@ const meterText = { normal: '', warning: 'text-amber-text', full: 'text-red-text
 function LimitRow({ t, meter }: { t: TFunction; meter: LimitMeter }) {
   const { percent, tone, resetsAt, week } = meter
   const title = week
-    ? t('status.week', {
-        percent: week.percent,
-        time: week.resetsAt === undefined ? '' : weekClockOf(week.resetsAt)
-      })
+    ? t('status.week', { percent: week.percent, time: weekClockOf(week.resetsAt) })
     : undefined
   return (
     <div className="ml-auto flex items-center gap-row-gap" title={title}>
@@ -323,10 +319,10 @@ function LimitRow({ t, meter }: { t: TFunction; meter: LimitMeter }) {
       <div
         // The text next to it says the same; the bar is for the eye.
         aria-hidden="true"
-        className="h-1.5 w-40 overflow-hidden rounded-[3px] bg-surface-raised"
+        className="h-1.5 w-40 overflow-hidden rounded-track bg-surface-raised"
       >
         <i
-          className={`block h-full rounded-[3px] ${meterFill[tone]}`}
+          className={`block h-full rounded-track ${meterFill[tone]}`}
           style={{ width: `${percent}%` }}
         />
       </div>

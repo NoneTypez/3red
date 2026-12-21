@@ -31,13 +31,13 @@ estimate.
   loaded window as an ordinary agent event.
 - Renderer store: `limit` = last limit event (not cleared on chat switch: the limit is account-wide);
   `runCostUsd` from `usage`, cleared when a new run starts.
-- Pure `limitMeter(event, nowSec)` -> `null` or `{ percent, tone, resetsAt, week }`:
+- Pure `limitMeter(event, nowMs)` -> `null` or `{ percent, tone, resetsAt, week }`:
   - `null` when there is no event, no `fiveHour` window, or its reset time has passed (a 0% would be a guess:
     the same account may be used elsewhere);
   - percent = round(`fiveHour.utilization` × 100), clamped 0–100;
   - tone `full` for `rejected`, `warning` for `allowed_warning` or percent >= 80, else `normal`;
   - reset time = `fiveHour.resetsAt`, else the event's `resetsAt`; shown as local `HH:mm`;
-  - week = `sevenDay` percent and reset (weekday + `HH:mm`) when present.
+  - week = `sevenDay` percent and reset (weekday + `HH:mm`) only while its reset time is ahead.
 - Cost: two decimals, shown after a run ends until the next run starts.
 
 ## Texts (owner-approved 2026-12-21; RU versions in `ru.json`)
