@@ -196,8 +196,8 @@ the prompt, and only then the agent starts.
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 6.1 | Separate SDK run limited to the Skill tool: `byte-prompt` formats the raw text; the app extracts the prompt | Function raw text → formatted prompt | Parser unit test; live | 1.2, 5.1 | claude-api, TDD | 30 | in progress |
-| 6.2 | Prompt card: show, Confirm, Edit | Prompt visible before the run | Component test; live | 6.1, 3.6 | frontend-design | 25 | todo |
+| 6.1 | Separate SDK run limited to the Skill tool: `byte-prompt` formats the raw text; the app extracts the prompt | Function raw text → formatted prompt | Parser unit test; live | 1.2, 5.1 | claude-api, TDD | 30 | done (#96) |
+| 6.2 | Prompt card: show, Confirm, Edit | Prompt visible before the run | Component test; live | 6.1, 3.6 | frontend-design | 25 | in progress |
 | 6.3 | `byte-prompt` questions go through the card from 5.4 | Clarifications can be answered | Live on a vague request | 6.2, 5.4 | — | 15 | todo |
 | 6.4 | The confirmed prompt starts the agent; raw and formatted texts saved in the conversation | Full path from request to agent | Storage test; live | 6.2 | TDD | 20 | todo |
 
