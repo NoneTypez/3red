@@ -34,6 +34,40 @@ describe('sceneToolsOnly', () => {
     expect(await decide({ prompt: 'x' })).toBe('deny')
   })
 
+  it('tells the agent which subagent type is allowed when it asks for another', async () => {
+    expect(await sceneToolsOnly('Agent', { prompt: 'x' }, context)).toEqual({
+      behavior: 'deny',
+      message: 'Only subagent_type "builder" is allowed.'
+    })
+  })
+
+  it("runs the builder in the foreground and drops the model's other Agent fields", async () => {
+    const decision = await sceneToolsOnly(
+      'Agent',
+      {
+        description: 'Build the lid',
+        prompt: 'Add a box named Lid.',
+        subagent_type: BUILDER_AGENT,
+        isolation: 'worktree',
+        mode: 'bypassPermissions',
+        model: 'opus',
+        effort: 'max',
+        team_name: 'crew',
+        run_in_background: true
+      },
+      context
+    )
+    expect(decision).toEqual({
+      behavior: 'allow',
+      updatedInput: {
+        description: 'Build the lid',
+        prompt: 'Add a box named Lid.',
+        subagent_type: BUILDER_AGENT,
+        run_in_background: false
+      }
+    })
+  })
+
   it('denies Bash, Write and every other tool', async () => {
     for (const name of [
       'Bash',
