@@ -1,0 +1,97 @@
+// Task 6.1: formats the owner's raw request with the byte-prompt skill (ADR-007) in a separate SDK run
+// whose only tool is Skill. The skill reaches the run as a local plugin, never through the owner's
+// user settings, which would also load their hooks (spike 1.2).
+
+import { access, mkdir, readFile, symlink } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { type Options, query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { agentEnv } from '../agent/options'
+import { extractPrompt, type Formatted } from './extract'
+import { promptSystemPrompt } from './system-prompt'
+
+const PLUGIN = 'prompt-plugin'
+/** A plugin's skill is named `<plugin folder>:<skill>`. */
+export const PROMPT_SKILL = `${PLUGIN}:byte-prompt`
+
+export type FormatResult = Formatted | { kind: 'error'; message: string }
+export type PromptQuery = (args: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>
+
+export function promptOptions({
+  pluginDir,
+  template,
+  env
+}: {
+  pluginDir: string
+  template: string
+  env: Record<string, string>
+}): Options {
+  return {
+    env,
+    systemPrompt: promptSystemPrompt(template),
+    tools: ['Skill'],
+    // The SDK allows Skill without asking canUseTool, so this list is what limits the skills.
+    skills: [PROMPT_SKILL],
+    plugins: [{ type: 'local', path: pluginDir, skipMcpDiscovery: true }],
+    strictMcpConfig: true,
+    mcpServers: {},
+    settingSources: [],
+    settings: { autoMemoryEnabled: false },
+    permissionMode: 'default',
+    canUseTool: async (toolName) => ({
+      behavior: 'deny',
+      message: `Tool ${toolName} is not allowed here.`
+    }),
+    persistSession: false
+  }
+}
+
+/** `<root>/prompt-plugin` with `skills/byte-prompt` linked to the owner's skill. */
+export async function ensurePlugin(root: string, skillDir: string): Promise<string> {
+  try {
+    await access(join(skillDir, 'SKILL.md'))
+  } catch {
+    throw new Error(`byte-prompt skill not found at ${skillDir}`)
+  }
+  const plugin = join(root, PLUGIN)
+  await mkdir(join(plugin, 'skills'), { recursive: true })
+  try {
+    await symlink(skillDir, join(plugin, 'skills', 'byte-prompt'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+  }
+  return plugin
+}
+
+/** Never rejects: every failure comes back as `{ kind: 'error' }`. */
+export async function formatPrompt(
+  raw: string,
+  deps: {
+    root: string
+    skillDir?: string
+    query?: PromptQuery
+    env?: Record<string, string>
+  }
+): Promise<FormatResult> {
+  const {
+    root,
+    skillDir = join(homedir(), '.claude', 'skills', 'byte-prompt'),
+    query: run = query,
+    env = agentEnv(process.env)
+  } = deps
+  try {
+    const pluginDir = await ensurePlugin(root, skillDir)
+    const template = await readFile(join(skillDir, 'references', 'prompt-template.md'), 'utf8')
+    for await (const message of run({
+      prompt: raw,
+      options: promptOptions({ pluginDir, template, env })
+    })) {
+      if (message.type !== 'result') continue
+      if (message.subtype === 'success') return extractPrompt(message.result)
+      return { kind: 'error', message: message.errors.join('\n') }
+    }
+    return { kind: 'error', message: 'The formatting run ended without a result.' }
+  } catch (error) {
+    return { kind: 'error', message: error instanceof Error ? error.message : String(error) }
+  }
+}

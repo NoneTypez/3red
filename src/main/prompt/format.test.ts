@@ -1,0 +1,132 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { SCENE_TOOL_NAMES } from '../agent/permissions'
+import { ensurePlugin, formatPrompt, PROMPT_SKILL, type PromptQuery, promptOptions } from './format'
+import { promptSystemPrompt } from './system-prompt'
+
+const context = {
+  signal: new AbortController().signal,
+  toolUseID: 'toolu_test',
+  requestId: 'req_test'
+}
+
+let root: string
+let skillDir: string
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), '3red-prompt-'))
+  skillDir = join(root, 'skill')
+  await mkdir(join(skillDir, 'references'), { recursive: true })
+  await writeFile(join(skillDir, 'SKILL.md'), '# byte-prompt')
+  await writeFile(join(skillDir, 'references', 'prompt-template.md'), 'TEMPLATE TEXT')
+})
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+/** A query that yields the given messages and records the prompt it was called with. */
+function fakeQuery(messages: unknown[], seen: { prompt?: string } = {}): PromptQuery {
+  return ({ prompt }) => {
+    seen.prompt = prompt
+    return (async function* () {
+      for (const message of messages) yield message as SDKMessage
+    })()
+  }
+}
+
+describe('promptOptions', () => {
+  const options = promptOptions({ pluginDir: '/p', template: 'TEMPLATE TEXT', env: { A: '1' } })
+
+  it('allows only the byte-prompt skill', () => {
+    expect(options).toMatchObject({
+      env: { A: '1' },
+      tools: ['Skill'],
+      skills: [PROMPT_SKILL],
+      plugins: [{ type: 'local', path: '/p', skipMcpDiscovery: true }],
+      settingSources: [],
+      strictMcpConfig: true,
+      mcpServers: {},
+      permissionMode: 'default',
+      persistSession: false
+    })
+    expect(options.systemPrompt).toContain('TEMPLATE TEXT')
+  })
+
+  it('denies every tool call that reaches canUseTool', async () => {
+    expect(await options.canUseTool?.('Read', {}, context)).toMatchObject({ behavior: 'deny' })
+  })
+})
+
+describe('promptSystemPrompt', () => {
+  it('names the skill and every scene tool', () => {
+    const text = promptSystemPrompt('T')
+    expect(text).toContain('byte-prompt')
+    for (const name of SCENE_TOOL_NAMES) expect(text).toContain(name)
+  })
+})
+
+describe('ensurePlugin', () => {
+  it('links the skill into the plugin folder and can run twice', async () => {
+    const plugin = await ensurePlugin(root, skillDir)
+    expect(await ensurePlugin(root, skillDir)).toBe(plugin)
+    expect(await realpath(join(plugin, 'skills', 'byte-prompt'))).toBe(await realpath(skillDir))
+  })
+
+  it('rejects a missing skill', async () => {
+    await expect(ensurePlugin(root, join(root, 'nowhere'))).rejects.toThrow(
+      'byte-prompt skill not found'
+    )
+  })
+})
+
+describe('formatPrompt', () => {
+  it('returns the prompt from a success result', async () => {
+    const seen: { prompt?: string } = {}
+    const query = fakeQuery([{ type: 'result', subtype: 'success', result: '````\nX\n````' }], seen)
+    expect(await formatPrompt('add a tree', { root, skillDir, query })).toEqual({
+      kind: 'prompt',
+      prompt: 'X',
+      assumptions: ''
+    })
+    expect(seen.prompt).toBe('add a tree')
+  })
+
+  it('reports an error result', async () => {
+    const query = fakeQuery([
+      { type: 'result', subtype: 'error_during_execution', errors: ['boom'] }
+    ])
+    expect(await formatPrompt('x', { root, skillDir, query })).toEqual({
+      kind: 'error',
+      message: 'boom'
+    })
+  })
+
+  it('reports a run without a result', async () => {
+    const query = fakeQuery([{ type: 'assistant' }])
+    expect(await formatPrompt('x', { root, skillDir, query })).toMatchObject({ kind: 'error' })
+  })
+
+  it('reports a query that throws', async () => {
+    const query: PromptQuery = () => {
+      throw new Error('no login')
+    }
+    expect(await formatPrompt('x', { root, skillDir, query })).toEqual({
+      kind: 'error',
+      message: 'no login'
+    })
+  })
+
+  it('reports a missing skill without running', async () => {
+    const result = await formatPrompt('x', {
+      root,
+      skillDir: join(root, 'nowhere'),
+      query: fakeQuery([])
+    })
+    expect(result).toMatchObject({ kind: 'error' })
+    expect(result.kind === 'error' && result.message).toContain('byte-prompt skill not found')
+  })
+})
