@@ -557,3 +557,109 @@ describe('subagents (5.3)', () => {
     expect(store.getState().subagents).toEqual([])
   })
 })
+
+describe('agent questions (5.4)', () => {
+  const ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
+  const option = (label: string) => ({ label, description: '' })
+  const lock = {
+    question: 'What kind of lock?',
+    header: 'Lock',
+    options: [option('Hasp'), option('Padlock'), option('None')]
+  }
+  const parts = {
+    question: 'Which parts?',
+    header: 'Parts',
+    options: [option('Hasp'), option('Padlock'), option('Straps')],
+    multiSelect: true
+  }
+
+  function asked(questions: (typeof lock | typeof parts)[]) {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({ type: 'question', id: ID, questions })
+    store.getState().apply({ type: 'status', status: 'waiting' })
+    const send = vi.fn(async () => {})
+    return { store, send }
+  }
+
+  it('holds the question the agent asked', () => {
+    const { store } = asked([lock])
+    expect(store.getState().question).toEqual({
+      id: ID,
+      questions: [lock],
+      index: 0,
+      picks: [],
+      answers: [],
+      chosen: [],
+      answered: false
+    })
+  })
+
+  it('answers a single-choice question with the picked label, once', () => {
+    const { store, send } = asked([lock])
+    store.getState().pick(1, send)
+    store.getState().pick(0, send)
+    expect(send).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledWith(ID, ['Padlock'])
+    expect(store.getState().question).toMatchObject({ answered: true, chosen: [[1]] })
+  })
+
+  it('moves to the next question and sends all answers after the last', () => {
+    const { store, send } = asked([lock, lock])
+    store.getState().pick(0, send)
+    expect(store.getState().question?.index).toBe(1)
+    expect(send).not.toHaveBeenCalled()
+    store.getState().answerText('  A brass one ', send)
+    expect(send).toHaveBeenCalledWith(ID, ['Hasp', 'A brass one'])
+  })
+
+  it('toggles picks of a multi-choice question and sends them joined', () => {
+    const { store, send } = asked([parts])
+    store.getState().pick(2, send)
+    store.getState().pick(1, send)
+    store.getState().pick(2, send)
+    store.getState().pick(0, send)
+    expect(store.getState().question?.picks).toEqual([1, 0])
+    expect(send).not.toHaveBeenCalled()
+    store.getState().submitPicks(send)
+    expect(send).toHaveBeenCalledWith(ID, ['Hasp, Padlock'])
+  })
+
+  it('does not send empty picks or empty text', () => {
+    const { store, send } = asked([parts])
+    store.getState().submitPicks(send)
+    store.getState().answerText('   ', send)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('shows a failed answer as an error line', async () => {
+    const { store } = asked([lock])
+    store.getState().pick(0, async () => {
+      throw new Error('No main')
+    })
+    await vi.waitFor(() => expect(store.getState().lines.at(-1)?.text).toBe('No main'))
+  })
+
+  it('keeps the answered card after the run and clears it on the next prompt', async () => {
+    const { store, send } = asked([lock])
+    store.getState().pick(0, send)
+    store.getState().apply({ type: 'status', status: 'done' })
+    expect(store.getState().question?.answered).toBe(true)
+    await store.getState().send('next', async () => {})
+    expect(store.getState().question).toBeNull()
+  })
+
+  it('keeps the question when a reloaded window gets the conversation during the wait', () => {
+    const { store } = asked([lock])
+    store.getState().apply({ type: 'conversation', id: ID, messages: [], log: [] })
+    expect(store.getState().question?.id).toBe(ID)
+  })
+
+  it('drops the question with the chat when no run goes on', () => {
+    const { store, send } = asked([lock])
+    store.getState().pick(0, send)
+    store.getState().apply({ type: 'status', status: 'stopped' })
+    store.getState().apply({ type: 'conversation', id: ID, messages: [], log: [] })
+    expect(store.getState().question).toBeNull()
+  })
+})
