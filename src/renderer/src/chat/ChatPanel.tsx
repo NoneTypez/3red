@@ -80,14 +80,15 @@ export function ChatPanel({
 /** `closedUntil` while it is ahead, else undefined: input opens by itself at the reset (5.7). */
 function useOpensAt(closedUntil: number | null): number | undefined {
   const [tick, rerender] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` re-arms the timer after each check
+  // One clock read per render: the timer and the closed state never disagree.
+  const delay = recheckDelay(closedUntil, Date.now())
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` re-arms the timer after each check; `delay` is this render's
   useEffect(() => {
-    const delay = recheckDelay(closedUntil, Date.now())
     if (delay === null) return
     const timer = setTimeout(() => rerender((n) => n + 1), delay)
     return () => clearTimeout(timer)
   }, [closedUntil, tick])
-  return closedUntil !== null && closedUntil * 1000 > Date.now() ? closedUntil : undefined
+  return delay === null ? undefined : (closedUntil as number)
 }
 
 /** The chat column for a given state; `onSend` gets the trimmed text of a prompt. */
