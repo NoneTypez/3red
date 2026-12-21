@@ -1,6 +1,7 @@
 import type { IpcRenderer, IpcRendererEvent } from 'electron'
 import {
   agentEventSchema,
+  answerSchema,
   IPC,
   openConversationSchema,
   promptSchema,
@@ -31,6 +32,9 @@ export function createThreeRedApi(
     },
     async openConversation(id) {
       await ipc.invoke(IPC.openConversation, openConversationSchema.parse({ id }))
+    },
+    async answer(id, answers) {
+      await ipc.invoke(IPC.answer, answerSchema.parse({ id, answers }))
     },
     onAgentEvent(listener) {
       const handler = (_event: IpcRendererEvent, payload: unknown) => {
