@@ -61,3 +61,11 @@ export function snapshotAfter(
     { events, document }
   )
 }
+
+/** Sends agent events to the window, as main does during a run. */
+export function send(app: ElectronApplication, events: unknown[]): Promise<void> {
+  return app.evaluate(({ BrowserWindow }, events) => {
+    for (const event of events)
+      BrowserWindow.getAllWindows()[0]?.webContents.send('3red:agent:event', event)
+  }, events)
+}

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { type AgentEvent, TARGET_LENGTH } from '../../shared/ipc'
@@ -430,6 +432,44 @@ describe('createAgentRunner', () => {
       await runner.stop()
       expect(events).toEqual([])
       expect(runner.status()).toBe('idle')
+    })
+
+    it('ends a run stopped while the builder works as stopped, without an error line (5.6)', async () => {
+      // Recorded: the owner stops the run on the builder's second scene call.
+      const messages = readFileSync(
+        join(import.meta.dirname, 'fixtures', 'stopped-subagent-run.jsonl'),
+        'utf8'
+      )
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as SDKMessage)
+      const builderCalls = messages.filter(
+        (m) => m.type === 'assistant' && m.parent_tool_use_id !== null
+      )
+      const stopAt = messages.indexOf(builderCalls[1]) + 1
+      let wake = () => {}
+      const query = controlled(
+        (async function* () {
+          yield* messages.slice(0, stopAt)
+          await new Promise<void>((resolve) => {
+            wake = resolve
+          })
+          yield* messages.slice(stopAt)
+        })()
+      )
+      query.interrupt = vi.fn(async () => wake())
+      const { runner, events } = setup(() => query)
+      const run = runner.run('build a chest')
+      await vi.waitFor(() =>
+        expect(events.filter((e) => e.type === 'tool' && e.parentToolUseId)).toHaveLength(2)
+      )
+      await runner.stop()
+      await run
+
+      expect(query.interrupt).toHaveBeenCalledOnce()
+      expect(events).toContainEqual(expect.objectContaining({ type: 'task', status: 'stopped' }))
+      expect(events.filter((e) => e.type === 'error')).toEqual([])
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'stopped' })
     })
   })
 })

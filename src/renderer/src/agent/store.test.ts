@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { toEvents } from '../../../main/agent/events'
+import { createAgentRunner } from '../../../main/agent/run'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { createAgentStore } from './store'
 
@@ -543,6 +544,47 @@ describe('subagents (5.3)', () => {
     expect(lines.find((line) => line.id === subagents[0].stepLineId)?.target).toBe('Crate')
     // The subagent's own report to the agent is not a chat line.
     expect(lines.filter((line) => line.kind === 'text')).toHaveLength(1)
+  })
+
+  it('the recorded run stopped while the builder works ends with the builder row stopped (5.6)', async () => {
+    const clock = { now: 1000 }
+    const store = createAgentStore({ now: () => clock.now })
+    const fixture = join(
+      import.meta.dirname,
+      '../../../main/agent/fixtures/stopped-subagent-run.jsonl'
+    )
+    const messages = readFileSync(fixture, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as SDKMessage)
+    // The runner, not toEvents, hides the stopped run's error result: replay through it.
+    let stopped = false
+    const runner = createAgentRunner({
+      start: () =>
+        Object.assign(
+          (async function* () {
+            for (const message of messages) {
+              // The stop must land before the result, as live: the runner then hides its error.
+              if (message.type === 'result') {
+                stopped = true
+                void runner.stop()
+              }
+              yield message
+            }
+          })(),
+          { interrupt: vi.fn(async () => {}), close: vi.fn() }
+        ),
+      emit: (event) => store.getState().apply(event)
+    })
+    clock.now = 2000
+    await runner.run('build a chest')
+
+    expect(stopped).toBe(true)
+    const { subagents, lines } = store.getState()
+    expect(subagents).toHaveLength(1)
+    expect(subagents[0]).toMatchObject({ status: 'stopped', endedAt: 2000 })
+    expect(lines.filter((line) => line.kind === 'error')).toEqual([])
+    expect(lines.at(-1)).toMatchObject({ kind: 'stopped' })
   })
 
   it('clears the list when the chat changes', () => {

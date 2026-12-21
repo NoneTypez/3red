@@ -1,7 +1,9 @@
 // Task 5.1: record real Agent SDK messages as test fixtures for the event model.
 // Writes src/main/agent/fixtures/<scenario>.jsonl, one SDK message per line, trimmed of private data.
 //
-// Run outside the sandbox (uses the local Claude Code login): node scripts/record-agent-events.ts
+// Run outside the sandbox (uses the local Claude Code login):
+//   node scripts/record-agent-events.ts <scenario>...
+// Only the named fixtures are rewritten; recorded ones are kept as they are.
 // Only this script gives the agent the subagent tool, to record task_* messages; the app does not
 // (ADR-005). Its scene tools are stand-ins with the app's names: one succeeds, one always refuses.
 
@@ -45,14 +47,16 @@ export function trimForFixture(message: SDKMessage, home: string): SDKMessage | 
   return JSON.parse(text, (key, value) => (PRIVATE_KEYS.has(key) ? undefined : value))
 }
 
-const sceneServer = () =>
+/** `delayMs`: how long add_primitive works, so a stop can land while a call runs. */
+const sceneServer = (delayMs = 0) =>
   createSdkMcpServer({
     name: 'scene',
     version: '0.0.0',
     tools: [
-      tool('add_primitive', 'Add a box to the scene', { name: z.string() }, async ({ name }) => ({
-        content: [{ type: 'text', text: `Added ${name}.` }]
-      })),
+      tool('add_primitive', 'Add a box to the scene', { name: z.string() }, async ({ name }) => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs))
+        return { content: [{ type: 'text', text: `Added ${name}.` }] }
+      }),
       tool('remove_object', 'Remove an object by name', { name: z.string() }, async ({ name }) => ({
         content: [{ type: 'text', text: `No object named ${name}. Nothing changed.` }],
         isError: true
@@ -60,10 +64,13 @@ const sceneServer = () =>
     ]
   })
 
+// Subagents run in the foreground, as the app's toolPolicy makes them.
 const allowScene: CanUseTool = async (toolName, input) =>
-  toolName === 'Agent' || toolName.startsWith('mcp__scene__')
-    ? { behavior: 'allow', updatedInput: input }
-    : { behavior: 'deny', message: `Tool ${toolName} is not allowed in 3red.` }
+  toolName === 'Agent'
+    ? { behavior: 'allow', updatedInput: { ...input, run_in_background: false } }
+    : toolName.startsWith('mcp__scene__')
+      ? { behavior: 'allow', updatedInput: input }
+      : { behavior: 'deny', message: `Tool ${toolName} is not allowed in 3red.` }
 
 const env = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -99,7 +106,7 @@ async function record(name: string, messages: AsyncIterable<SDKMessage>): Promis
     }
   } catch (error) {
     // After interrupt() the SDK throws once the error result is out; that ends the stopped run.
-    if (name !== 'stopped-run') throw error
+    if (!name.startsWith('stopped-')) throw error
   }
   const dir = join(import.meta.dirname, '../src/main/agent/fixtures')
   mkdirSync(dir, { recursive: true })
@@ -124,32 +131,67 @@ async function stoppedRun(): Promise<AsyncIterable<SDKMessage>> {
   })()
 }
 
-if (import.meta.main) {
-  await record(
-    'scene-run',
+/** The agent with the builder subagent; `delayMs` slows the builder's scene tool. */
+const builderOptions = (delayMs = 0): Options => ({
+  ...baseOptions(),
+  mcpServers: { scene: sceneServer(delayMs) },
+  tools: ['Agent'],
+  agentProgressSummaries: true,
+  agents: {
+    builder: {
+      description: 'Adds objects to the scene',
+      prompt: 'Add the requested objects with the scene tools, then reply in one line.',
+      tools: ['mcp__scene__add_primitive']
+    }
+  }
+})
+
+/** Task 5.6: the owner stops the run on the builder's second scene call, while the builder works. */
+async function stoppedSubagentRun(): Promise<AsyncIterable<SDKMessage>> {
+  const run = query({
+    prompt: oneUserMessage(
+      'Call the builder subagent once and ask it to add five cubes named Box1 to Box5, one call each. Do not call scene tools yourself.'
+    ),
+    options: builderOptions(1500)
+  })
+  return (async function* () {
+    let builderCalls = 0
+    for await (const message of run) {
+      yield message
+      if (
+        message.type === 'assistant' &&
+        message.parent_tool_use_id &&
+        message.message.content.some((block) => block.type === 'tool_use') &&
+        ++builderCalls === 2
+      )
+        await run.interrupt()
+    }
+  })()
+}
+
+const scenarios: Record<string, () => Promise<AsyncIterable<SDKMessage>>> = {
+  'scene-run': async () =>
     query({
       prompt: 'Add a cube named Crate, then remove the object named Ghost. Use the scene tools.',
       options: baseOptions()
-    })
-  )
-  await record(
-    'subagent-run',
+    }),
+  'subagent-run': async () =>
     query({
       prompt:
         'Use the builder subagent to add a cube named Crate. Do not call scene tools yourself.',
-      options: {
-        ...baseOptions(),
-        tools: ['Agent'],
-        agentProgressSummaries: true,
-        agents: {
-          builder: {
-            description: 'Adds objects to the scene',
-            prompt: 'Add the requested objects with the scene tools, then reply in one line.',
-            tools: ['mcp__scene__add_primitive']
-          }
-        }
-      }
-    })
-  )
-  await record('stopped-run', await stoppedRun())
+      options: builderOptions()
+    }),
+  'stopped-run': stoppedRun,
+  'stopped-subagent-run': stoppedSubagentRun
+}
+
+if (import.meta.main) {
+  const names = process.argv.slice(2)
+  if (names.length === 0)
+    throw new Error(`Name the scenarios to record: ${Object.keys(scenarios).join(', ')}`)
+  for (const name of names) {
+    const scenario = scenarios[name]
+    if (!scenario) throw new Error(`Unknown scenario ${name}`)
+    await record(name, await scenario())
+  }
 }
