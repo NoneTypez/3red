@@ -26,6 +26,8 @@ export function createConversationControls(deps: {
   // When the run's `running` status came, and its error messages so far: for the action log (4.9).
   let runStartedAt: number | null = null
   let runErrors: string[] = []
+  // The reset time of the run's last limit event: a run the limit refused logs it (5.7).
+  let runResetsAt: number | undefined
 
   /** Turns a run event into an action log entry: tool calls and how a stopped or failed run ended. */
   const log = (event: AgentEvent) => {
@@ -33,6 +35,7 @@ export function createConversationControls(deps: {
       if (runStartedAt === null) {
         runStartedAt = deps.now()
         runErrors = []
+        runResetsAt = undefined
       }
       return
     }
@@ -43,9 +46,13 @@ export function createConversationControls(deps: {
       session.addLog({ kind: 'tool', runMs, ...call })
     } else if (event.type === 'error') {
       runErrors.push(event.message)
+    } else if (event.type === 'limit') {
+      runResetsAt = event.resetsAt
     } else if (event.type === 'status') {
       if (event.status === 'stopped') session.addLog({ kind: 'stopped', runMs })
-      else if (event.status === 'error' || event.status === 'limit') {
+      else if (event.status === 'limit' && runResetsAt !== undefined) {
+        session.addLog({ kind: 'limit', runMs, resetsAt: runResetsAt })
+      } else if (event.status === 'error' || event.status === 'limit') {
         session.addLog({ kind: 'failed', runMs, reason: runErrors.at(-1) ?? '' })
       }
       runStartedAt = null
