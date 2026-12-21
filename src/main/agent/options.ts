@@ -2,11 +2,13 @@
 // setup (MCP connectors, plugins, skills, settings, memory). ADR-005.
 
 import type { McpSdkServerConfigWithInstance, Options } from '@anthropic-ai/claude-agent-sdk'
-import { BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES, sceneToolsOnly } from './permissions'
+import { type AskOwner, BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES, toolPolicy } from './permissions'
 import { BUILDER_SYSTEM_PROMPT, SCENE_SYSTEM_PROMPT } from './system-prompt'
 
 export interface AgentOptionsDeps {
   sceneServer: McpSdkServerConfigWithInstance
+  /** Shows the agent's question to the owner and waits for the answers (5.4). */
+  ask: AskOwner
   /** Environment of the SDK subprocess; default: this process's env without owner overrides. */
   env?: Record<string, string>
 }
@@ -26,6 +28,7 @@ export function agentEnv(source: Record<string, string | undefined>): Record<str
 
 export function agentOptions({
   sceneServer,
+  ask,
   env = agentEnv(process.env)
 }: AgentOptionsDeps): Options {
   return {
@@ -33,8 +36,8 @@ export function agentOptions({
     // A string is a custom prompt: Claude Code's own prompt (files, shell, git) is not sent.
     systemPrompt: SCENE_SYSTEM_PROMPT,
     // No built-in tools (Bash, Read, Write, Skill...) but Agent, which canUseTool lets start only the
-    // builder; scene tools come from the MCP server.
-    tools: ['Agent'],
+    // builder, and AskUserQuestion (5.4); scene tools come from the MCP server.
+    tools: ['Agent', 'AskUserQuestion'],
     // No Agent in its tools: a subagent cannot start subagents of its own.
     agents: {
       [BUILDER_AGENT]: {
@@ -52,7 +55,7 @@ export function agentOptions({
     settings: { autoMemoryEnabled: false },
     // canUseTool is skipped for tools another source already allows, so nothing else may allow them.
     permissionMode: 'default',
-    canUseTool: sceneToolsOnly,
+    canUseTool: toolPolicy({ ask }),
     persistSession: false
   }
 }
