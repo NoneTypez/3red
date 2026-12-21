@@ -126,6 +126,17 @@ describe('agent store', () => {
       expect(shown(store)).toEqual([['failed', 'Limit reached', 43_000]])
     })
 
+    it('closes a run the limit refused with a limit line carrying the reset time (5.7)', () => {
+      const { store, apply, advance } = timed()
+      apply({ type: 'status', status: 'running' })
+      apply({ type: 'limit', status: 'rejected', resetsAt: 1797801000 })
+      apply({ type: 'error', message: 'Limit reached' })
+      advance(43_000)
+      apply({ type: 'status', status: 'limit' })
+      expect(shown(store)).toEqual([['limit', '', 43_000]])
+      expect(store.getState().lines[0]).toMatchObject({ resetsAt: 1797801000 })
+    })
+
     it('keeps the run open while waiting for an answer', () => {
       const { store, apply, advance } = timed()
       apply({ type: 'status', status: 'running' })
@@ -419,6 +430,7 @@ describe('agent store restoring the action log', () => {
         },
         { kind: 'tool', after: 1, runMs: 450, name: 'mcp__scene__render_view', angle: 'top' },
         { kind: 'failed', after: 2, runMs: 900, reason: 'Login expired' },
+        { kind: 'limit', after: 2, runMs: 950, resetsAt: 1797801000 },
         { kind: 'stopped', after: 9, runMs: 50 }
       ]
     })
@@ -429,8 +441,10 @@ describe('agent store restoring the action log', () => {
       ['tool', 'mcp__scene__render_view', 450],
       ['text', 'Added a crate.', undefined],
       ['failed', 'Login expired', 900],
+      ['limit', '', 950],
       ['stopped', '', 50]
     ])
+    expect(lines[5]).toMatchObject({ resetsAt: 1797801000 })
     expect(lines[1]).toMatchObject({ target: 'Crate', shape: 'box' })
     expect(lines[2]).toMatchObject({ angle: 'top' })
     expect(lines[2]).not.toHaveProperty('snapshot')

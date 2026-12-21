@@ -30,6 +30,8 @@ function feedOf(
   const logLine = (entry: LogEntry): Omit<FeedLine, 'id'> => {
     if (entry.kind === 'stopped') return { kind: 'stopped', text: '', runMs: entry.runMs }
     if (entry.kind === 'failed') return { kind: 'failed', text: entry.reason, runMs: entry.runMs }
+    if (entry.kind === 'limit')
+      return { kind: 'limit', text: '', runMs: entry.runMs, resetsAt: entry.resetsAt }
     const { kind: _, after: __, name, ...call } = entry
     return { kind: 'tool', text: name, ...call }
   }
@@ -54,12 +56,14 @@ export interface FeedLine {
   /**
    * `user`: the owner's message; `text`: the agent's reply; `tool`: a tool call; `error`: an error
    * outside a finished run's own line; `stopped`: the owner stopped the run; `failed`: the run
-   * ended with an error, `text` is its reason.
+   * ended with an error, `text` is its reason; `limit`: the subscription limit refused the run (5.7).
    */
-  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed'
+  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed' | 'limit'
   text: string
+  /** `limit`: when the limit resets, in unix seconds. */
+  resetsAt?: number
   /**
-   * `stopped` and `failed`: how long the run took; `tool`: when in the run the call came. In
+   * `stopped`, `failed` and `limit`: how long the run took; `tool`: when in the run the call came. In
    * milliseconds since the run started.
    */
   runMs?: number
@@ -189,6 +193,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         angle?: ViewAngle
         snapshot?: string
         parentToolUseId?: string
+        resetsAt?: number
       } = {}
     ) =>
       set((state) => ({
@@ -207,7 +212,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             ...(extra.snapshot === undefined ? {} : { snapshot: extra.snapshot }),
             ...(extra.parentToolUseId === undefined
               ? {}
-              : { parentToolUseId: extra.parentToolUseId })
+              : { parentToolUseId: extra.parentToolUseId }),
+            ...(extra.resetsAt === undefined ? {} : { resetsAt: extra.resetsAt })
           }
         ]
       }))
@@ -277,10 +283,13 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
           row.status === 'running' ? { ...row, status: 'stopped', endedAt: now() } : row
         )
       }))
+      // Without a reset time the limit line has nothing to say: the run shows as failed (5.7).
+      const resetsAt = status === 'limit' ? get().limit?.resetsAt : undefined
       const failed = status === 'error' || status === 'limit'
       const reason = failed ? errors.pop() : undefined
       for (const message of errors) addLine('error', message)
       if (status === 'stopped') addLine('stopped', '', { runMs })
+      else if (resetsAt !== undefined) addLine('limit', '', { runMs, resetsAt })
       else if (failed) addLine('failed', reason ?? '', { runMs })
     }
 
