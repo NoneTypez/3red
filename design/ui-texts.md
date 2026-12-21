@@ -48,6 +48,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `status.used` | Limit value | all but warning | 218, 232, 233 |
 | `status.nearLimit` | Limit value near the limit | warning | 219 |
 | `status.resets` | Limit reset time | all | 220, 225, 234 |
+| `status.week` | Tooltip of the limit row: the weekly window (5.5) | all with weekly data | — |
+| `status.cost` | Run cost estimate after the run time (5.5) | after a run | — |
 | `scene.label` | Accessible name of the 3D view canvas (owner-approved 2026-12-19) | all | — |
 | `scene.title_*` | 3D view header, `{{count}}` objects | all | 257 |
 | `scene.empty` | Centre of the empty 3D view | idle | 258 |

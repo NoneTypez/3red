@@ -47,3 +47,17 @@ export function limitMeter(event: LimitEvent | null, nowMs: number): LimitMeter 
       : {})
   }
 }
+
+// The system locale picks the clock format (24-hour or not), as the owner's Mac shows time elsewhere.
+const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+const weekClock = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit'
+})
+
+/** A reset time (unix seconds) as a local clock time, e.g. 18:00. */
+export const clockOf = (seconds: number) => clock.format(seconds * 1000)
+
+/** A weekly reset time with its day, e.g. Mon 18:00. */
+export const weekClockOf = (seconds: number) => weekClock.format(seconds * 1000)

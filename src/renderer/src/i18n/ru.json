@@ -40,7 +40,9 @@
     "limit": "Лимит",
     "used": "Использовано {{percent}}%",
     "nearLimit": "Использовано {{percent}}%, лимит близко",
-    "resets": "сброс в {{time}}"
+    "resets": "сброс в {{time}}",
+    "week": "Неделя: использовано {{percent}}%, сброс {{time}}",
+    "cost": "≈ ${{cost}} (оценка)"
   },
   "scene": {
     "label": "3D-сцена",
