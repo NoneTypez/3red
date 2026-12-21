@@ -2,10 +2,11 @@ import type { TFunction } from 'i18next'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { type AgentStatus, inRun } from '../../../shared/ipc'
-import type { AgentStore, FeedLine } from '../agent/store'
+import type { AgentStore, FeedLine, QuestionState, SendAnswer } from '../agent/store'
 import { AlertIcon, Icon } from '../ui/Icon'
-import { type ChatBlock, chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
+import { type ChatBlock, chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
+import { QuestionCard } from './QuestionCard'
 
 /**
  * Send and Stop share the DESIGN.md button shape (mockup B `.act`): 34 px high, 14 px side
@@ -43,24 +44,31 @@ export function ChatPanel({
   store,
   t,
   sendPrompt,
-  stopRun
+  stopRun,
+  sendAnswer
 }: {
   store: AgentStore
   t: TFunction
   sendPrompt: (text: string) => Promise<void>
   stopRun: () => Promise<void>
+  sendAnswer: SendAnswer
 }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
   const stopping = useStore(store, (state) => state.stopping)
+  const question = useStore(store, (state) => state.question)
   return (
     <ChatView
       t={t}
       status={status}
       lines={lines}
       stopping={stopping}
+      question={question}
       onSend={(text) => void store.getState().send(text, sendPrompt)}
       onStop={() => void store.getState().stop(stopRun)}
+      onPick={(option) => store.getState().pick(option, sendAnswer)}
+      onAnswerText={(text) => store.getState().answerText(text, sendAnswer)}
+      onSubmitPicks={() => store.getState().submitPicks(sendAnswer)}
     />
   )
 }
@@ -71,31 +79,69 @@ export function ChatView({
   status,
   lines,
   stopping,
+  question = null,
   onSend,
-  onStop
+  onStop,
+  onPick = () => {},
+  onAnswerText = () => {},
+  onSubmitPicks = () => {}
 }: {
   t: TFunction
   status: AgentStatus
   lines: readonly FeedLine[]
   stopping: boolean
+  /** The agent's question (5.4); answered while the status is `waiting`. */
+  question?: QuestionState | null
   onSend: (text: string) => void
   onStop: () => void
+  onPick?: (option: number) => void
+  onAnswerText?: (text: string) => void
+  onSubmitPicks?: () => void
 }) {
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
 
   const running = inRun(status)
-  const blocks = chatBlocks(lines, running)
+  // While the agent waits for an answer it is not working: no typing indicator (mockup B).
+  const blocks = chatBlocks(lines, status === 'running')
+  const asking = status === 'waiting' && question !== null && !question.answered
+  const asked = asking ? question.questions[question.index] : undefined
+
+  // Keys 1-4 pick an option while the card waits, except when typed in a field.
+  useEffect(() => {
+    if (!asking) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const option = optionOfKey({
+        key: event.key,
+        inField: target?.closest('input, textarea, [contenteditable="true"]') != null,
+        modified: event.altKey || event.ctrlKey || event.metaKey
+      })
+      if (option === null) return
+      event.preventDefault()
+      onPick(option)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [asking, onPick])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on every new line and run change
   useEffect(() => {
     const log = logRef.current
     if (log) log.scrollTop = log.scrollHeight
-  }, [lines, running])
+  }, [lines, running, question])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const text = draft.trim()
+    if (asking) {
+      // Typed text answers the question; Enter on an empty composer sends a multi-choice pick.
+      if (text) {
+        setDraft('')
+        onAnswerText(text)
+      } else if (asked?.multiSelect) onSubmitPicks()
+      return
+    }
     if (!text || running) return
     setDraft('')
     onSend(text)
@@ -128,6 +174,7 @@ export function ChatView({
         ) : (
           blocks.map((block) => <Block key={block.key} block={block} t={t} />)
         )}
+        {question && <QuestionCard question={question} onPick={onPick} />}
       </div>
       <form
         onSubmit={submit}
@@ -143,7 +190,7 @@ export function ChatView({
         />
         <div className="flex items-center justify-between gap-3">
           <span className="text-label font-normal text-text-muted">
-            {t(running ? 'chat.runningHint' : 'chat.enterHint')}
+            {t(asking ? 'chat.waitingHint' : running ? 'chat.runningHint' : 'chat.enterHint')}
           </span>
           {running ? (
             // Distinct keys: React must swap the node, or a click on Stop that lands just after the

@@ -76,7 +76,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.snapshot.show` | Accessible name of a feed row that has a snapshot (button, 4.6) | all but idle | — |
 | `feed.snapshot.close` | Accessible name of the close button of the large snapshot (4.6) | snapshot open | — |
 | `feed.snapshot.alt` | Alt text of the large snapshot, `{{angle}}` = `feed.angles.*` (4.6) | snapshot open | — |
-| `feed.ask` | Feed row: the agent asked in the chat | waiting | 283 |
+| `feed.tools.ask` | Feed row: the agent asked in the chat (`AskUserQuestion`; key moved under `feed.tools` in 5.4) | waiting | 283 |
 | `feed.stopped` | Feed row: the owner stopped the run | stopped | 286 |
 | `feed.error` | Feed row: a scene tool failed (not used until tool failures are reported) | error | 287 |
 | `feed.runFailed` | Feed row: the run failed, for any reason (owner-approved 2026-12-19) | error | — |

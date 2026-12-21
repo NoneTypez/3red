@@ -87,3 +87,57 @@ describe('chat messages', () => {
     )
   })
 })
+
+describe('agent question card (5.4)', () => {
+  const ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
+  const lock = {
+    question: 'What kind of lock should the chest have?',
+    header: 'Lock',
+    options: [
+      { label: 'Simple hasp', description: 'A metal strap over the lid' },
+      { label: 'Padlock', description: '' }
+    ]
+  }
+  const question = (extra: Record<string, unknown> = {}) => ({
+    id: ID,
+    questions: [lock],
+    index: 0,
+    picks: [],
+    answers: [],
+    chosen: [],
+    answered: false,
+    ...extra
+  })
+
+  it('shows the question with numbered options and their descriptions while waiting', () => {
+    const html = panel({ status: 'waiting', question: question() })
+    expect(html).toContain('data-question')
+    expect(html).toContain(lock.question)
+    expect(html).toMatch(/<kbd[^>]*>1<\/kbd>(<[^>]*>)*Simple hasp/)
+    expect(html).toMatch(/<kbd[^>]*>2<\/kbd>(<[^>]*>)*Padlock/)
+    expect(html).toContain('A metal strap over the lid')
+    expect(html).toContain(en.chat.waitingHint)
+    expect(html).not.toContain(en.chat.runningHint)
+    expect(html).not.toContain(en.chat.working)
+  })
+
+  it('marks the multi-choice picks as pressed', () => {
+    const html = panel({
+      status: 'waiting',
+      question: question({ questions: [{ ...lock, multiSelect: true }], picks: [1] })
+    })
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(1)
+  })
+
+  it('dims an answered card, marks the picked option and disables its buttons', () => {
+    const html = panel({
+      status: 'running',
+      question: question({ answers: ['Padlock'], chosen: [[1]], answered: true })
+    })
+    expect(html).toContain('opacity-60')
+    // A disabled fieldset disables every option button in it.
+    expect(html).toMatch(/<fieldset disabled=""/)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Padlock/)
+  })
+})

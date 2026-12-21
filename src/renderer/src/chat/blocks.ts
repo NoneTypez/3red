@@ -69,3 +69,16 @@ export function submitsOnEnter(key: {
 }): boolean {
   return key.key === 'Enter' && !key.shiftKey && !key.isComposing
 }
+
+/**
+ * The option a key press picks on the agent's question card (5.4): keys 1-4, unless typed in a field
+ * or with a modifier held; null otherwise.
+ */
+export function optionOfKey(key: {
+  key: string
+  inField: boolean
+  modified: boolean
+}): number | null {
+  if (key.inField || key.modified || !/^[1-4]$/.test(key.key)) return null
+  return Number(key.key) - 1
+}

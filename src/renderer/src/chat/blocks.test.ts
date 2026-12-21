@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedLine } from '../agent/store'
-import { chatBlocks, formatRunTime, submitsOnEnter } from './blocks'
+import { chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 
 let id = 0
 const line = (kind: FeedLine['kind'], text = '', runMs?: number): FeedLine => ({
@@ -81,5 +81,22 @@ describe('submitsOnEnter', () => {
     [{ key: 'a', shiftKey: false, isComposing: false }, false]
   ])('%o sends: %s', (press, sends) => {
     expect(submitsOnEnter(press)).toBe(sends)
+  })
+})
+
+describe('optionOfKey (5.4)', () => {
+  const press = (key: string, extra: Partial<Parameters<typeof optionOfKey>[0]> = {}) =>
+    optionOfKey({ key, inField: false, modified: false, ...extra })
+
+  it('picks options 1-4 by their number key', () => {
+    expect(['1', '2', '3', '4'].map((key) => press(key))).toEqual([0, 1, 2, 3])
+  })
+
+  it('ignores other keys, keys typed in a field and keys with a modifier', () => {
+    expect(press('5')).toBeNull()
+    expect(press('0')).toBeNull()
+    expect(press('a')).toBeNull()
+    expect(press('2', { inField: true })).toBeNull()
+    expect(press('2', { modified: true })).toBeNull()
   })
 })

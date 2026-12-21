@@ -3,7 +3,7 @@ import type { ViewAngle } from '../../../shared/view'
 import type { FeedLine } from '../agent/store'
 
 /** The mockup B icons of the scene tools. */
-export type ToolIconName = 'box' | 'paint' | 'move'
+export type ToolIconName = 'box' | 'paint' | 'move' | 'ask'
 
 /**
  * Scene tools with a dictionary action (`feed.tools.*`) and, when mockup B draws one, an icon.
@@ -24,7 +24,9 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__boolean: { key: 'boolean' },
   mcp__scene__render_view: { key: 'view' },
   // The agent hands a part to the builder subagent (5.3); the target is its task.
-  Agent: { key: 'agent' }
+  Agent: { key: 'agent' },
+  // The agent asks the owner in the chat (5.4).
+  AskUserQuestion: { key: 'ask', icon: 'ask' }
 }
 
 /** The dictionary key under `feed.tools` for a tool line, or null when it has none. */
