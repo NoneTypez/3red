@@ -25,19 +25,19 @@ Owner picked 1 (2026-12-21).
 
 ## Design
 - `agentStatusSchema` gets `waiting` and `limit` (7 values).
-- One helper `inRun(status)` (`running` or `waiting`) replaces the four `status === 'running'` checks:
-  the chat switch lock in `main.tsx`, the Stop button in `ChatPanel`, the store's conversation event and
-  `isRunning` in `src/main/index.ts`. While waiting the run timer keeps going and Stop works.
+- One helper `inRun(status)` (`running` or `waiting`) replaces the five `status === 'running'` checks:
+  the chat switch lock in `main.tsx`, the Stop button in `ChatPanel`, the store's conversation event,
+  `isRunning` in `src/main/index.ts` and the action log in `controls.ts` (which also logs `limit` as failed). While waiting the run timer keeps going and Stop works.
 - Runner: a `limit` event with `status: 'rejected'` during a run sets a flag; at the end the status is
-  `stopped` if stopping, else `limit` if the flag is set, else `done` / `error`. Why any end and not only an
-  error result: how the SDK ends a rejected run was never recorded (the limit cannot be hit on demand).
+  `stopped` if stopping, else `limit` if the flag is set and the run failed, else `done` / `error`. A run
+  that succeeds stays `done`: with extra usage on, the SDK can report `rejected` and still answer (review r1).
 - Store: `waiting` does not end the run; `limit` ends it like `error` (a `failed` feed line with the SDK's
   reason, if any).
 - Status card per mockup B: `waiting` = amber pill (`.pill.amb`) on the amber card (`.wait`); `limit` = red
   pill on the red card (`.bad`), as for `error`. Colours from `DESIGN.md` tokens only.
 
 ## Tests
-- Runner: rejected then result -> `limit`; rejected then stop -> `stopped`; `allowed_warning` -> unchanged.
+- Runner: rejected then failed result -> `limit`, rejected then success -> `done`; rejected then stop -> `stopped`; `allowed_warning` -> unchanged.
 - Store: `waiting` keeps the run open (timer, first line id); `limit` closes it with a `failed` line.
 - Panel: pill text, `data-status` and card style for both.
 - Live: a normal run still goes Running -> Done in the built app (`limit` and `waiting` cannot be triggered live).

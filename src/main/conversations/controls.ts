@@ -1,7 +1,7 @@
 // Ties the open conversation to the agent (task 3.5): prompts and agent text become messages,
 // scene changes become the conversation's scene, and switching waits for the run to end.
 
-import type { AgentEvent } from '../../shared/ipc'
+import { type AgentEvent, inRun } from '../../shared/ipc'
 import type { ConversationSession } from './session'
 
 /** Stores what a conversation keeps of an agent event: text replies and the scene. */
@@ -29,7 +29,7 @@ export function createConversationControls(deps: {
 
   /** Turns a run event into an action log entry: tool calls and how a stopped or failed run ended. */
   const log = (event: AgentEvent) => {
-    if (event.type === 'status' && event.status === 'running') {
+    if (event.type === 'status' && inRun(event.status)) {
       if (runStartedAt === null) {
         runStartedAt = deps.now()
         runErrors = []
@@ -45,7 +45,7 @@ export function createConversationControls(deps: {
       runErrors.push(event.message)
     } else if (event.type === 'status') {
       if (event.status === 'stopped') session.addLog({ kind: 'stopped', runMs })
-      else if (event.status === 'error') {
+      else if (event.status === 'error' || event.status === 'limit') {
         session.addLog({ kind: 'failed', runMs, reason: runErrors.at(-1) ?? '' })
       }
       runStartedAt = null

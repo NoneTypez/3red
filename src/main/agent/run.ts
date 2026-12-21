@@ -57,7 +57,7 @@ export function createAgentRunner({
     })
     emit({ type: 'status', status: 'running' })
     let status: AgentStatus = 'done'
-    // How the SDK ends a run the limit refused was never recorded, so any end after it counts.
+    // A rejected limit turns only a failed run into `limit`: with extra usage on, the run still succeeds.
     let limited = false
     try {
       current = start(prompt)
@@ -79,7 +79,10 @@ export function createAgentRunner({
     } finally {
       current = undefined
       running = false
-      emit({ type: 'status', status: stopping ? 'stopped' : limited ? 'limit' : status })
+      emit({
+        type: 'status',
+        status: stopping ? 'stopped' : limited && status === 'error' ? 'limit' : status
+      })
       stopping = false
       markEnded()
     }

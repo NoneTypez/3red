@@ -242,13 +242,17 @@ describe('createAgentRunner', () => {
     const failed = result({ subtype: 'error_during_execution', is_error: true, errors: ['limit'] })
     const ok = result({ subtype: 'success', is_error: false, result: 'Done.' })
 
-    it('ends a run as limit after a rejected limit event, whatever the result', async () => {
-      for (const end of [failed, ok]) {
-        const { runner, events } = setup(fakeStart([limit('rejected'), end]))
-        await runner.run('x')
-        expect(events.at(-1)).toEqual({ type: 'status', status: 'limit' })
-        expect(runner.status()).toBe('limit')
-      }
+    it('ends a failed run as limit after a rejected limit event', async () => {
+      const { runner, events } = setup(fakeStart([limit('rejected'), failed]))
+      await runner.run('x')
+      expect(events.at(-1)).toEqual({ type: 'status', status: 'limit' })
+      expect(runner.status()).toBe('limit')
+    })
+
+    it('keeps done when the run succeeds after a rejected limit (extra usage)', async () => {
+      const { runner } = setup(fakeStart([limit('rejected'), ok]))
+      await runner.run('x')
+      expect(runner.status()).toBe('done')
     })
 
     it('keeps done after allowed_warning', async () => {
