@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   agentEventSchema,
   IPC,
+  inRun,
   openConversationSchema,
   promptSchema,
   viewRenderReplySchema,
@@ -11,6 +12,11 @@ import {
 const REQUEST_ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
 
 describe('IPC contract', () => {
+  it('counts running and waiting as a run in progress, and nothing else', () => {
+    const statuses = ['idle', 'running', 'waiting', 'done', 'stopped', 'error', 'limit'] as const
+    expect(statuses.filter(inRun)).toEqual(['running', 'waiting'])
+  })
+
   it('uses distinct, namespaced channel names', () => {
     const names = Object.values(IPC)
     expect(new Set(names).size).toBe(names.length)

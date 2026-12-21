@@ -57,13 +57,18 @@ export function createAgentRunner({
     })
     emit({ type: 'status', status: 'running' })
     let status: AgentStatus = 'done'
+    // How the SDK ends a run the limit refused was never recorded, so any end after it counts.
+    let limited = false
     try {
       current = start(prompt)
       for await (const message of current) {
         if (message.type === 'result' && !stopping) finished = true
         const { events, failed } = toEvents(message)
         // An interrupted run ends with an error result; that is the stop, not a failure.
-        for (const event of events) if (!(stopping && failed && event.type === 'error')) emit(event)
+        for (const event of events) {
+          if (event.type === 'limit' && event.status === 'rejected') limited = true
+          if (!(stopping && failed && event.type === 'error')) emit(event)
+        }
         if (failed) status = 'error'
       }
     } catch (error) {
@@ -74,7 +79,7 @@ export function createAgentRunner({
     } finally {
       current = undefined
       running = false
-      emit({ type: 'status', status: stopping ? 'stopped' : status })
+      emit({ type: 'status', status: stopping ? 'stopped' : limited ? 'limit' : status })
       stopping = false
       markEnded()
     }

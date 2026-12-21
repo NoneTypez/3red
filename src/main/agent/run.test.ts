@@ -236,6 +236,57 @@ describe('createAgentRunner', () => {
     expect(runner.status()).toBe('done')
   })
 
+  describe('limit', () => {
+    const limit = (status: string) =>
+      ({ type: 'rate_limit_event', rate_limit_info: { status } }) as SDKMessage
+    const failed = result({ subtype: 'error_during_execution', is_error: true, errors: ['limit'] })
+    const ok = result({ subtype: 'success', is_error: false, result: 'Done.' })
+
+    it('ends a run as limit after a rejected limit event, whatever the result', async () => {
+      for (const end of [failed, ok]) {
+        const { runner, events } = setup(fakeStart([limit('rejected'), end]))
+        await runner.run('x')
+        expect(events.at(-1)).toEqual({ type: 'status', status: 'limit' })
+        expect(runner.status()).toBe('limit')
+      }
+    })
+
+    it('keeps done after allowed_warning', async () => {
+      const { runner } = setup(fakeStart([limit('allowed_warning'), ok]))
+      await runner.run('x')
+      expect(runner.status()).toBe('done')
+    })
+
+    it('starts the next run without the limit mark', async () => {
+      let messages = [limit('rejected'), failed]
+      const { runner } = setup(() => fakeStart(messages)('x'))
+      await runner.run('x')
+      messages = [ok]
+      await runner.run('x')
+      expect(runner.status()).toBe('done')
+    })
+
+    it('ends a stopped run as stopped even after a rejected limit', async () => {
+      let wake = () => {}
+      const query = controlled(
+        (async function* () {
+          yield limit('rejected')
+          await new Promise<void>((resolve) => {
+            wake = resolve
+          })
+          yield failed
+        })()
+      )
+      query.interrupt = vi.fn(async () => wake())
+      const { runner, events } = setup(() => query)
+      const run = runner.run('x')
+      await vi.waitFor(() => expect(events).toHaveLength(2))
+      await runner.stop()
+      await run
+      expect(runner.status()).toBe('stopped')
+    })
+  })
+
   describe('stop', () => {
     /** A run that waits until interrupted, then ends like the SDK does: an error result. */
     function interruptible() {
