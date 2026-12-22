@@ -2,7 +2,7 @@ import type { i18n as I18n } from 'i18next'
 import { StrictMode, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
-import { inRun } from '../../shared/ipc'
+import { busy } from '../../shared/ipc'
 import { type AgentStore, createAgentStore } from './agent/store'
 import { ChatPanel } from './chat/ChatPanel'
 import { createI18n, type Language } from './i18n'
@@ -45,7 +45,7 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
             t={t}
             conversations={conversations}
             currentId={conversationId}
-            disabled={inRun(status)}
+            disabled={busy(status)}
             onNew={() => void store.getState().switchTo(() => window.threeRed.newConversation())}
             onOpen={(id) =>
               void store.getState().switchTo(() => window.threeRed.openConversation(id))

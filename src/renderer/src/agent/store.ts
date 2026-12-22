@@ -8,6 +8,7 @@ import {
   type AgentEvent,
   type AgentQuestion,
   type AgentStatus,
+  busy,
   inRun,
   type LimitEvent
 } from '../../../shared/ipc'
@@ -124,6 +125,19 @@ export interface QuestionState {
 /** Sends the answers of question `id` to main. */
 export type SendAnswer = (id: string, answers: string[]) => Promise<void>
 
+/** The formatted prompt waiting for the owner (6.2); a confirmed one stays dimmed until the next request. */
+export interface PromptCardState {
+  id: string
+  prompt: string
+  assumptions: string
+  /** The last line before the card (null in an empty chat): the chat shows the card after it. */
+  afterLine: number | null
+  confirmed: boolean
+}
+
+/** Sends the confirmed prompt text of card `id` to main. */
+export type SendConfirm = (id: string, text: string) => Promise<void>
+
 export interface AgentState {
   status: AgentStatus
   lines: readonly FeedLine[]
@@ -146,6 +160,8 @@ export interface AgentState {
   subagents: readonly SubagentRow[]
   /** The agent's last question; null when there is none to show. */
   question: QuestionState | null
+  /** The prompt card of the last request; null when there is none to show. */
+  promptCard: PromptCardState | null
   /** The last subscription limit event (5.5); account-wide, so kept across chats. */
   limit: LimitEvent | null
   /**
@@ -161,6 +177,8 @@ export interface AgentState {
   answerText(text: string, send: SendAnswer): void
   /** Answers a multi-choice question with its picks, joined as the SDK expects. */
   submitPicks(send: SendAnswer): void
+  /** Confirms the card once with `text`; a failed send opens it again and becomes an error line. */
+  confirmPrompt(text: string, send: SendConfirm): Promise<void>
   /** Applies one agent event from the main process. */
   apply(event: AgentEvent): void
   /** Switches chats (new or open); a failed switch becomes an error line. */
@@ -313,6 +331,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       lastRunMs: null,
       subagents: [],
       question: null,
+      promptCard: null,
       limit: null,
       closedUntil: null,
       runCostUsd: null,
@@ -342,6 +361,21 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         if (!asked) return
         answer(picks.map((option) => asked.options[option].label).join(', '), picks, send)
       },
+      async confirmPrompt(text, send) {
+        const card = get().promptCard
+        if (!card || card.confirmed) return
+        set({ promptCard: { ...card, confirmed: true } })
+        await reportFailure(async () => {
+          try {
+            await send(card.id, text)
+          } catch (error) {
+            // Not sent: main still waits for this card.
+            const shown = get().promptCard
+            if (shown?.id === card.id) set({ promptCard: { ...shown, confirmed: false } })
+            throw error
+          }
+        })
+      },
       apply(event) {
         switch (event.type) {
           case 'status':
@@ -359,6 +393,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             } else {
               endRun(event.status)
             }
+            // A new request: the last card goes.
+            if (event.status === 'formatting') set({ promptCard: null })
             set({ status: event.status, stopping: false })
             return
           case 'scene':
@@ -454,11 +490,11 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             else addLine('error', event.message)
             return
           case 'conversation':
-            // A finished run's Done / Stopped / Error belongs to the chat it ran in. A running or
-            // waiting status stays: after a reload during a run, the status arrives before the
-            // conversation.
+            // A finished run's Done / Stopped / Error belongs to the chat it ran in. A busy status
+            // stays: after a reload during a run, the status arrives before the conversation, and
+            // main sends the chat again when it records the request being formatted (6.2).
             set((state) =>
-              inRun(state.status)
+              busy(state.status)
                 ? {}
                 : {
                     status: 'idle' as const,
@@ -466,6 +502,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                     lastRunMs: null,
                     lastRunFirstLineId: null,
                     question: null,
+                    promptCard: null,
                     runCostUsd: null
                   }
             )
@@ -483,6 +520,10 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                 question: state.question && {
                   ...state.question,
                   afterLine: lines.at(-1)?.id ?? null
+                },
+                promptCard: state.promptCard && {
+                  ...state.promptCard,
+                  afterLine: lines.at(-1)?.id ?? null
                 }
               }
             })
@@ -497,6 +538,17 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             return
           case 'usage':
             set({ runCostUsd: event.costUsd })
+            return
+          case 'prompt':
+            set({
+              promptCard: {
+                id: event.id,
+                prompt: event.prompt,
+                assumptions: event.assumptions,
+                afterLine: get().lines.at(-1)?.id ?? null,
+                confirmed: false
+              }
+            })
             return
           case 'question':
             set({
