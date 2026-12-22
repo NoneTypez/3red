@@ -138,6 +138,35 @@ describe('formatPrompt', () => {
     })
   })
 
+  it('does not start a run when already cancelled (6.2)', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const seen: { prompt?: string } = {}
+    const query = fakeQuery([{ type: 'result', subtype: 'success', result: '````\nX\n````' }], seen)
+    expect(await formatPrompt('x', { root, skillDir, query, signal: controller.signal })).toEqual({
+      kind: 'error',
+      message: 'The formatting was cancelled.'
+    })
+    expect(seen.prompt).toBeUndefined()
+  })
+
+  it('ends the run and reports a cancel during the run (6.2)', async () => {
+    const controller = new AbortController()
+    let abortSeen: AbortController | undefined
+    const query: PromptQuery = ({ options }) => {
+      abortSeen = options.abortController
+      return (async function* () {
+        controller.abort()
+        yield { type: 'result', subtype: 'success', result: '````\nX\n````' } as SDKMessage
+      })()
+    }
+    expect(await formatPrompt('x', { root, skillDir, query, signal: controller.signal })).toEqual({
+      kind: 'error',
+      message: 'The formatting was cancelled.'
+    })
+    expect(abortSeen?.signal.aborted).toBe(true)
+  })
+
   it('reports a missing skill without running', async () => {
     const result = await formatPrompt('x', {
       root,
