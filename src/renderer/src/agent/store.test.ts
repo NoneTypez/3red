@@ -893,6 +893,17 @@ describe('prompt card (6.2)', () => {
     expect(store.getState().promptCard?.confirmed).toBe(true)
   })
 
+  it('shows the text that ran on the confirmed card, and the formatted one again when not sent', async () => {
+    const store = carded()
+    await store.getState().confirmPrompt('## Goal\nA chest, lid open', async () => {})
+    expect(store.getState().promptCard?.prompt).toBe('## Goal\nA chest, lid open')
+    const failed = carded()
+    await failed.getState().confirmPrompt('edited', async () => {
+      throw new Error('No main')
+    })
+    expect(failed.getState().promptCard?.prompt).toBe('## Goal\nA chest')
+  })
+
   it('opens the card again when the confirm could not be sent', async () => {
     const store = carded()
     await store.getState().confirmPrompt('go', async () => {

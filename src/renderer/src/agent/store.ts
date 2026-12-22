@@ -364,14 +364,16 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
       async confirmPrompt(text, send) {
         const card = get().promptCard
         if (!card || card.confirmed) return
-        set({ promptCard: { ...card, confirmed: true } })
+        // The card keeps the text that ran, edited or not.
+        set({ promptCard: { ...card, prompt: text, confirmed: true } })
         await reportFailure(async () => {
           try {
             await send(card.id, text)
           } catch (error) {
             // Not sent: main still waits for this card.
             const shown = get().promptCard
-            if (shown?.id === card.id) set({ promptCard: { ...shown, confirmed: false } })
+            if (shown?.id === card.id)
+              set({ promptCard: { ...shown, prompt: card.prompt, confirmed: false } })
             throw error
           }
         })
