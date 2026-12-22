@@ -7,6 +7,7 @@
 <!--
   Mockup B (ROADMAP 2.3), scene first: static, offline, no JavaScript. Window size 1512x868 CSS px.
   States switch with the URL hash: #idle #running #waiting #done #stopped #error #warning #limit
+  #formatting #prompt #prompt-edit (6.2 prompt card)
   (no hash = running). Only the ground colour #1e1f22 is approved; the rest are proposals until 2.5.
   All data is sample data; texts are drafts.
 -->
@@ -28,7 +29,8 @@ body:has(#idle:target) [data-on]:not([data-on~="idle"]),body:has(#running:target
 body:has(#waiting:target) [data-on]:not([data-on~="waiting"]),body:has(#done:target) [data-on]:not([data-on~="done"]),
 body:has(#stopped:target) [data-on]:not([data-on~="stopped"]),body:has(#error:target) [data-on]:not([data-on~="error"]),
 body:has(#warning:target) [data-on]:not([data-on~="warning"]),body:has(#limit:target) [data-on]:not([data-on~="limit"]),
-body:has(#subagents:target) [data-on]:not([data-on~="subagents"]){display:none!important}
+body:has(#subagents:target) [data-on]:not([data-on~="subagents"]),body:has(#formatting:target) [data-on]:not([data-on~="formatting"]),
+body:has(#prompt:target) [data-on]:not([data-on~="prompt"]),body:has(#prompt-edit:target) [data-on]:not([data-on~="prompt-edit"]){display:none!important}
 /* sidebar */
 .side{width:232px;flex:none;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:16px}
 .brand{font-weight:600;font-size:16px;padding:4px 8px}
@@ -44,7 +46,7 @@ body:has(#idle:target) .conv li.on{background:none;color:var(--tx2)}
 .states .cap{width:100%;padding:0 2px 4px}
 .states a{color:var(--tx2);text-decoration:none;font-size:12px;padding:2px 7px;border-radius:6px}
 .states a:hover{color:var(--tx);background:var(--sf)}
-body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states a[href="#running"],body:has(#waiting:target) .states a[href="#waiting"],body:has(#done:target) .states a[href="#done"],body:has(#stopped:target) .states a[href="#stopped"],body:has(#error:target) .states a[href="#error"],body:has(#warning:target) .states a[href="#warning"],body:has(#limit:target) .states a[href="#limit"],body:has(#subagents:target) .states a[href="#subagents"]{color:var(--tx);background:var(--sf2)}
+body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states a[href="#running"],body:has(#waiting:target) .states a[href="#waiting"],body:has(#done:target) .states a[href="#done"],body:has(#stopped:target) .states a[href="#stopped"],body:has(#error:target) .states a[href="#error"],body:has(#warning:target) .states a[href="#warning"],body:has(#limit:target) .states a[href="#limit"],body:has(#subagents:target) .states a[href="#subagents"],body:has(#formatting:target) .states a[href="#formatting"],body:has(#prompt:target) .states a[href="#prompt"],body:has(#prompt-edit:target) .states a[href="#prompt-edit"]{color:var(--tx);background:var(--sf2)}
 .states .note{width:100%;font-size:11px;color:var(--tx2);padding:6px 2px 0}
 /* chat */
 .chat{width:520px;flex:none;display:flex;flex-direction:column}
@@ -129,12 +131,26 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
 .subs b{font-weight:500;color:var(--tx)}
 .subs .t{text-align:right}
 .fempty{margin:auto;color:var(--tx2);font-size:13px}
+/* 6.2 prompt card: byte-prompt's prompt waits for the owner, like the agent's question (amber) */
+.pcard{background:rgba(217,165,74,.07);border:1px solid rgba(217,165,74,.55);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
+.pcard .ph2{display:flex;align-items:center;gap:8px;padding:12px 14px 10px;font-weight:600}
+.pcard .ph2 .k{font-weight:400;font-size:12px;margin-left:auto}
+.ptext{margin:0 14px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.5;max-height:330px;overflow:hidden;display:flex;flex-direction:column;gap:8px;-webkit-mask-image:linear-gradient(#000 85%,transparent)}
+.ptext h4{font-size:13px;font-weight:600}
+.ptext ul{padding-left:18px;color:var(--tx2)}
+.ptext.edit{-webkit-mask-image:none;border-color:var(--acc);font:12.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre-wrap;color:var(--tx);height:330px}
+.pnote{padding:10px 14px 0;font-size:12px;color:var(--tx2)}
+.pbar{display:flex;align-items:center;gap:8px;padding:12px 14px 14px}
+.pbar .hint{margin-left:auto}
+.ghost{background:var(--sf);border:1px solid var(--line)}
+.ghost:hover{background:var(--sf2)}
 @media (prefers-reduced-motion:no-preference){.new,.opt,.act,.states a{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out}}
 </style>
 </head>
 <body>
 <span class="anchor" id="idle"></span><span class="anchor" id="running"></span><span class="anchor" id="waiting"></span><span class="anchor" id="done"></span>
 <span class="anchor" id="stopped"></span><span class="anchor" id="error"></span><span class="anchor" id="warning"></span><span class="anchor" id="limit"></span><span class="anchor" id="subagents"></span>
+<span class="anchor" id="formatting"></span><span class="anchor" id="prompt"></span><span class="anchor" id="prompt-edit"></span>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
   <symbol id="plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="box" viewBox="0 0 16 16"><path d="M8 1.8 14 5v6l-6 3.2L2 11V5zM2 5l6 3.2L14 5M8 8.2v6"/></symbol>
@@ -157,16 +173,17 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
     <span class="cap">Mockup state</span>
     <a href="#idle">idle</a><a href="#running">running</a><a href="#waiting">waiting</a><a href="#done">done</a>
     <a href="#stopped">stopped</a><a href="#error">error</a><a href="#warning">warning</a><a href="#limit">limit</a><a href="#subagents">subagents tab</a>
+    <a href="#formatting">formatting</a><a href="#prompt">prompt</a><a href="#prompt-edit">prompt edit</a>
     <span class="note">Sample data. Texts are drafts.</span>
   </nav>
 </aside>
 
 <main class="chat">
-  <div class="head"><h1 data-on="running waiting done stopped error warning limit subagents">Wooden chest</h1><h1 data-on="idle">New chat</h1></div>
+  <div class="head"><h1 data-on="running waiting done stopped error warning limit subagents formatting prompt prompt-edit">Wooden chest</h1><h1 data-on="idle">New chat</h1></div>
   <div class="msgs">
     <div class="empty" data-on="idle"><b>What should the agent build?</b>
       <span>Describe a low-poly asset. The agent builds it in the scene on the right, step by step.</span></div>
-    <div class="user" data-on="running waiting done stopped error warning limit subagents">Make a low-poly wooden chest</div>
+    <div class="user" data-on="running waiting done stopped error warning limit subagents formatting prompt prompt-edit">Make a low-poly wooden chest</div>
     <div class="bot" data-on="running waiting done stopped error warning limit subagents">
       <div class="av"><svg aria-hidden="true" class="i"><use href="#spark"/></svg></div>
       <div>
@@ -186,6 +203,42 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
         <p data-on="done">The chest is ready: 5 objects. A simple hasp holds the lid.</p>
       </div>
     </div>
+    <div class="bot" data-on="formatting prompt prompt-edit">
+      <div class="av"><svg aria-hidden="true" class="i"><use href="#spark"/></svg></div>
+      <div style="flex:1">
+        <div class="typing" data-on="formatting"><span class="dot"></span>Preparing the prompt</div>
+        <div class="pcard" data-on="prompt prompt-edit">
+          <div class="ph2"><svg aria-hidden="true" class="i" style="color:var(--amb)"><use href="#ask"/></svg>Prompt for the agent<span class="k">Check it before the run</span></div>
+          <div class="ptext" data-on="prompt">
+            <h4>Goal</h4><p>Build a low-poly wooden chest in the scene as one group named Chest.</p>
+            <h4>Requirements</h4>
+            <ul><li>Base, lid, two metal straps and a lock: separate named objects.</li>
+              <li>Wood in warm browns, metal in dark grey, flat shading.</li>
+              <li>Under 300 triangles in total.</li></ul>
+            <h4>Result</h4><p>The chest stands on the grid; a three-quarter render_view shows it whole.</p>
+          </div>
+          <div class="ptext edit" data-on="prompt-edit">## Goal
+Build a low-poly wooden chest in the scene as one group named Chest.
+
+## Requirements
+- Base, lid, two metal straps and a lock: separate named objects.
+- Wood in warm browns, metal in dark grey, flat shading.
+- Under 300 triangles in total.
+- Lid slightly open.
+
+## Result
+The chest stands on the grid; a three-quarter render_view shows it whole.</div>
+          <p class="pnote" data-on="prompt">Assumptions: no size was given, so the chest is about 1 m wide.</p>
+          <div class="pbar">
+            <button type="button" class="act send" data-on="prompt"><svg aria-hidden="true" class="i"><use href="#check"/></svg>Confirm</button>
+            <button type="button" class="act ghost" data-on="prompt">Edit</button>
+            <button type="button" class="act send" data-on="prompt-edit">Run with changes</button>
+            <button type="button" class="act ghost" data-on="prompt-edit">Cancel</button>
+            <span class="hint" data-on="prompt">Enter confirms</span><span class="hint" data-on="prompt-edit">Cmd+Enter runs</span>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="sys" data-on="stopped"><svg aria-hidden="true" class="i"><use href="#square"/></svg><span>You stopped the run at <span class="num">0:41</span>. The scene is kept as it is.</span></div>
     <div class="sys err" data-on="error"><svg aria-hidden="true" class="i"><use href="#alert"/></svg><span>The run failed at <span class="num">0:41</span>: a scene tool returned an error. The scene is kept. Send a message to try again.</span></div>
     <div class="sys err" data-on="limit"><svg aria-hidden="true" class="i"><use href="#clock"/></svg><span>The subscription limit is reached. You can write again after <span class="num">18:00</span>.</span></div>
@@ -194,10 +247,12 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
     <div class="ph">Describe what to add…</div>
     <div class="bar"><span class="hint">Enter to send</span><button type="button" class="act send">Send</button></div>
   </div>
-  <div class="compose" data-on="running warning waiting subagents">
+  <div class="compose" data-on="running warning waiting subagents formatting prompt prompt-edit">
     <div class="ph">Reply to the agent…</div>
     <div class="bar"><span class="hint" data-on="running warning subagents">The agent is working. Stop keeps the scene as it is.</span>
       <span class="hint" data-on="waiting">Pick an answer above or type one. Enter sends it.</span>
+      <span class="hint" data-on="formatting">Preparing the prompt. Stop cancels it.</span>
+      <span class="hint" data-on="prompt prompt-edit">The agent starts after you confirm the prompt.</span>
       <button type="button" class="act stop"><i></i>Stop</button></div>
   </div>
   <div class="compose closed" data-on="limit">
@@ -218,6 +273,14 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
       <span class="track" data-on="idle running done stopped subagents"><i style="width:38%"></i></span><span data-on="idle running done stopped subagents">38% used</span>
       <span class="track" data-on="warning"><i style="width:86%;background:var(--amb)"></i></span><span data-on="warning" style="color:var(--amb-tx)">86% used, close to the limit</span>
       <span class="k">resets 18:00</span></div>
+  </div>
+  <div class="card status num" data-on="formatting">
+    <span class="pill"><span class="d"></span>Preparing prompt</span><span class="vsep"></span><span class="k">No run yet</span>
+    <div class="limit"><span class="k">Limit</span><span class="track"><i style="width:38%"></i></span><span>38% used</span><span class="k">resets 18:00</span></div>
+  </div>
+  <div class="card status wait num" data-on="prompt prompt-edit">
+    <span class="pill amb"><span class="d"></span>Waiting for your confirmation</span><span class="vsep"></span><span class="k">No run yet</span>
+    <div class="limit"><span class="k">Limit</span><span class="track"><i style="width:38%"></i></span><span>38% used</span><span class="k">resets 18:00</span></div>
   </div>
   <div class="card status wait num" data-on="waiting">
     <span class="pill amb"><span class="d"></span>Waiting for your answer</span><span class="vsep"></span>
@@ -254,8 +317,8 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
         <g data-on="done"><polygon points="236,150 252,150 252,172 236,172" fill="#8f9299"/></g>
       </g>
     </svg>
-    <span class="vlab num"><span data-on="idle">Scene · 0 objects</span><span data-on="running waiting stopped error warning limit subagents">Scene · 4 objects</span><span data-on="done">Scene · 5 objects</span></span>
-    <div class="vempty" data-on="idle">The scene is empty. Objects appear here as the agent adds them.</div>
+    <span class="vlab num"><span data-on="idle formatting prompt prompt-edit">Scene · 0 objects</span><span data-on="running waiting stopped error warning limit subagents">Scene · 4 objects</span><span data-on="done">Scene · 5 objects</span></span>
+    <div class="vempty" data-on="idle formatting prompt prompt-edit">The scene is empty. Objects appear here as the agent adds them.</div>
     <div data-on="running waiting done stopped error warning limit subagents">
       <span class="tag" style="left:282px;top:368px">Chest base</span>
       <span class="tag" style="left:300px;top:226px">Lid</span>
@@ -267,11 +330,11 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
 
   <div class="card fcard">
     <div class="tabs">
-      <span class="tab on" data-on="idle running waiting done stopped error warning limit">Feed</span><span class="tab" data-on="subagents">Feed</span>
-      <span class="tab" data-on="idle running waiting done stopped error warning limit">Subagents <span class="badge num" data-on="idle">0</span><span class="badge num" data-on="running waiting done stopped error warning limit subagents">2</span></span><span class="tab on" data-on="subagents">Subagents <span class="badge num">2</span></span>
+      <span class="tab on" data-on="idle running waiting done stopped error warning limit formatting prompt prompt-edit">Feed</span><span class="tab" data-on="subagents">Feed</span>
+      <span class="tab" data-on="idle running waiting done stopped error warning limit formatting prompt prompt-edit">Subagents <span class="badge num" data-on="idle formatting prompt prompt-edit">0</span><span class="badge num" data-on="running waiting done stopped error warning limit subagents">2</span></span><span class="tab on" data-on="subagents">Subagents <span class="badge num">2</span></span>
       <span class="cnt num" data-on="running warning">6 steps</span><span class="cnt num" data-on="subagents">1 running, 1 queued</span><span class="cnt num" data-on="waiting stopped error limit">7 steps</span><span class="cnt num" data-on="done">8 steps</span>
     </div>
-    <p class="fempty" data-on="idle">No steps yet. Every action of the agent appears here as a line.</p>
+    <p class="fempty" data-on="idle formatting prompt prompt-edit">No steps yet. Every action of the agent appears here as a line.</p>
     <ul class="feed num" data-on="running waiting done stopped error warning limit">
       <li data-on="running warning subagents"><span class="t">0:05</span><svg aria-hidden="true" class="i"><use href="#box"/></svg><span>add box <b>Chest base</b></span></li>
       <li data-on="running waiting stopped error warning limit subagents"><span class="t">0:12</span><svg aria-hidden="true" class="i"><use href="#paint"/></svg><span>set material <b>Chest base</b>, wood brown</span></li>
