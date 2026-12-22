@@ -38,6 +38,14 @@ describe('chatBlocks', () => {
     expect(kinds(chatBlocks(all, false))).toEqual(['user', 'agent:2'])
   })
 
+  it("puts the prompt card before the agent's question, after byte-prompt's (6.3)", () => {
+    const user = line('user', 'Chest')
+    const kinds = (questionFirst: boolean) =>
+      chatBlocks([user], false, user.id, user.id, questionFirst).map((block) => block.kind)
+    expect(kinds(false)).toEqual(['user', 'prompt', 'question'])
+    expect(kinds(true)).toEqual(['user', 'question', 'prompt'])
+  })
+
   it('is empty for an empty chat that is not running', () => {
     expect(chatBlocks([], false)).toEqual([])
   })

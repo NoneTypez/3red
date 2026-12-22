@@ -137,7 +137,13 @@ app.whenReady().then(async () => {
   const questions = createQuestions({ emit: (event) => runner.emit(event) })
   // The prompt card (6.2) also reports through the runner: `formatting` and `confirm` are statuses.
   const prompts = createPromptGate({
-    format: (raw, signal) => formatPrompt(raw, { root: app.getPath('userData'), signal }),
+    // byte-prompt's questions (6.3) use the agent's question card and go back to `formatting`.
+    format: (raw, signal) =>
+      formatPrompt(raw, {
+        root: app.getPath('userData'),
+        signal,
+        ask: (asked, askSignal) => questions.ask(asked, askSignal, 'formatting')
+      }),
     // The run reports itself through events; the confirm returns as soon as it starts.
     run: (text) => void runner.run(text),
     emit: (event) => runner.emit(event)
@@ -153,8 +159,9 @@ app.whenReady().then(async () => {
     {
       sendPrompt: controls.sendPrompt,
       stop: () => {
-        if (prompts.cancel()) return
+        // First: a question may belong to the formatting (6.3) as well as to the run.
         questions.cancel()
+        if (prompts.cancel()) return
         return runner.stop()
       },
       newConversation: controls.newConversation,

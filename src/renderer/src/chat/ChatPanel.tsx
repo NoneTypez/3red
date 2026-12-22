@@ -157,7 +157,8 @@ export function ChatView({
     lines,
     status === 'running' || formatting,
     question?.afterLine,
-    promptCard?.afterLine
+    promptCard?.afterLine,
+    question?.beforePrompt
   )
   const asking = status === 'waiting' && question !== null && !question.answered
   const asked = asking ? question.questions[question.index] : undefined

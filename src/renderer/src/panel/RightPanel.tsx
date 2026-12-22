@@ -41,11 +41,13 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
   const now = useNow(subagents.some((row) => row.status === 'running'))
   const meter = useLimitMeter(useStore(store, (state) => state.limit))
   const costUsd = useStore(store, (state) => state.runCostUsd)
+  // byte-prompt's question (6.3) comes before the run: the last run's time and cost are not this one's.
+  const beforeRun = status === 'waiting' && runStartedAt === null
   return (
     <PanelView
       t={t}
       status={status}
-      runMs={runMs}
+      runMs={beforeRun ? null : runMs}
       scene={scene}
       conversationId={conversationId}
       lines={lines}
@@ -54,7 +56,7 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       subagents={subagents}
       now={now}
       meter={meter}
-      costUsd={costUsd}
+      costUsd={beforeRun ? null : costUsd}
       onRenderRequest={window.threeRed.onRenderRequest}
     />
   )

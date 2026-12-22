@@ -681,7 +681,8 @@ describe('agent questions (5.4)', () => {
       answers: [],
       chosen: [],
       answered: false,
-      afterLine: null
+      afterLine: null,
+      beforePrompt: true
     })
   })
 
@@ -931,5 +932,37 @@ describe('prompt card (6.2)', () => {
     const store = carded()
     store.getState().apply({ type: 'status', status: 'idle' })
     expect(store.getState().promptCard).toBeNull()
+  })
+  it("waits on byte-prompt's question without starting a run, and shows it above the card (6.3)", () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'status', status: 'formatting' })
+    apply(chat([asked]))
+    const question = {
+      question: 'What kind of chest?',
+      header: 'Chest',
+      options: [
+        { label: 'Wooden', description: 'Planks' },
+        { label: 'Metal', description: 'Plates' }
+      ]
+    }
+    apply({ type: 'question', id: ID, questions: [question] })
+    apply({ type: 'status', status: 'waiting' })
+    expect(store.getState().runStartedAt).toBeNull()
+    expect(store.getState().question?.beforePrompt).toBe(true)
+    apply({ type: 'status', status: 'formatting' })
+    apply({ type: 'prompt', id: ID, prompt: '## Goal\nA chest', assumptions: '' })
+    apply({ type: 'status', status: 'confirm' })
+    const { runStartedAt, lastRunMs, lines } = store.getState()
+    expect({ runStartedAt, lastRunMs, kinds: lines.map((line) => line.kind) }).toEqual({
+      runStartedAt: null,
+      lastRunMs: null,
+      kinds: ['user']
+    })
+    // The agent's own question after the confirm goes below the card, as in 5.4.
+    apply({ type: 'status', status: 'running' })
+    apply({ type: 'question', id: ID, questions: [question] })
+    expect(store.getState().question?.beforePrompt).toBe(false)
+    expect(store.getState().runStartedAt).not.toBeNull()
   })
 })

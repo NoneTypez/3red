@@ -120,6 +120,8 @@ export interface QuestionState {
   answered: boolean
   /** The last line before the question (null in an empty chat): the chat shows the card after it. */
   afterLine: number | null
+  /** Asked before the prompt card came: a byte-prompt question (6.3), shown above that card. */
+  beforePrompt: boolean
 }
 
 /** Sends the answers of question `id` to main. */
@@ -382,7 +384,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         switch (event.type) {
           case 'status':
             if (inRun(event.status)) {
-              if (get().runStartedAt === null) {
+              // byte-prompt's question (6.3) waits while the request is formatted: no run yet.
+              if (get().runStartedAt === null && get().status !== 'formatting') {
                 set({
                   runStartedAt: now(),
                   runFirstLineId: nextId,
@@ -566,7 +569,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                 answers: [],
                 chosen: [],
                 answered: false,
-                afterLine: get().lines.at(-1)?.id ?? null
+                afterLine: get().lines.at(-1)?.id ?? null,
+                beforePrompt: get().promptCard === null
               }
             })
             return

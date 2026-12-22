@@ -20,21 +20,25 @@ export type ChatBlock =
  * Groups feed lines into chat blocks; while `running`, the last agent turn shows it is working.
  * `questionAfter` places the agent's question after that line (null: before every line, undefined:
  * no question), `promptAfter` the prompt card the same way; text after a card starts a new agent turn.
+ * `questionFirst`: the question came before the prompt card.
  */
 export function chatBlocks(
   lines: readonly FeedLine[],
   running: boolean,
   questionAfter?: number | null,
-  promptAfter?: number | null
+  promptAfter?: number | null,
+  questionFirst = false
 ): ChatBlock[] {
   const blocks: ChatBlock[] = []
-  // The cards still to place, in the order they came (the prompt card is before any question).
-  const cards = (
-    [
-      ['prompt', promptAfter],
-      ['question', questionAfter]
-    ] as const
-  ).filter(([, after]) => after !== undefined)
+  // The cards still to place, in the order they came: the prompt card is before the agent's
+  // question, after byte-prompt's (`questionFirst`, 6.3).
+  const order = [
+    ['prompt', promptAfter],
+    ['question', questionAfter]
+  ] as const
+  const cards = (questionFirst ? [order[1], order[0]] : [...order]).filter(
+    ([, after]) => after !== undefined
+  )
   const place = (before: number) => {
     while (cards.length > 0 && (cards[0][1] ?? -Infinity) < before) {
       const [kind] = cards.shift() as (typeof cards)[number]

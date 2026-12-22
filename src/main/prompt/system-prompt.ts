@@ -11,6 +11,8 @@ The executor of the prompt is the 3red scene agent. It builds low-poly game asse
 scene and has only these tools: ${SCENE_TOOL_NAMES.join(', ')}. It has no files, repository, shell
 or network, so the prompt has no rules block, branches, pull requests or file paths.
 
+To ask the owner, call AskUserQuestion as the skill says: the answers come back as its result.
+
 You have no file access: the skill's references cannot be opened. Its prompt template follows.
 
 ${template}`
