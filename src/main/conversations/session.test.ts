@@ -168,6 +168,21 @@ describe('conversation session', () => {
     expect(session.current().scene).toEqual(cube)
   })
 
+  it('stores the prompt the agent ran with on the request and keeps it after a restart (6.4)', async () => {
+    const { session } = setup()
+    await session.start()
+    session.addMessage('user', 'chest')
+    session.setPrompt('## Goal\nA chest')
+    session.addMessage('assistant', 'Done.')
+    // Only a request carries a prompt.
+    session.setPrompt('## Goal\nIgnored')
+    await session.idle()
+    expect((await store.load(IDS[0])).messages).toEqual([
+      { role: 'user', text: 'chest', at: '2026-12-19T20:00:02.000Z', prompt: '## Goal\nA chest' },
+      { role: 'assistant', text: 'Done.', at: '2026-12-19T20:00:03.000Z' }
+    ])
+  })
+
   it('does not save an empty chat', async () => {
     const { session } = setup()
     await session.start()

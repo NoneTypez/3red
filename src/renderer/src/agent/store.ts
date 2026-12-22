@@ -40,7 +40,10 @@ function feedOf(
   return [
     ...messages.map((message, index) => ({
       place: index,
-      line: { kind: message.role === 'user' ? 'user' : 'text', text: message.text } as const
+      line:
+        message.role === 'user'
+          ? ({ kind: 'user', text: message.text, prompt: message.prompt } as const)
+          : ({ kind: 'text', text: message.text } as const)
     })),
     ...log.map((entry) => ({
       place: Math.min(entry.after, messages.length) - 0.5,
@@ -78,6 +81,8 @@ export interface FeedLine {
   toolUseId?: string
   /** `tool`: the render_view angle (4.6). */
   angle?: ViewAngle
+  /** `user`, restored from the conversation: the confirmed prompt the agent ran with (6.4). */
+  prompt?: string
   /** `tool`: the render_view snapshot as a data URL, once it arrived (4.6). */
   snapshot?: string
   /** `tool`: the Agent call whose subagent made this call (5.3). */

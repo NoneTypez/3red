@@ -222,6 +222,20 @@ describe('prompt card in the chat (6.2)', () => {
     expect(html).not.toContain(en.chat.preparing)
   })
 
+  it("shows a past request's prompt as a dimmed card between the request and the reply (6.4)", () => {
+    const html = panel({
+      lines: [
+        { ...user, prompt: '## Goal\nA stored chest' },
+        { id: 2, kind: 'text', text: 'Built.' }
+      ]
+    })
+    expect(html).toContain('A stored chest')
+    expect(html).toContain('opacity-60')
+    expect(html).not.toContain(`${en.prompt.confirm}`)
+    expect(html.indexOf('Make a chest')).toBeLessThan(html.indexOf('data-prompt-card'))
+    expect(html.indexOf('data-prompt-card')).toBeLessThan(html.indexOf('Built.'))
+  })
+
   it('keeps a confirmed card above the run that follows it', () => {
     const html = panel({
       status: 'running',

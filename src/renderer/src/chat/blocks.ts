@@ -15,6 +15,8 @@ export type ChatBlock =
   | { kind: 'limit'; key: string; resetsAt: number }
   /** Where the agent's question card (5.4) or the prompt card (6.2) goes. */
   | { kind: 'question' | 'prompt'; key: string }
+  /** A request's confirmed prompt, restored from the conversation (6.4). */
+  | { kind: 'ranPrompt'; key: string; prompt: string }
 
 /**
  * Groups feed lines into chat blocks; while `running`, the last agent turn shows it is working.
@@ -52,6 +54,8 @@ export function chatBlocks(
     switch (line.kind) {
       case 'user':
         blocks.push({ kind: 'user', key, text: line.text })
+        if (line.prompt !== undefined)
+          blocks.push({ kind: 'ranPrompt', key: `${key}-prompt`, prompt: line.prompt })
         break
       case 'text':
         if (last?.kind === 'agent') last.texts.push({ key, text: line.text })
