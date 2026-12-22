@@ -145,7 +145,10 @@ app.whenReady().then(async () => {
         ask: (asked, askSignal) => questions.ask(asked, askSignal, 'formatting')
       }),
     // The run reports itself through events; the confirm returns as soon as it starts.
-    run: (text) => void runner.run(text),
+    run: (text) => {
+      controls.promptConfirmed(text)
+      void runner.run(text)
+    },
     emit: (event) => runner.emit(event)
   })
   const controls = createConversationControls({

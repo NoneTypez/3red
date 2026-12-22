@@ -81,6 +81,11 @@ export function createConversationControls(deps: {
       runConversationId = session.current().id
       deps.run(text)
     },
+    /** The prompt confirmed for the request: stored with it, in the chat the request was sent in (6.4). */
+    promptConfirmed(prompt: string): void {
+      if (runConversationId !== null && session.current().id === runConversationId)
+        session.setPrompt(prompt)
+    },
     /** Stores an agent event in the conversation its run started in, and nowhere else. */
     record(event: AgentEvent): void {
       if (runConversationId !== null && session.current().id === runConversationId) {

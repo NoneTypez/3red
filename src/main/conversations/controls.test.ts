@@ -15,6 +15,7 @@ function fakeSession() {
     open: vi.fn(async () => {}),
     addMessage: vi.fn(),
     setScene: vi.fn(),
+    setPrompt: vi.fn(),
     log: vi.fn(() => []),
     addLog: vi.fn(),
     idle: vi.fn(async () => {})
@@ -128,6 +129,18 @@ describe('conversation controls recording run events', () => {
     controls.record({ type: 'scene', scene: emptyScene })
     expect(session.addMessage).toHaveBeenCalledTimes(1)
     expect(session.setScene).not.toHaveBeenCalled()
+  })
+
+  it('stores the confirmed prompt with the request, only in the chat it was sent in (6.4)', () => {
+    const { session, controls } = setup()
+    controls.promptConfirmed('## Goal\nA cube')
+    expect(session.setPrompt).not.toHaveBeenCalled()
+    controls.sendPrompt('add a cube')
+    controls.promptConfirmed('## Goal\nA cube')
+    expect(session.setPrompt).toHaveBeenCalledWith('## Goal\nA cube')
+    session.current.mockReturnValue({ id: OTHER } as ReturnType<ConversationSession['current']>)
+    controls.promptConfirmed('## Goal\nA sphere')
+    expect(session.setPrompt).toHaveBeenCalledOnce()
   })
 
   it('stores nothing before any run started', () => {

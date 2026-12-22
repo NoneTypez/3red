@@ -288,6 +288,23 @@ describe('agent store', () => {
     expect(new Set(state.lines.map((line) => line.id)).size).toBe(2)
   })
 
+  it("keeps a request's confirmed prompt on its line (6.4)", () => {
+    const store = createAgentStore()
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [
+        { role: 'user', text: 'cube', at: '2026-12-19T20:00:00.000Z', prompt: '## Goal\nA cube' },
+        { role: 'user', text: 'old request', at: '2026-12-19T20:00:01.000Z' }
+      ],
+      log: []
+    })
+    expect(store.getState().lines.map(({ kind, prompt }) => [kind, prompt])).toEqual([
+      ['user', '## Goal\nA cube'],
+      ['user', undefined]
+    ])
+  })
+
   it.each(['done', 'stopped', 'error'] as const)(
     'resets a finished run status (%s) to idle when another conversation opens',
     (status) => {

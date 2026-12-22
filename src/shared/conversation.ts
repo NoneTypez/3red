@@ -19,7 +19,9 @@ export const conversationMessageSchema = z.strictObject({
   role: z.enum(['user', 'assistant']),
   text: z.string(),
   /** ISO 8601, UTC */
-  at: timestamp
+  at: timestamp,
+  /** On the owner's request: the confirmed prompt the agent ran with, after any edits (6.4). */
+  prompt: z.string().optional()
 })
 
 export const conversationSchema = z.strictObject({

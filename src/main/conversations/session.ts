@@ -58,6 +58,8 @@ export interface ConversationSession {
   open(id: string): Promise<void>
   addMessage(role: ConversationMessage['role'], text: string): void
   setScene(scene: SceneDocument): void
+  /** Stores the prompt the agent ran with on the last message, the owner's request (6.4). */
+  setPrompt(prompt: string): void
   /** The open conversation's action log (4.9); already set when onConversation fires. */
   log(): readonly LogEntry[]
   /** Appends to the action log, after the messages so far; the file write queues behind saves. */
@@ -165,6 +167,13 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
 
     setScene(scene) {
       current = { ...current, scene }
+      save()
+    },
+
+    setPrompt(prompt) {
+      const last = current.messages.at(-1)
+      if (last?.role !== 'user') return
+      current = { ...current, messages: [...current.messages.slice(0, -1), { ...last, prompt }] }
       save()
     },
 

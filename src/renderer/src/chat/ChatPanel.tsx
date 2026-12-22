@@ -21,7 +21,7 @@ import { recheckDelay, resetClockOf } from '../panel/limit'
 import { AlertIcon, ClockIcon, Icon } from '../ui/Icon'
 import { type ChatBlock, chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
-import { PromptCard } from './PromptCard'
+import { PromptCard, PromptCardView } from './PromptCard'
 import { QuestionCard } from './QuestionCard'
 
 /**
@@ -351,6 +351,21 @@ export function Block({
     case 'prompt':
       // ChatView draws the cards itself: they need the store's state and actions.
       return null
+    case 'ranPrompt':
+      // A past request's prompt (6.4): the confirmed card, without its assumptions.
+      return (
+        <AgentRow>
+          <PromptCardView
+            t={t}
+            prompt={block.prompt}
+            assumptions=""
+            confirmed
+            draft={null}
+            onDraft={() => {}}
+            onConfirm={() => {}}
+          />
+        </AgentRow>
+      )
     case 'user':
       // The owner's message: plain text, right-aligned bubble at most 75% wide.
       return (

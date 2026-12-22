@@ -46,6 +46,15 @@ describe('chatBlocks', () => {
     expect(kinds(true)).toEqual(['user', 'question', 'prompt'])
   })
 
+  it("puts a request's stored prompt right after it, and the reply in its own turn (6.4)", () => {
+    const blocks = chatBlocks(
+      [{ ...line('user', 'Chest'), prompt: '## Goal\nA chest' }, line('text', 'Built.')],
+      false
+    )
+    expect(blocks.map((block) => block.kind)).toEqual(['user', 'ranPrompt', 'agent'])
+    expect(blocks[1]).toMatchObject({ kind: 'ranPrompt', prompt: '## Goal\nA chest' })
+  })
+
   it('is empty for an empty chat that is not running', () => {
     expect(chatBlocks([], false)).toEqual([])
   })
