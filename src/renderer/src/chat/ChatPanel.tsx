@@ -34,7 +34,9 @@ const statusKeys = {
   done: 'status.done',
   error: 'status.error',
   stopped: 'status.stopped',
-  limit: 'status.limitReached'
+  limit: 'status.limitReached',
+  formatting: 'status.preparing',
+  confirm: 'status.confirm'
 } as const satisfies Record<AgentStatus, string>
 
 /**

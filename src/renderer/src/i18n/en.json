@@ -25,7 +25,10 @@
     "waitingHint": "Pick an answer above or type one. Enter sends it.",
     "stop": "Stop",
     "closedPlaceholder": "Input is closed until the limit resets",
-    "opensAt": "Opens at {{time}}"
+    "opensAt": "Opens at {{time}}",
+    "preparing": "Preparing the prompt",
+    "preparingHint": "Preparing the prompt. Stop cancels it.",
+    "confirmHint": "The agent starts after you confirm the prompt."
   },
   "status": {
     "ready": "Ready",
@@ -42,7 +45,9 @@
     "nearLimit": "{{percent}}% used, close to the limit",
     "resets": "resets {{time}}",
     "week": "Week: {{percent}}% used, resets {{time}}",
-    "cost": "≈ ${{cost}} est."
+    "cost": "≈ ${{cost}} est.",
+    "preparing": "Preparing prompt",
+    "confirm": "Waiting for your confirmation"
   },
   "scene": {
     "label": "3D scene",
@@ -115,5 +120,15 @@
   "language": {
     "label": "Language",
     "name": "English"
+  },
+  "prompt": {
+    "title": "Prompt for the agent",
+    "subtitle": "Check it before the run",
+    "confirm": "Confirm",
+    "edit": "Edit",
+    "runEdited": "Run with changes",
+    "cancelEdit": "Cancel",
+    "enterHint": "Enter confirms",
+    "cmdEnterHint": "Cmd+Enter runs"
   }
 }

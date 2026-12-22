@@ -28,12 +28,14 @@ export const IPC = {
   /** renderer → main (invoke): the snapshot, or why there is none */
   viewRendered: '3red:view:rendered',
   /** renderer → main (invoke): the owner's answer to the agent's question (5.4) */
-  answer: '3red:agent:answer'
+  answer: '3red:agent:answer',
+  /** renderer → main (invoke): run the agent with the prompt card's text, as shown or edited (6.2) */
+  confirmPrompt: '3red:prompt:confirm'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
 /** The longest prompt, and the longest typed answer to the agent's question (5.4). */
-const PROMPT_LENGTH = 20_000
+export const PROMPT_LENGTH = 20_000
 
 export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(PROMPT_LENGTH) })
 
@@ -95,6 +97,12 @@ export const answerSchema = z.strictObject({
   answers: z.array(z.string().trim().min(1).max(PROMPT_LENGTH)).min(1).max(4)
 })
 
+/** The prompt card's text the owner confirmed, as shown or edited (6.2). */
+export const confirmPromptSchema = z.strictObject({
+  id: z.uuid(),
+  text: z.string().trim().min(1).max(PROMPT_LENGTH)
+})
+
 const limitWindowSchema = z.strictObject({
   utilization: z.number().nonnegative(),
   resetsAt: z.number().optional()
@@ -103,7 +111,8 @@ export type LimitWindow = z.infer<typeof limitWindowSchema>
 
 /**
  * `waiting`: the agent waits for the owner's answer (sent from 5.4); `limit`: the run ended after the
- * subscription limit refused it.
+ * subscription limit refused it; `formatting`: byte-prompt formats the request and `confirm`: the
+ * prompt card waits for the owner, both before the agent run (6.2).
  */
 export const agentStatusSchema = z.enum([
   'idle',
@@ -112,12 +121,19 @@ export const agentStatusSchema = z.enum([
   'done',
   'stopped',
   'error',
-  'limit'
+  'limit',
+  'formatting',
+  'confirm'
 ])
 
 /** A run is in progress: the timer runs, Stop works, chats cannot switch. */
 export function inRun(status: AgentStatus): boolean {
   return status === 'running' || status === 'waiting'
+}
+
+/** A run or its prompt card is in progress: Stop works, chats cannot switch, Send waits (6.2). */
+export function busy(status: AgentStatus): boolean {
+  return inRun(status) || status === 'formatting' || status === 'confirm'
 }
 
 export const agentEventSchema = z.discriminatedUnion('type', [
@@ -185,6 +201,13 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   }),
   /** The agent asks the owner (5.4); the run waits until `IPC.answer` names this `id`. */
   z.strictObject({ type: z.literal('question'), id: z.uuid(), questions: questionsSchema }),
+  /** byte-prompt's prompt for the agent (6.2); the run starts when `IPC.confirmPrompt` names `id`. */
+  z.strictObject({
+    type: z.literal('prompt'),
+    id: z.uuid(),
+    prompt: z.string().min(1).max(PROMPT_LENGTH),
+    assumptions: z.string().max(PROMPT_LENGTH)
+  }),
   /** The whole scene after an agent tool changed it. */
   z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
   /**
@@ -220,6 +243,8 @@ export interface ThreeRedApi {
   openConversation(id: string): Promise<void>
   /** Answers the agent's question `id` (5.4). */
   answer(id: string, answers: string[]): Promise<void>
+  /** Runs the agent with the prompt card `id`'s text, as shown or edited (6.2). */
+  confirmPrompt(id: string, text: string): Promise<void>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
   /**
