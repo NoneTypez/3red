@@ -1,12 +1,27 @@
 import type { TFunction } from 'i18next'
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState
+} from 'react'
 import { useStore } from 'zustand'
-import { type AgentStatus, inRun } from '../../../shared/ipc'
-import type { AgentStore, FeedLine, QuestionState, SendAnswer } from '../agent/store'
+import { type AgentStatus, busy } from '../../../shared/ipc'
+import type {
+  AgentStore,
+  FeedLine,
+  PromptCardState,
+  QuestionState,
+  SendAnswer,
+  SendConfirm
+} from '../agent/store'
 import { recheckDelay, resetClockOf } from '../panel/limit'
 import { AlertIcon, ClockIcon, Icon } from '../ui/Icon'
 import { type ChatBlock, chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
+import { PromptCard } from './PromptCard'
 import { QuestionCard } from './QuestionCard'
 
 /**
@@ -48,18 +63,21 @@ export function ChatPanel({
   t,
   sendPrompt,
   stopRun,
-  sendAnswer
+  sendAnswer,
+  confirmPrompt
 }: {
   store: AgentStore
   t: TFunction
   sendPrompt: (text: string) => Promise<void>
   stopRun: () => Promise<void>
   sendAnswer: SendAnswer
+  confirmPrompt: SendConfirm
 }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
   const stopping = useStore(store, (state) => state.stopping)
   const question = useStore(store, (state) => state.question)
+  const promptCard = useStore(store, (state) => state.promptCard)
   const closedUntil = useStore(store, (state) => state.closedUntil)
   const opensAt = useOpensAt(closedUntil)
   return (
@@ -69,12 +87,14 @@ export function ChatPanel({
       lines={lines}
       stopping={stopping}
       question={question}
+      promptCard={promptCard}
       opensAt={opensAt}
       onSend={(text) => void store.getState().send(text, sendPrompt)}
       onStop={() => void store.getState().stop(stopRun)}
       onPick={(option) => store.getState().pick(option, sendAnswer)}
       onAnswerText={(text) => store.getState().answerText(text, sendAnswer)}
       onSubmitPicks={() => store.getState().submitPicks(sendAnswer)}
+      onConfirmPrompt={(text) => void store.getState().confirmPrompt(text, confirmPrompt)}
     />
   )
 }
@@ -100,12 +120,14 @@ export function ChatView({
   lines,
   stopping,
   question = null,
+  promptCard = null,
   opensAt,
   onSend,
   onStop,
   onPick = () => {},
   onAnswerText = () => {},
-  onSubmitPicks = () => {}
+  onSubmitPicks = () => {},
+  onConfirmPrompt = () => {}
 }: {
   t: TFunction
   status: AgentStatus
@@ -113,6 +135,8 @@ export function ChatView({
   stopping: boolean
   /** The agent's question (5.4); answered while the status is `waiting`. */
   question?: QuestionState | null
+  /** The formatted prompt of the last request (6.2); confirmed while the status is `confirm`. */
+  promptCard?: PromptCardState | null
   /** The limit refused the last run: input is closed until this time, in unix seconds (5.7). */
   opensAt?: number
   onSend: (text: string) => void
@@ -120,13 +144,21 @@ export function ChatView({
   onPick?: (option: number) => void
   onAnswerText?: (text: string) => void
   onSubmitPicks?: () => void
+  onConfirmPrompt?: (text: string) => void
 }) {
   const [draft, setDraft] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
 
-  const running = inRun(status)
-  // While the agent waits for an answer it is not working: no typing indicator (mockup B).
-  const blocks = chatBlocks(lines, status === 'running', question?.afterLine)
+  // A request being formatted or confirmed counts as a run: Stop cancels it (6.2).
+  const running = busy(status)
+  const formatting = status === 'formatting'
+  // While the agent waits for an answer or a confirm it is not working: no typing indicator.
+  const blocks = chatBlocks(
+    lines,
+    status === 'running' || formatting,
+    question?.afterLine,
+    promptCard?.afterLine
+  )
   const asking = status === 'waiting' && question !== null && !question.answered
   const asked = asking ? question.questions[question.index] : undefined
 
@@ -152,7 +184,7 @@ export function ChatView({
   useEffect(() => {
     const log = logRef.current
     if (log) log.scrollTop = log.scrollHeight
-  }, [lines, running, question])
+  }, [lines, running, question, promptCard])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -182,7 +214,17 @@ export function ChatView({
   )
   const hint = closed
     ? t('chat.opensAt', { time: resetClockOf(opensAt, Date.now()) })
-    : t(asking ? 'chat.waitingHint' : running ? 'chat.runningHint' : 'chat.enterHint')
+    : t(
+        asking
+          ? 'chat.waitingHint'
+          : formatting
+            ? 'chat.preparingHint'
+            : status === 'confirm'
+              ? 'chat.confirmHint'
+              : running
+                ? 'chat.runningHint'
+                : 'chat.enterHint'
+      )
   return (
     // Colours, type, radii and spacing are DESIGN.md tokens (styles/app.css).
     <div className="flex min-h-0 flex-1 flex-col text-body text-text">
@@ -209,8 +251,23 @@ export function ChatView({
                 waiting={status === 'waiting'}
                 onPick={onPick}
               />
+            ) : block.kind === 'prompt' && promptCard ? (
+              <AgentRow key={block.key}>
+                <PromptCard
+                  t={t}
+                  prompt={promptCard.prompt}
+                  assumptions={promptCard.assumptions}
+                  confirmed={promptCard.confirmed}
+                  onConfirm={onConfirmPrompt}
+                />
+              </AgentRow>
             ) : (
-              <Block key={block.key} block={block} t={t} />
+              <Block
+                key={block.key}
+                block={block}
+                t={t}
+                working={t(formatting ? 'chat.preparing' : 'chat.working')}
+              />
             )
           )
         )}
@@ -263,11 +320,35 @@ export function ChatView({
   )
 }
 
-/** One chat block as mockup B draws it. */
-export function Block({ block, t }: { block: ChatBlock; t: TFunction }) {
+/** The agent's avatar beside its turn (mockup B `.bot`). */
+function AgentRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      {/* Muted, not indigo: the avatar is not live (DESIGN.md Live Indigo Rule; owner, 3.6). */}
+      <div className="grid size-7 flex-none place-items-center rounded-row border border-hairline bg-surface-raised text-text-muted">
+        <Icon>
+          <path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2" />
+        </Icon>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** One chat block as mockup B draws it; `working` is the typing line's text. */
+export function Block({
+  block,
+  t,
+  working = t('chat.working')
+}: {
+  block: ChatBlock
+  t: TFunction
+  working?: string
+}) {
   switch (block.kind) {
     case 'question':
-      // ChatView draws the question card itself: it needs the store's question and actions.
+    case 'prompt':
+      // ChatView draws the cards itself: they need the store's state and actions.
       return null
     case 'user':
       // The owner's message: plain text, right-aligned bubble at most 75% wide.
@@ -281,13 +362,7 @@ export function Block({ block, t }: { block: ChatBlock; t: TFunction }) {
       )
     case 'agent':
       return (
-        <div className="flex gap-3">
-          {/* Muted, not indigo: the avatar is not live (DESIGN.md Live Indigo Rule; owner, 3.6). */}
-          <div className="grid size-7 flex-none place-items-center rounded-row border border-hairline bg-surface-raised text-text-muted">
-            <Icon>
-              <path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2" />
-            </Icon>
-          </div>
+        <AgentRow>
           <div className="flex min-w-0 flex-col gap-row-gap">
             {block.texts.map((item) => (
               <div key={item.key} data-kind="text">
@@ -298,11 +373,11 @@ export function Block({ block, t }: { block: ChatBlock; t: TFunction }) {
               <div className="flex items-center gap-sm text-body-small text-text-muted">
                 {/* The typing dot is live: indigo by the Live Indigo Rule. */}
                 <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-indigo" />
-                {t('chat.working')}
+                {working}
               </div>
             )}
           </div>
-        </div>
+        </AgentRow>
       )
     case 'stopped':
       return (

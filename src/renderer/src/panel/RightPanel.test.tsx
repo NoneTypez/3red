@@ -63,6 +63,19 @@ describe('right panel', () => {
     expect(html.includes('bg-amber-card')).toBe(status === 'waiting')
   })
 
+  it.each([
+    ['formatting', en.status.preparing, 'bg-surface'],
+    ['confirm', en.status.confirm, 'bg-amber-card']
+  ] as const)('shows the %s pill with no run yet, even after a run (6.2)', (status, text, tint) => {
+    const html = card(panel({ status, runMs: 69_000, costUsd: 0.12 }), 'status')
+    expect(html).toContain(`data-status="${status}"`)
+    expect(html).toContain(text)
+    expect(html).toContain(tint)
+    expect(html).toContain(en.status.noRun)
+    expect(html).not.toContain('1:09')
+    expect(html).not.toContain('0.12')
+  })
+
   it('draws the Done check at 12 px, as in the mockup', () => {
     const svg =
       card(panel({ status: 'done', runMs: 1_000 }), 'status').match(/<svg[^>]*>/)?.[0] ?? ''

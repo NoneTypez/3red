@@ -282,6 +282,8 @@ function StatusCard({
       : status === 'waiting' || status === 'confirm'
         ? 'border-amber/55 bg-amber-card'
         : 'border-hairline bg-surface'
+  // The new request has not run yet: the last run's time and cost belong to the request before.
+  const preparing = status === 'formatting' || status === 'confirm'
   return (
     <div
       data-card="status"
@@ -295,14 +297,14 @@ function StatusCard({
         {t(pillTexts[status])}
       </span>
       <span aria-hidden="true" className="h-5 w-px bg-hairline" />
-      {runMs === null ? (
+      {runMs === null || preparing ? (
         <span className="text-text-muted">{t('status.noRun')}</span>
       ) : (
         <span>
           <span className="text-text-muted">{t('status.runTime')}</span> {formatRunTime(runMs)}
         </span>
       )}
-      {costUsd !== null && (
+      {costUsd !== null && !preparing && (
         <span className="text-text-muted">{t('status.cost', { cost: costUsd.toFixed(2) })}</span>
       )}
       {meter && <LimitRow t={t} meter={meter} />}

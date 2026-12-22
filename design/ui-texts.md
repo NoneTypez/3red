@@ -88,5 +88,18 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `subagents.summary_*` | Count above the subagent list, `{{count}}` running and `{{queued}}` queued | subagents | 272 |
 | `subagents.queued` | Status of a queued subagent | subagents | 292 |
 | `subagents.startsAfter` | Step column of a queued subagent | subagents | 292 |
+| `chat.preparing` | Typing line beside the agent's avatar while byte-prompt formats the request (6.2) | formatting | 209 |
+| `chat.preparingHint` | Hint under the composer (6.2) | formatting | 254 |
+| `chat.confirmHint` | Hint under the composer (6.2) | prompt, prompt-edit | 255 |
+| `status.preparing` | Status pill (6.2) | formatting | 277 |
+| `status.confirm` | Status pill, amber card (6.2) | prompt, prompt-edit | 281 |
+| `prompt.title` | Header of the prompt card (6.2) | prompt, prompt-edit | 211 |
+| `prompt.subtitle` | Right of the card header (6.2) | prompt, prompt-edit | 211 |
+| `prompt.confirm` | Card button: run the prompt as shown (6.2) | prompt | 233 |
+| `prompt.edit` | Card button: edit the prompt text (6.2) | prompt | 234 |
+| `prompt.runEdited` | Card button: run the edited text (6.2) | prompt-edit | 235 |
+| `prompt.cancelEdit` | Card button: leave the editor (6.2) | prompt-edit | 236 |
+| `prompt.enterHint` | Card hint (6.2) | prompt | 237 |
+| `prompt.cmdEnterHint` | Card hint in the editor (6.2) | prompt-edit | 237 |
 
 New scene tools get a `feed.tools.*` key with the owner's approval when they are added (stage 4).

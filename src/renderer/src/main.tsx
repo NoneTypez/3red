@@ -63,6 +63,7 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
           sendPrompt={(text) => window.threeRed.sendPrompt(text)}
           stopRun={async () => window.threeRed.stop()}
           sendAnswer={(id, answers) => window.threeRed.answer(id, answers)}
+          confirmPrompt={(id, text) => window.threeRed.confirmPrompt(id, text)}
         />
       }
       panel={<RightPanel store={store} t={t} />}
