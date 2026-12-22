@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
+import {
+  exportPathOverride,
+  shouldOpenDevTools,
+  shouldShowWindow,
+  userDataOverride
+} from './dev-flags'
 
 describe('shouldOpenDevTools', () => {
   it('opens DevTools in development when the flag is "true"', () => {
@@ -41,5 +46,13 @@ describe('userDataOverride', () => {
 
   it('is ignored in the packaged app', () => {
     expect(userDataOverride({ isPackaged: true, dir: '/tmp/3red-e2e' })).toBeUndefined()
+  })
+})
+
+describe('exportPathOverride (7.1)', () => {
+  it('uses THREERED_EXPORT_PATH only outside the packaged app', () => {
+    expect(exportPathOverride({ isPackaged: false, path: '/tmp/a.glb' })).toBe('/tmp/a.glb')
+    expect(exportPathOverride({ isPackaged: true, path: '/tmp/a.glb' })).toBeUndefined()
+    expect(exportPathOverride({ isPackaged: false, path: '' })).toBeUndefined()
   })
 })

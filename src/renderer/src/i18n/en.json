@@ -53,7 +53,10 @@
     "label": "3D scene",
     "title_one": "Scene · {{count}} object",
     "title_other": "Scene · {{count}} objects",
-    "empty": "The scene is empty. Objects appear here as the agent adds them."
+    "empty": "The scene is empty. Objects appear here as the agent adds them.",
+    "export": "Export GLB",
+    "exported": "Saved {{name}}",
+    "exportFailed": "Could not save the file"
   },
   "feed": {
     "tab": "Feed",

@@ -4,6 +4,7 @@ import {
   type AgentEvent,
   type AgentStatus,
   agentEventSchema,
+  exportGlbSchema,
   IPC,
   openConversationSchema,
   promptSchema,
@@ -22,6 +23,8 @@ export interface AgentControls {
   answer(payload: unknown): void
   /** The prompt card's confirm (6.2), checked by the prompt gate. */
   confirmPrompt(payload: unknown): void
+  /** Saves the scene's GLB bytes where the owner picks (7.1): the file's name, or null when cancelled. */
+  exportGlb(bytes: Uint8Array): Promise<string | null>
 }
 
 /** The parts of an Electron WebFrameMain the sender check reads. */
@@ -93,6 +96,11 @@ export function registerAgentIpc(
   ipcMain.handle(IPC.confirmPrompt, async (event, payload: unknown) => {
     checkSender(event)
     agent.confirmPrompt(payload)
+  })
+  ipcMain.handle(IPC.exportGlb, async (event, payload: unknown) => {
+    checkSender(event)
+    const { bytes } = exportGlbSchema.parse(payload)
+    return agent.exportGlb(bytes)
   })
   ipcMain.handle(IPC.viewRendered, async (event, payload: unknown) => {
     checkSender(event)

@@ -28,3 +28,14 @@ export function userDataOverride(options: {
 }): string | undefined {
   return !options.isPackaged && options.dir ? options.dir : undefined
 }
+
+/**
+ * A file to save exports to without the save dialog (7.1). End-to-end tests set
+ * `THREERED_EXPORT_PATH` because they cannot click a native dialog; the packaged app ignores it.
+ */
+export function exportPathOverride(options: {
+  isPackaged: boolean
+  path: string | undefined
+}): string | undefined {
+  return !options.isPackaged && options.path ? options.path : undefined
+}

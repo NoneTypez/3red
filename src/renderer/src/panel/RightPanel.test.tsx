@@ -403,3 +403,36 @@ describe('limit meter in the status card (5.5)', () => {
     expect(status({ status: 'done', runMs: 1_000, costUsd: null })).not.toContain('$')
   })
 })
+
+describe('Export GLB button (7.1)', () => {
+  const exportButton = (html: string) =>
+    card(html, 'scene').match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*Export GLB<\/button>/)?.[0]
+  const onExport = async () => 'scene.glb'
+
+  it('is disabled while the scene has no shapes, groups included', () => {
+    expect(exportButton(panel({ onExport }))).toContain('disabled=""')
+    const groupOnly: SceneDocument = {
+      objects: [
+        {
+          id: 'g',
+          name: 'g',
+          kind: 'group',
+          position: [0, 0, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1]
+        }
+      ]
+    }
+    expect(exportButton(panel({ onExport, scene: groupOnly }))).toContain('disabled=""')
+  })
+
+  it('is enabled with a shape, also while the agent runs', () => {
+    const scene: SceneDocument = { objects: [box('a')] }
+    expect(exportButton(panel({ onExport, scene }))).not.toContain('disabled=""')
+    expect(exportButton(panel({ onExport, scene, status: 'running' }))).not.toContain('disabled=""')
+  })
+
+  it('is absent without an export handler', () => {
+    expect(exportButton(panel({ scene: { objects: [box('a')] } }))).toBeUndefined()
+  })
+})
