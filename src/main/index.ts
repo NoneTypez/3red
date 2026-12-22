@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { type AgentEvent, busy } from '../shared/ipc'
 import { agentOptions } from './agent/options'
 import { createQuestions } from './agent/questions'
@@ -12,7 +12,13 @@ import { streamingRun } from './agent/stream'
 import { createConversationControls } from './conversations/controls'
 import { createConversationSession } from './conversations/session'
 import { createConversationStore } from './conversations/store'
-import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-flags'
+import {
+  exportPathOverride,
+  shouldOpenDevTools,
+  shouldShowWindow,
+  userDataOverride
+} from './dev-flags'
+import { saveGlb } from './export'
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
@@ -170,7 +176,24 @@ app.whenReady().then(async () => {
       newConversation: controls.newConversation,
       openConversation: controls.openConversation,
       answer: questions.answer,
-      confirmPrompt: prompts.confirm
+      confirmPrompt: prompts.confirm,
+      exportGlb: (bytes) =>
+        saveGlb(bytes, session.current().title, async (defaultName) => {
+          const override = exportPathOverride({
+            isPackaged: app.isPackaged,
+            path: process.env.THREERED_EXPORT_PATH
+          })
+          if (override) return override
+          const options = {
+            defaultPath: defaultName,
+            filters: [{ name: 'glTF', extensions: ['glb'] }]
+          }
+          const window = BrowserWindow.getFocusedWindow()
+          const result = await (window
+            ? dialog.showSaveDialog(window, options)
+            : dialog.showSaveDialog(options))
+          return result.canceled ? undefined : result.filePath
+        })
     },
     appUrl,
     views.reply

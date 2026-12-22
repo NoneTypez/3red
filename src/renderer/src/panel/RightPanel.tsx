@@ -6,6 +6,7 @@ import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
 import type { AgentStore, FeedLine, SubagentRow } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
+import { exportGlb } from '../scene/export'
 import { SceneView } from '../scene/SceneView'
 import {
   AlertIcon,
@@ -14,6 +15,7 @@ import {
   CheckIcon,
   ClockIcon,
   CloseIcon,
+  DownloadIcon,
   MoveIcon,
   PaintIcon,
   SquareIcon
@@ -58,7 +60,67 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       meter={meter}
       costUsd={beforeRun ? null : costUsd}
       onRenderRequest={window.threeRed.onRenderRequest}
+      onExport={async (doc) => window.threeRed.exportGlb(await exportGlb(doc))}
     />
+  )
+}
+
+/** How long the saved / failed note stays next to the export button (7.1, owner: 3 s). */
+const EXPORT_NOTE_MS = 3000
+
+/**
+ * The 3D card's Export GLB button (7.1): saves what is on screen, also during a run; a note says
+ * where it went, or that it failed, for 3 s. One export at a time.
+ */
+function ExportButton({
+  t,
+  scene,
+  disabled,
+  onExport
+}: {
+  t: TFunction
+  scene: SceneDocument
+  disabled: boolean
+  onExport: (scene: SceneDocument) => Promise<string | null>
+}) {
+  const [exporting, setExporting] = useState(false)
+  const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null)
+  useEffect(() => {
+    if (note === null) return
+    const timer = setTimeout(() => setNote(null), EXPORT_NOTE_MS)
+    return () => clearTimeout(timer)
+  }, [note])
+  const run = async () => {
+    setExporting(true)
+    setNote(null)
+    try {
+      const name = await onExport(scene)
+      if (name !== null) setNote({ text: t('scene.exported', { name }), failed: false })
+    } catch (error) {
+      console.error('3red: export failed', error)
+      setNote({ text: t('scene.exportFailed'), failed: true })
+    } finally {
+      setExporting(false)
+    }
+  }
+  return (
+    <div className="absolute top-2 right-2 flex items-center gap-sm">
+      <span
+        role="status"
+        className={`text-label font-normal ${note?.failed ? 'text-red-text' : 'text-text-muted'}`}
+      >
+        {note?.text}
+      </span>
+      <button
+        type="button"
+        disabled={disabled || exporting}
+        onClick={() => void run()}
+        className="flex h-7 items-center gap-1.5 rounded-control border border-hairline bg-surface/80 px-2.5 text-label font-medium text-text transition-colors duration-150 ease-[ease-out] enabled:cursor-pointer enabled:hover:bg-surface-raised disabled:cursor-not-allowed disabled:text-text-muted motion-reduce:transition-none"
+      >
+        <DownloadIcon />
+        {t('scene.export')}
+      </button>
+    </div>
   )
 }
 
@@ -123,6 +185,8 @@ export interface PanelViewProps {
   costUsd?: number | null
   /** Answers main's snapshot requests with the 3D view (render_view, 4.6). */
   onRenderRequest?: ThreeRedApi['onRenderRequest']
+  /** Saves the scene as GLB (7.1): the saved file's name, or null when the owner cancelled. */
+  onExport?: (scene: SceneDocument) => Promise<string | null>
 }
 
 /** The panel as a pure view of its props. */
@@ -140,7 +204,8 @@ export function PanelView({
   feedTab = 'feed',
   meter = null,
   costUsd = null,
-  onRenderRequest
+  onRenderRequest,
+  onExport
 }: PanelViewProps) {
   const rows = useMemo(
     () => feedRows(lines, runFirstLineId, doneFirstLineId),
@@ -198,6 +263,9 @@ export function PanelView({
         <span className="pointer-events-none absolute top-3 left-3.5 text-label font-normal text-text-muted tabular-nums">
           {t('scene.title', { count })}
         </span>
+        {onExport && (
+          <ExportButton t={t} scene={scene} disabled={count === 0} onExport={onExport} />
+        )}
         {count === 0 && (
           <p className="pointer-events-none absolute inset-x-0 top-[43%] text-center text-body-small text-text-muted">
             {t('scene.empty')}

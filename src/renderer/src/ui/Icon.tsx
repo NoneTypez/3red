@@ -100,3 +100,11 @@ export function ClockIcon({ className }: { className?: string }) {
     </Icon>
   )
 }
+
+export function DownloadIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M8 2.5v7.5M5 7l3 3 3-3M3 11.5v1.5h10v-1.5" />
+    </Icon>
+  )
+}

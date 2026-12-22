@@ -34,7 +34,8 @@ function setup(senderFrame: unknown = appFrame) {
     newConversation: vi.fn(),
     openConversation: vi.fn(),
     answer: vi.fn(),
-    confirmPrompt: vi.fn()
+    confirmPrompt: vi.fn(),
+    exportGlb: vi.fn(async () => 'Chest.glb')
   }
   const onViewRendered = vi.fn()
   registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
@@ -139,6 +140,26 @@ describe('registerAgentIpc confirmPrompt (6.2)', () => {
     const { agent, call } = setup({ url: 'https://example.com/', parent: null })
     await expect(call(IPC.confirmPrompt, { id: 'x', text: 'y' })).rejects.toThrow(/sender/)
     expect(agent.confirmPrompt).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerAgentIpc exportGlb (7.1)', () => {
+  const glb = new TextEncoder().encode('glTF\u0002\u0000\u0000\u0000')
+
+  it('hands GLB bytes from the app page to main and returns the saved name', async () => {
+    const { agent, call } = setup()
+    await expect(call(IPC.exportGlb, { bytes: glb })).resolves.toBe('Chest.glb')
+    expect(agent.exportGlb).toHaveBeenCalledWith(glb)
+  })
+
+  it('rejects bytes that are not GLB, and bytes from another page', async () => {
+    const { agent, call } = setup()
+    await expect(call(IPC.exportGlb, { bytes: new Uint8Array([1, 2, 3, 4]) })).rejects.toThrow()
+    await expect(call(IPC.exportGlb, { bytes: 'glTF' })).rejects.toThrow()
+    const other = setup({ url: 'https://example.com/', parent: null })
+    await expect(other.call(IPC.exportGlb, { bytes: glb })).rejects.toThrow(/sender/)
+    expect(agent.exportGlb).not.toHaveBeenCalled()
+    expect(other.agent.exportGlb).not.toHaveBeenCalled()
   })
 })
 

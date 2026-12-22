@@ -168,4 +168,41 @@ describe('exportGlb', () => {
     expect(report.issues.numErrors).toBe(0)
     expect(glbJson(bytes).nodes.map((n: { name: string }) => n.name)).toEqual(['Tower'])
   })
+  it('gives a flat-shaded mesh one normal per face, a smooth one shared normals (7.1)', async () => {
+    const sphere = (flatShading: boolean) => ({
+      id: 's',
+      name: 'Ball',
+      geometry: { kind: 'sphere' as const, radius: 0.5, segments: 12 },
+      position: [0, 0.5, 0] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+      scale: [1, 1, 1] as [number, number, number],
+      color: '#8a9a5b',
+      flatShading
+    })
+    const flat = await exportGlb({ objects: [sphere(true)] })
+    expect((await validateBytes(flat)).issues.numErrors).toBe(0)
+    const normals = firstNormals(flat)
+    expect(normals.indexed).toBe(false)
+    // The first triangle's three vertices share its face normal.
+    expect(normals.values.slice(3, 6)).toEqual(normals.values.slice(0, 3))
+    expect(normals.values.slice(6, 9)).toEqual(normals.values.slice(0, 3))
+
+    expect(firstNormals(await exportGlb({ objects: [sphere(false)] })).indexed).toBe(true)
+  })
 })
+
+/** Whether the first mesh is indexed, and the first nine numbers of its NORMAL accessor. */
+function firstNormals(bytes: Uint8Array): { indexed: boolean; values: number[] } {
+  const json = glbJson(bytes)
+  const primitive = json.meshes[0].primitives[0]
+  const accessor = json.accessors[primitive.attributes.NORMAL]
+  const view = json.bufferViews[accessor.bufferView]
+  // The BIN chunk follows the JSON chunk: its 8-byte header, then the data.
+  const jsonLength = new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true)
+  const start =
+    bytes.byteOffset + 20 + jsonLength + 8 + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0)
+  return {
+    indexed: primitive.indices !== undefined,
+    values: Array.from(new Float32Array(bytes.buffer.slice(start, start + 36)))
+  }
+}

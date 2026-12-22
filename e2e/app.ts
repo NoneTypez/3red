@@ -15,14 +15,16 @@ export function removeUserData(dir: string): void {
 
 /**
  * Launches the built app with a hidden window (never shown, never takes focus) on the given
- * userData directory; pass the same directory twice to test what survives a restart.
+ * userData directory; pass the same directory twice to test what survives a restart. `env` adds
+ * variables such as `THREERED_EXPORT_PATH`.
  */
 export async function launchApp(
-  userData: string
+  userData: string,
+  env: Record<string, string> = {}
 ): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: ['.'],
-    env: { ...process.env, THREERED_HIDE_WINDOW: '1', THREERED_USER_DATA: userData }
+    env: { ...process.env, THREERED_HIDE_WINDOW: '1', THREERED_USER_DATA: userData, ...env }
   })
   try {
     // Well under the 30 s test timeout (two launches fit), so the catch below can still run.

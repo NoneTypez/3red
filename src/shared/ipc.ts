@@ -30,7 +30,9 @@ export const IPC = {
   /** renderer → main (invoke): the owner's answer to the agent's question (5.4) */
   answer: '3red:agent:answer',
   /** renderer → main (invoke): run the agent with the prompt card's text, as shown or edited (6.2) */
-  confirmPrompt: '3red:prompt:confirm'
+  confirmPrompt: '3red:prompt:confirm',
+  /** renderer → main (invoke): save the scene's GLB bytes where the owner picks (7.1) */
+  exportGlb: '3red:scene:export'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
@@ -40,6 +42,16 @@ export const PROMPT_LENGTH = 20_000
 export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(PROMPT_LENGTH) })
 
 export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
+
+/** GLB bytes to save (7.1): binary glTF starts with the magic `glTF`. */
+export const exportGlbSchema = z.strictObject({
+  bytes: z
+    .instanceof(Uint8Array)
+    .refine((bytes) => new TextDecoder().decode(bytes.subarray(0, 4)) === 'glTF', 'Not a GLB file')
+})
+
+/** Main's answer to an export: the saved file's name, or null when the owner cancelled. */
+export const exportGlbResultSchema = z.string().min(1).nullable()
 
 /** Longest SDK tool_use id a tool or snapshot event carries. */
 const TOOL_USE_ID_LENGTH = 200
@@ -245,6 +257,8 @@ export interface ThreeRedApi {
   answer(id: string, answers: string[]): Promise<void>
   /** Runs the agent with the prompt card `id`'s text, as shown or edited (6.2). */
   confirmPrompt(id: string, text: string): Promise<void>
+  /** Saves GLB bytes where the owner picks (7.1); the saved file's name, or null when cancelled. */
+  exportGlb(bytes: Uint8Array): Promise<string | null>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
   /**

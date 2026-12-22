@@ -7,7 +7,7 @@ type Listener = (event: unknown, payload: unknown) => void
 function fakeIpcRenderer() {
   const listeners = new Map<string, Set<Listener>>()
   const ipc = {
-    invoke: vi.fn(async () => undefined),
+    invoke: vi.fn(async (): Promise<unknown> => undefined),
     on: vi.fn((channel: string, listener: Listener) => {
       if (!listeners.has(channel)) listeners.set(channel, new Set())
       listeners.get(channel)?.add(listener)
@@ -84,6 +84,17 @@ describe('createThreeRedApi', () => {
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.confirmPrompt, { id, text: '## Goal' })
     ipc.invoke.mockClear()
     await expect(api.confirmPrompt(id, ' ')).rejects.toThrow()
+    expect(ipc.invoke).not.toHaveBeenCalled()
+  })
+
+  it('sends GLB bytes and returns the saved name; rejects other bytes without calling main (7.1)', async () => {
+    const { api, ipc } = setup()
+    const bytes = new TextEncoder().encode('glTF....')
+    ipc.invoke.mockResolvedValueOnce('Chest.glb')
+    await expect(api.exportGlb(bytes)).resolves.toBe('Chest.glb')
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.exportGlb, { bytes })
+    ipc.invoke.mockClear()
+    await expect(api.exportGlb(new Uint8Array(8))).rejects.toThrow()
     expect(ipc.invoke).not.toHaveBeenCalled()
   })
 

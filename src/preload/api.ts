@@ -3,6 +3,8 @@ import {
   agentEventSchema,
   answerSchema,
   confirmPromptSchema,
+  exportGlbResultSchema,
+  exportGlbSchema,
   IPC,
   openConversationSchema,
   promptSchema,
@@ -39,6 +41,11 @@ export function createThreeRedApi(
     },
     async confirmPrompt(id, text) {
       await ipc.invoke(IPC.confirmPrompt, confirmPromptSchema.parse({ id, text }))
+    },
+    async exportGlb(bytes) {
+      return exportGlbResultSchema.parse(
+        await ipc.invoke(IPC.exportGlb, exportGlbSchema.parse({ bytes }))
+      )
     },
     onAgentEvent(listener) {
       const handler = (_event: IpcRendererEvent, payload: unknown) => {
