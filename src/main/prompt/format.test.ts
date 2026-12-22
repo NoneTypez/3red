@@ -13,6 +13,18 @@ const context = {
   requestId: 'req_test'
 }
 
+const questions = [
+  {
+    question: 'What should the asset be?',
+    header: 'Asset',
+    options: [
+      { label: 'Chest', description: 'A wooden chest' },
+      { label: 'Barrel', description: 'A wooden barrel' }
+    ],
+    multiSelect: false
+  }
+]
+
 let root: string
 let skillDir: string
 
@@ -41,10 +53,10 @@ function fakeQuery(messages: unknown[], seen: { prompt?: string } = {}): PromptQ
 describe('promptOptions', () => {
   const options = promptOptions({ pluginDir: '/p', template: 'TEMPLATE TEXT', env: { A: '1' } })
 
-  it('allows only the byte-prompt skill', () => {
+  it('allows only the byte-prompt skill and questions to the owner', () => {
     expect(options).toMatchObject({
       env: { A: '1' },
-      tools: ['Skill'],
+      tools: ['Skill', 'AskUserQuestion'],
       skills: [PROMPT_SKILL],
       plugins: [{ type: 'local', path: '/p', skipMcpDiscovery: true }],
       settingSources: [],
@@ -58,6 +70,34 @@ describe('promptOptions', () => {
 
   it('denies every tool call that reaches canUseTool', async () => {
     expect(await options.canUseTool?.('Read', {}, context)).toMatchObject({ behavior: 'deny' })
+    expect(await options.canUseTool?.('AskUserQuestion', { questions }, context)).toMatchObject({
+      behavior: 'deny'
+    })
+  })
+
+  it("passes byte-prompt's questions to the owner and returns the answers (6.3)", async () => {
+    const asked: unknown[] = []
+    const withAsk = promptOptions({
+      pluginDir: '/p',
+      template: 'T',
+      env: {},
+      ask: async (q) => {
+        asked.push(q)
+        return ['Chest']
+      }
+    })
+    expect(await withAsk.canUseTool?.('AskUserQuestion', { questions }, context)).toEqual({
+      behavior: 'allow',
+      updatedInput: { questions, answers: { [questions[0].question]: 'Chest' } }
+    })
+    expect(asked).toEqual([questions])
+    // The agent's other tools stay out of the formatting run.
+    for (const tool of [SCENE_TOOL_NAMES[0], 'Agent', 'Read'])
+      expect(await withAsk.canUseTool?.(tool, { subagent_type: 'builder' }, context)).toMatchObject(
+        {
+          behavior: 'deny'
+        }
+      )
   })
 })
 

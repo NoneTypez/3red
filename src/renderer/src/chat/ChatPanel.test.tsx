@@ -137,6 +137,7 @@ describe('agent question card (5.4)', () => {
     chosen: [],
     answered: false,
     afterLine: null,
+    beforePrompt: false,
     ...extra
   })
 

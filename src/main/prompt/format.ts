@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { type Options, query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { agentEnv } from '../agent/options'
+import { type AskOwner, toolPolicy } from '../agent/permissions'
 import { extractPrompt, type Formatted } from './extract'
 import { promptSystemPrompt } from './system-prompt'
 
@@ -20,16 +21,20 @@ export type PromptQuery = (args: { prompt: string; options: Options }) => AsyncI
 export function promptOptions({
   pluginDir,
   template,
-  env
+  env,
+  ask
 }: {
   pluginDir: string
   template: string
   env: Record<string, string>
+  /** byte-prompt's questions to the owner (6.3); without it every tool call is denied. */
+  ask?: AskOwner
 }): Options {
+  const policy = ask && toolPolicy({ ask })
   return {
     env,
     systemPrompt: promptSystemPrompt(template),
-    tools: ['Skill'],
+    tools: ['Skill', 'AskUserQuestion'],
     // The SDK allows Skill without asking canUseTool, so this list is what limits the skills.
     skills: [PROMPT_SKILL],
     plugins: [{ type: 'local', path: pluginDir, skipMcpDiscovery: true }],
@@ -38,10 +43,10 @@ export function promptOptions({
     settingSources: [],
     settings: { autoMemoryEnabled: false },
     permissionMode: 'default',
-    canUseTool: async (toolName) => ({
-      behavior: 'deny',
-      message: `Tool ${toolName} is not allowed here.`
-    }),
+    canUseTool: async (toolName, input, options) =>
+      policy && toolName === 'AskUserQuestion'
+        ? policy(toolName, input, options)
+        : { behavior: 'deny', message: `Tool ${toolName} is not allowed here.` },
     persistSession: false
   }
 }
@@ -74,6 +79,7 @@ export async function formatPrompt(
     query?: PromptQuery
     env?: Record<string, string>
     signal?: AbortSignal
+    ask?: AskOwner
   }
 ): Promise<FormatResult> {
   const {
@@ -81,7 +87,8 @@ export async function formatPrompt(
     skillDir = join(homedir(), '.claude', 'skills', 'byte-prompt'),
     query: run = query,
     env = agentEnv(process.env),
-    signal
+    signal,
+    ask
   } = deps
   // The SDK ends the run when its own controller aborts; the caller's signal drives it.
   const abortController = new AbortController()
@@ -93,7 +100,7 @@ export async function formatPrompt(
     if (signal?.aborted) return CANCELLED
     for await (const message of run({
       prompt: raw,
-      options: { ...promptOptions({ pluginDir, template, env }), abortController }
+      options: { ...promptOptions({ pluginDir, template, env, ask }), abortController }
     })) {
       if (signal?.aborted) return CANCELLED
       if (message.type !== 'result') continue
