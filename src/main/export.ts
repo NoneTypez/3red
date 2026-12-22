@@ -24,7 +24,8 @@ export async function saveGlb(
   const path = await choosePath(glbFileName(title))
   if (path === undefined) return null
   // Temp file, flush, rename: a failed save never leaves a half-written file over an older export.
-  const temp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
+  // Not built from the chosen name: a name near the 255-byte limit would make the temp name too long.
+  const temp = join(dirname(path), `.${randomUUID()}.glb.tmp`)
   try {
     const handle = await open(temp, 'w')
     try {

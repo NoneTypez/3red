@@ -53,7 +53,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `scene.label` | Accessible name of the 3D view canvas (owner-approved 2026-12-19) | all | — |
 | `scene.title_*` | 3D view header, `{{count}}` objects | all | 257 |
 | `scene.empty` | Centre of the empty 3D view | idle | 258 |
-| `scene.export` | 3D view header button, right; disabled while the scene has no shapes (owner-approved 2026-12-22) | all | — |
+| `scene.export` | 3D view header button, right; disabled while the scene has no shapes (proposed 2026-12-22, awaiting owner approval) | all | — |
 | `scene.exported` | Note left of the export button for 3 s, `{{name}}` = saved file name | after export | — |
 | `scene.exportFailed` | Same place, red, when the file could not be saved | after export | — |
 | `feed.tab` | Feed tab | all | 270 |

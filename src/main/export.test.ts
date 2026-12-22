@@ -48,6 +48,12 @@ describe('saveGlb', () => {
     expect(await saveGlb(bytes, 'Chest', async () => undefined)).toBeNull()
   })
 
+  it('saves under a name at the 255-byte limit', async () => {
+    const path = join(dir, `${'a'.repeat(251)}.glb`)
+    await saveGlb(bytes, 'Chest', async () => path)
+    expect(await readFile(path, 'utf8')).toBe('glTF data')
+  })
+
   it('throws and leaves no temp file when the folder cannot be written', async () => {
     await expect(
       saveGlb(bytes, 'Chest', async () => join(dir, 'missing', 'chest.glb'))
