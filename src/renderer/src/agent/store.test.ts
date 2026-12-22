@@ -969,9 +969,9 @@ describe('prompt card (6.2)', () => {
   it("keeps no run time when a reloaded window waited on byte-prompt's question (6.3)", () => {
     const store = createAgentStore()
     const { apply } = store.getState()
-    // A reload resends `waiting` to a fresh store: it starts the run timer.
-    apply({ type: 'status', status: 'waiting' })
+    // A reload sends `formatting` before the question's `waiting` (main's syncWindow); then Stop.
     apply({ type: 'status', status: 'formatting' })
+    apply({ type: 'status', status: 'waiting' })
     apply({ type: 'status', status: 'idle' })
     const { runStartedAt, lastRunMs, lines } = store.getState()
     expect({ runStartedAt, lastRunMs, lines }).toEqual({

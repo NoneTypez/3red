@@ -40,6 +40,14 @@ describe('createQuestions', () => {
     questions.answer({ id: ID, answers: ['Padlock'] })
     await expect(answer).resolves.toEqual(['Padlock'])
     expect(events.at(-1)).toEqual({ type: 'status', status: 'formatting' })
+    expect(questions.resume()).toBeNull()
+  })
+
+  it('tells a reload which status the pending question returns to', () => {
+    const { questions } = setup()
+    expect(questions.resume()).toBeNull()
+    void questions.ask([lock], new AbortController().signal, 'formatting').catch(() => {})
+    expect(questions.resume()).toBe('formatting')
   })
 
   it('ignores a malformed answer, an unknown id and a wrong answer count', () => {

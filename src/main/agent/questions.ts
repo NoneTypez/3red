@@ -81,6 +81,10 @@ export function createQuestions({
     pending(): QuestionEvent | null {
       return pending?.event ?? null
     },
+    /** The status after the pending question's answer, or null: a reload resends it first (6.3). */
+    resume(): AgentStatus | null {
+      return pending?.resume ?? null
+    },
     /** Rejects the pending question (the owner stopped the run). */
     cancel(): void {
       settle()?.reject(new Error('The owner stopped the run'))

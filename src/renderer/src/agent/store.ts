@@ -395,10 +395,6 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
                 })
                 runErrors = []
               }
-            } else if (event.status === 'formatting') {
-              // Never the end of a run: a window reloaded on byte-prompt's question (6.3) timed its
-              // `waiting` as one; that time is not a run time.
-              set({ runStartedAt: null, runFirstLineId: null })
             } else {
               endRun(event.status)
             }

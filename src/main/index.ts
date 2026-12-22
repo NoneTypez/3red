@@ -174,6 +174,9 @@ app.whenReady().then(async () => {
   )
   const syncWindow = (window: BrowserWindow) => {
     const conversation = session.current()
+    // byte-prompt's question (6.3): `formatting` before `waiting`, so the window starts no run on it.
+    if (questions.resume() === 'formatting')
+      broadcastAgentEvent([window], appUrl, { type: 'status', status: 'formatting' })
     syncAgentState(window, appUrl, { scene: conversation.scene, status: runner.status() })
     if (lastLimit) broadcastAgentEvent([window], appUrl, lastLimit)
     const question = questions.pending()
