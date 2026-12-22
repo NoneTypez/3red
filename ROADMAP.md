@@ -199,7 +199,7 @@ the prompt, and only then the agent starts.
 | 6.1 | Separate SDK run limited to the Skill tool: `byte-prompt` formats the raw text; the app extracts the prompt | Function raw text → formatted prompt | Parser unit test; live | 1.2, 5.1 | claude-api, TDD | 30 | done (#96) |
 | 6.2 | Prompt card: show, Confirm, Edit | Prompt visible before the run | Component test; live | 6.1, 3.6 | frontend-design | 25 | done (#97) |
 | 6.3 | `byte-prompt` questions go through the card from 5.4 | Clarifications can be answered | Live on a vague request | 6.2, 5.4 | — | 15 | done (#98) |
-| 6.4 | The confirmed prompt starts the agent; raw and formatted texts saved in the conversation | Full path from request to agent | Storage test; live | 6.2 | TDD | 20 | in progress |
+| 6.4 | The confirmed prompt starts the agent; raw and formatted texts saved in the conversation | Full path from request to agent | Storage test; live | 6.2 | TDD | 20 | done (#99) |
 
 ### Stage 7 — Export and packaging
 **Result:** GLB export through a save dialog, validated on every export; a packaged `3red.app`; the MVP
@@ -207,7 +207,7 @@ criterion checked end to end.
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 7.1 | Export GLB button and save dialog | File on disk | e2e: file created | 1.9, 3.7 | — | 20 | todo |
+| 7.1 | Export GLB button and save dialog | File on disk | e2e: file created | 1.9, 3.7 | — | 20 | in progress |
 | 7.2 | Run gltf-validator on every export; result as a feed line | Validity visible at once | Unit test | 7.1 | TDD | 20 | todo |
 | 7.3 | Package `3red.app` (electron-builder, arm64, unsigned; SDK binary unpacked from asar) | App runs from `/Applications` | Launch the packaged app; the slice works | 7.2 | — | 30 | todo |
 | 7.4 | Dependency licence check | Licence list with no incompatible licences | Licence report attached to the PR | 7.3 | — | 10 | todo |
