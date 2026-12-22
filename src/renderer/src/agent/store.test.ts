@@ -860,7 +860,7 @@ describe('prompt card (6.2)', () => {
     return store
   }
 
-  it('keeps formatting and confirm when the chat arrives (main sends it on the new message)', () => {
+  it('keeps formatting and confirm when the chat arrives (a reload sends it after the status)', () => {
     const store = createAgentStore()
     store.getState().apply({ type: 'status', status: 'formatting' })
     store.getState().apply(chat([asked]))
@@ -925,5 +925,11 @@ describe('prompt card (6.2)', () => {
     next.getState().apply({ type: 'status', status: 'idle' })
     next.getState().apply({ type: 'status', status: 'formatting' })
     expect(next.getState().promptCard).toBeNull()
+  })
+
+  it('drops a waiting card when Stop ends it', () => {
+    const store = carded()
+    store.getState().apply({ type: 'status', status: 'idle' })
+    expect(store.getState().promptCard).toBeNull()
   })
 })

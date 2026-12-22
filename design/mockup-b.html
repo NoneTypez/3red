@@ -136,9 +136,9 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
 .pcard .ph2{display:flex;align-items:center;gap:8px;padding:12px 14px 10px;font-weight:600}
 .pcard .ph2 .k{font-weight:400;font-size:12px;margin-left:auto}
 .ptext{margin:0 14px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.5;max-height:330px;overflow:hidden;display:flex;flex-direction:column;gap:8px;-webkit-mask-image:linear-gradient(#000 85%,transparent)}
-.ptext h4{font-size:13px;font-weight:600}
+.ptext h2{font-size:13px;font-weight:600}
 .ptext ul{padding-left:18px;color:var(--tx2)}
-.ptext.edit{-webkit-mask-image:none;border-color:var(--acc);font:12.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre-wrap;color:var(--tx);height:330px}
+.ptext.edit{-webkit-mask-image:none;border-color:var(--acc);font-size:13px;white-space:pre-wrap;color:var(--tx);height:330px}
 .pnote{padding:10px 14px 0;font-size:12px;color:var(--tx2)}
 .pbar{display:flex;align-items:center;gap:8px;padding:12px 14px 14px}
 .pbar .hint{margin-left:auto}
@@ -210,12 +210,12 @@ body:has(#idle:target) .states a[href="#idle"],body:has(#running:target) .states
         <div class="pcard" data-on="prompt prompt-edit">
           <div class="ph2"><svg aria-hidden="true" class="i" style="color:var(--amb)"><use href="#ask"/></svg>Prompt for the agent<span class="k">Check it before the run</span></div>
           <div class="ptext" data-on="prompt">
-            <h4>Goal</h4><p>Build a low-poly wooden chest in the scene as one group named Chest.</p>
-            <h4>Requirements</h4>
+            <h2>Goal</h2><p>Build a low-poly wooden chest in the scene as one group named Chest.</p>
+            <h2>Requirements</h2>
             <ul><li>Base, lid, two metal straps and a lock: separate named objects.</li>
               <li>Wood in warm browns, metal in dark grey, flat shading.</li>
               <li>Under 300 triangles in total.</li></ul>
-            <h4>Result</h4><p>The chest stands on the grid; a three-quarter render_view shows it whole.</p>
+            <h2>Result</h2><p>The chest stands on the grid; a three-quarter render_view shows it whole.</p>
           </div>
           <div class="ptext edit" data-on="prompt-edit">## Goal
 Build a low-poly wooden chest in the scene as one group named Chest.

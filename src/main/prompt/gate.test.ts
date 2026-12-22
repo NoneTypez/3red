@@ -79,6 +79,15 @@ describe('createPromptGate (6.2)', () => {
     expect(t.run).not.toHaveBeenCalled()
   })
 
+  it('reports an empty prompt as an error and shows no card', async () => {
+    const t = setup()
+    t.gate.submit('hi')
+    await t.finish({ kind: 'prompt', prompt: '  \n', assumptions: '' })
+    expect(t.events.at(-2)).toMatchObject({ type: 'error' })
+    expect(t.events.at(-1)).toEqual({ type: 'status', status: 'idle' })
+    expect(t.gate.pending()).toBeNull()
+  })
+
   it('reports a prompt too long for the card as an error', async () => {
     const t = setup()
     t.gate.submit('hi')

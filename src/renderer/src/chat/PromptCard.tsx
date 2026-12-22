@@ -121,7 +121,7 @@ export function PromptCardView({
           value={draft}
           onChange={(event) => onDraft(event.target.value)}
           aria-label={t('prompt.title')}
-          className="mx-3.5 block h-82.5 resize-none rounded-control border border-indigo bg-ground px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] text-text outline-none"
+          className="mx-3.5 block h-82.5 resize-none rounded-control border border-indigo bg-ground px-3.5 py-3 text-body-small text-text outline-none"
         />
       )}
       {draft === null && assumptions && (

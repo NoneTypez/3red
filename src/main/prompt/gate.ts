@@ -24,7 +24,8 @@ export function createPromptGate({
   let card: PromptEvent | null = null
 
   const show = (result: FormatResult) => {
-    if (result.kind === 'prompt' && result.prompt.length <= PROMPT_LENGTH) {
+    const empty = result.kind === 'prompt' && result.prompt.trim() === ''
+    if (result.kind === 'prompt' && !empty && result.prompt.length <= PROMPT_LENGTH) {
       card = {
         type: 'prompt',
         id: newId(),
@@ -40,7 +41,9 @@ export function createPromptGate({
       const message =
         result.kind === 'error'
           ? result.message
-          : `The prompt is longer than ${PROMPT_LENGTH} characters.`
+          : empty
+            ? 'The formatting returned an empty prompt.'
+            : `The prompt is longer than ${PROMPT_LENGTH} characters.`
       emit({ type: 'error', message })
     }
     emit({ type: 'status', status: 'idle' })

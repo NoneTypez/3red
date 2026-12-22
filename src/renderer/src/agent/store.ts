@@ -395,8 +395,12 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             } else {
               endRun(event.status)
             }
-            // A new request: the last card goes.
-            if (event.status === 'formatting') set({ promptCard: null })
+            // A new request takes the last card; Stop takes a card still waiting.
+            if (
+              event.status === 'formatting' ||
+              (!busy(event.status) && get().promptCard?.confirmed === false)
+            )
+              set({ promptCard: null })
             set({ status: event.status, stopping: false })
             return
           case 'scene':
@@ -493,8 +497,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             return
           case 'conversation':
             // A finished run's Done / Stopped / Error belongs to the chat it ran in. A busy status
-            // stays: after a reload during a run, the status arrives before the conversation, and
-            // main sends the chat again when it records the request being formatted (6.2).
+            // stays: after a reload during a run or a prompt card, the status arrives before the
+            // conversation (6.2).
             set((state) =>
               busy(state.status)
                 ? {}
