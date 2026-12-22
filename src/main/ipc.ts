@@ -20,6 +20,8 @@ export interface AgentControls {
   openConversation(id: string): Promise<void> | void
   /** The owner's answer to the agent's question (5.4), checked by the question broker. */
   answer(payload: unknown): void
+  /** The prompt card's confirm (6.2), checked by the prompt gate. */
+  confirmPrompt(payload: unknown): void
 }
 
 /** The parts of an Electron WebFrameMain the sender check reads. */
@@ -87,6 +89,10 @@ export function registerAgentIpc(
   ipcMain.handle(IPC.answer, async (event, payload: unknown) => {
     checkSender(event)
     agent.answer(payload)
+  })
+  ipcMain.handle(IPC.confirmPrompt, async (event, payload: unknown) => {
+    checkSender(event)
+    agent.confirmPrompt(payload)
   })
   ipcMain.handle(IPC.viewRendered, async (event, payload: unknown) => {
     checkSender(event)

@@ -13,28 +13,36 @@ export type ChatBlock =
   | { kind: 'error'; key: string; text: string }
   /** The subscription limit refused the run; `resetsAt` in unix seconds (5.7). */
   | { kind: 'limit'; key: string; resetsAt: number }
-  /** Where the agent's question card goes (5.4). */
-  | { kind: 'question'; key: string }
+  /** Where the agent's question card (5.4) or the prompt card (6.2) goes. */
+  | { kind: 'question' | 'prompt'; key: string }
 
 /**
  * Groups feed lines into chat blocks; while `running`, the last agent turn shows it is working.
  * `questionAfter` places the agent's question after that line (null: before every line, undefined:
- * no question); text after the card starts a new agent turn.
+ * no question), `promptAfter` the prompt card the same way; text after a card starts a new agent turn.
  */
 export function chatBlocks(
   lines: readonly FeedLine[],
   running: boolean,
-  questionAfter?: number | null
+  questionAfter?: number | null,
+  promptAfter?: number | null
 ): ChatBlock[] {
   const blocks: ChatBlock[] = []
-  let asked = questionAfter === undefined
-  const ask = () => {
-    asked = true
-    blocks.push({ kind: 'question', key: 'question' })
+  // The cards still to place, in the order they came (the prompt card is before any question).
+  const cards = (
+    [
+      ['prompt', promptAfter],
+      ['question', questionAfter]
+    ] as const
+  ).filter(([, after]) => after !== undefined)
+  const place = (before: number) => {
+    while (cards.length > 0 && (cards[0][1] ?? -Infinity) < before) {
+      const [kind] = cards.shift() as (typeof cards)[number]
+      blocks.push({ kind, key: kind })
+    }
   }
-  if (questionAfter === null) ask()
   for (const line of lines) {
-    if (!asked && questionAfter != null && line.id > questionAfter) ask()
+    place(line.id)
     const key = `line-${line.id}`
     const last = blocks.at(-1)
     switch (line.kind) {
@@ -61,7 +69,7 @@ export function chatBlocks(
         break
     }
   }
-  if (!asked) ask()
+  place(Infinity)
   if (running) {
     const last = blocks.at(-1)
     if (last?.kind === 'agent') last.working = true

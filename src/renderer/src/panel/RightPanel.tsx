@@ -235,7 +235,9 @@ const pillStyles: Record<AgentStatus, string> = {
   done: 'bg-surface-raised text-text',
   stopped: 'bg-surface-raised text-text-muted',
   error: 'bg-red/16 text-red-text',
-  limit: 'bg-red/16 text-red-text'
+  limit: 'bg-red/16 text-red-text',
+  formatting: 'bg-indigo/14 text-indigo-text',
+  confirm: 'bg-amber/16 text-amber-text'
 }
 
 const pillTexts: Record<AgentStatus, string> = {
@@ -245,7 +247,9 @@ const pillTexts: Record<AgentStatus, string> = {
   done: 'status.done',
   stopped: 'status.stopped',
   error: 'status.error',
-  limit: 'status.limitReached'
+  limit: 'status.limitReached',
+  formatting: 'status.preparing',
+  confirm: 'status.confirm'
 }
 
 /** The pill's mark: a check for Done, a dot otherwise. */
@@ -270,13 +274,16 @@ function StatusCard({
   meter: LimitMeter | null
   costUsd: number | null
 }) {
-  // Mockup B: a red card for error and limit, an amber one while the agent waits for an answer.
+  // Mockup B: a red card for error and limit, an amber one while the agent waits for an answer or
+  // the prompt card waits for a confirm (6.2).
   const card =
     status === 'error' || status === 'limit'
       ? 'border-red/50 bg-red-card'
-      : status === 'waiting'
+      : status === 'waiting' || status === 'confirm'
         ? 'border-amber/55 bg-amber-card'
         : 'border-hairline bg-surface'
+  // The new request has not run yet: the last run's time and cost belong to the request before.
+  const preparing = status === 'formatting' || status === 'confirm'
   return (
     <div
       data-card="status"
@@ -290,14 +297,14 @@ function StatusCard({
         {t(pillTexts[status])}
       </span>
       <span aria-hidden="true" className="h-5 w-px bg-hairline" />
-      {runMs === null ? (
+      {runMs === null || preparing ? (
         <span className="text-text-muted">{t('status.noRun')}</span>
       ) : (
         <span>
           <span className="text-text-muted">{t('status.runTime')}</span> {formatRunTime(runMs)}
         </span>
       )}
-      {costUsd !== null && (
+      {costUsd !== null && !preparing && (
         <span className="text-text-muted">{t('status.cost', { cost: costUsd.toFixed(2) })}</span>
       )}
       {meter && <LimitRow t={t} meter={meter} />}

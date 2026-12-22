@@ -192,3 +192,42 @@ describe('agent question card (5.4)', () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Padlock/)
   })
 })
+
+describe('prompt card in the chat (6.2)', () => {
+  const user = { id: 1, kind: 'user', text: 'Make a chest' } as const
+  const promptCard = {
+    id: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d',
+    prompt: '## Goal\nA chest',
+    assumptions: '',
+    afterLine: 1,
+    confirmed: false
+  }
+
+  it('shows the preparing line, its hint and Stop while the prompt is formatted', () => {
+    const html = panel({ status: 'formatting', lines: [user] })
+    expect(html).toContain(en.chat.preparing)
+    expect(html).not.toContain(en.chat.working)
+    expect(html).toContain(en.chat.preparingHint)
+    expect(html).toContain(`${en.chat.stop}</button>`)
+    expect(html.indexOf('Make a chest')).toBeLessThan(html.indexOf(en.chat.preparing))
+  })
+
+  it('shows the card after the request, the confirm hint and Stop', () => {
+    const html = panel({ status: 'confirm', lines: [user], promptCard })
+    expect(html).toContain('data-prompt-card')
+    expect(html.indexOf('Make a chest')).toBeLessThan(html.indexOf('data-prompt-card'))
+    expect(html).toContain(en.chat.confirmHint)
+    expect(html).toContain(`${en.chat.stop}</button>`)
+    expect(html).not.toContain(en.chat.preparing)
+  })
+
+  it('keeps a confirmed card above the run that follows it', () => {
+    const html = panel({
+      status: 'running',
+      lines: [user, { id: 2, kind: 'text', text: 'Building.' }],
+      promptCard: { ...promptCard, confirmed: true }
+    })
+    expect(html.indexOf('data-prompt-card')).toBeLessThan(html.indexOf('Building.'))
+    expect(html).toContain(en.chat.working)
+  })
+})

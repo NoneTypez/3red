@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain } from 'electron'
-import { type AgentEvent, inRun } from '../shared/ipc'
+import { type AgentEvent, busy } from '../shared/ipc'
 import { agentOptions } from './agent/options'
 import { createQuestions } from './agent/questions'
 import { createAgentRunner } from './agent/run'
@@ -16,6 +16,8 @@ import { shouldOpenDevTools, shouldShowWindow, userDataOverride } from './dev-fl
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
+import { formatPrompt } from './prompt/format'
+import { createPromptGate } from './prompt/gate'
 import { createViewRequests } from './view-requests'
 import { mainWindowOptions } from './window-options'
 
@@ -133,11 +135,17 @@ app.whenReady().then(async () => {
   })
   // The agent's questions (5.4) report through the runner, so its status() knows about `waiting`.
   const questions = createQuestions({ emit: (event) => runner.emit(event) })
+  // The prompt card (6.2) also reports through the runner: `formatting` and `confirm` are statuses.
+  const prompts = createPromptGate({
+    format: (raw, signal) => formatPrompt(raw, { root: app.getPath('userData'), signal }),
+    // The run reports itself through events; the confirm returns as soon as it starts.
+    run: (text) => void runner.run(text),
+    emit: (event) => runner.emit(event)
+  })
   const controls = createConversationControls({
     session,
-    isRunning: () => inRun(runner.status()),
-    // The run reports itself through events; the invoke returns as soon as it starts.
-    run: (text) => void runner.run(text),
+    isRunning: () => busy(runner.status()),
+    run: prompts.submit,
     now: Date.now
   })
   registerAgentIpc(
@@ -145,12 +153,14 @@ app.whenReady().then(async () => {
     {
       sendPrompt: controls.sendPrompt,
       stop: () => {
+        if (prompts.cancel()) return
         questions.cancel()
         return runner.stop()
       },
       newConversation: controls.newConversation,
       openConversation: controls.openConversation,
-      answer: questions.answer
+      answer: questions.answer,
+      confirmPrompt: prompts.confirm
     },
     appUrl,
     views.reply
@@ -161,6 +171,8 @@ app.whenReady().then(async () => {
     if (lastLimit) broadcastAgentEvent([window], appUrl, lastLimit)
     const question = questions.pending()
     if (question) broadcastAgentEvent([window], appUrl, question)
+    const card = prompts.pending()
+    if (card) broadcastAgentEvent([window], appUrl, card)
     broadcastAgentEvent([window], appUrl, {
       type: 'conversation',
       id: conversation.id,

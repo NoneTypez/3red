@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   agentEventSchema,
   answerSchema,
+  busy,
+  confirmPromptSchema,
   IPC,
   inRun,
   openConversationSchema,
@@ -15,8 +17,19 @@ const REQUEST_ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
 
 describe('IPC contract', () => {
   it('counts running and waiting as a run in progress, and nothing else', () => {
-    const statuses = ['idle', 'running', 'waiting', 'done', 'stopped', 'error', 'limit'] as const
+    const statuses = [
+      'idle',
+      'running',
+      'waiting',
+      'done',
+      'stopped',
+      'error',
+      'limit',
+      'formatting',
+      'confirm'
+    ] as const
     expect(statuses.filter(inRun)).toEqual(['running', 'waiting'])
+    expect(statuses.filter(busy)).toEqual(['running', 'waiting', 'formatting', 'confirm'])
   })
 
   it('uses distinct, namespaced channel names', () => {
@@ -187,5 +200,30 @@ describe('agent questions (5.4)', () => {
     expect(answerSchema.safeParse({ id: REQUEST_ID, answers: ['a'.repeat(20_001)] }).success).toBe(
       false
     )
+  })
+})
+
+describe('prompt card (6.2)', () => {
+  it('carries the formatted prompt and its assumptions', () => {
+    const event = {
+      type: 'prompt',
+      id: REQUEST_ID,
+      prompt: '## Goal',
+      assumptions: 'Assumptions: none'
+    }
+    expect(agentEventSchema.parse(event)).toEqual(event)
+    expect(agentEventSchema.safeParse({ ...event, prompt: '' }).success).toBe(false)
+  })
+
+  it('confirms a prompt with 1 to 20 000 characters', () => {
+    expect(confirmPromptSchema.parse({ id: REQUEST_ID, text: ' go ' })).toEqual({
+      id: REQUEST_ID,
+      text: 'go'
+    })
+    expect(confirmPromptSchema.safeParse({ id: REQUEST_ID, text: '  ' }).success).toBe(false)
+    expect(
+      confirmPromptSchema.safeParse({ id: REQUEST_ID, text: 'a'.repeat(20_001) }).success
+    ).toBe(false)
+    expect(confirmPromptSchema.safeParse({ id: 'x', text: 'go' }).success).toBe(false)
   })
 })

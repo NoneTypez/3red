@@ -843,3 +843,93 @@ describe('limit and run cost (5.5)', () => {
     expect(runCostUsd).toBeGreaterThan(0)
   })
 })
+
+describe('prompt card (6.2)', () => {
+  const ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
+  const chat = (messages: { role: 'user'; text: string; at: string }[]) =>
+    ({ type: 'conversation', id: ID, messages, log: [] }) as const
+  const asked = { role: 'user', text: 'Chest', at: '2026-12-22T10:00:00.000Z' } as const
+
+  function carded() {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'status', status: 'formatting' })
+    apply(chat([asked]))
+    apply({ type: 'prompt', id: ID, prompt: '## Goal\nA chest', assumptions: 'Assumptions: 1 m' })
+    apply({ type: 'status', status: 'confirm' })
+    return store
+  }
+
+  it('keeps formatting and confirm when the chat arrives (a reload sends it after the status)', () => {
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'formatting' })
+    store.getState().apply(chat([asked]))
+    expect(store.getState().status).toBe('formatting')
+    const shown = carded()
+    shown.getState().apply(chat([asked]))
+    expect(shown.getState().status).toBe('confirm')
+    expect(shown.getState().promptCard?.id).toBe(ID)
+  })
+
+  it('shows the card after the last line and does not start the run timer', () => {
+    const store = carded()
+    expect(store.getState().promptCard).toEqual({
+      id: ID,
+      prompt: '## Goal\nA chest',
+      assumptions: 'Assumptions: 1 m',
+      afterLine: store.getState().lines.at(-1)?.id,
+      confirmed: false
+    })
+    expect(store.getState().runStartedAt).toBeNull()
+  })
+
+  it('sends the confirmed text once and dims the card', async () => {
+    const store = carded()
+    const send = vi.fn(async () => {})
+    await store.getState().confirmPrompt('## Goal\nA chest', send)
+    await store.getState().confirmPrompt('## Goal\nA chest', send)
+    expect(send).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledWith(ID, '## Goal\nA chest')
+    expect(store.getState().promptCard?.confirmed).toBe(true)
+  })
+
+  it('shows the text that ran on the confirmed card, and the formatted one again when not sent', async () => {
+    const store = carded()
+    await store.getState().confirmPrompt('## Goal\nA chest, lid open', async () => {})
+    expect(store.getState().promptCard?.prompt).toBe('## Goal\nA chest, lid open')
+    const failed = carded()
+    await failed.getState().confirmPrompt('edited', async () => {
+      throw new Error('No main')
+    })
+    expect(failed.getState().promptCard?.prompt).toBe('## Goal\nA chest')
+  })
+
+  it('opens the card again when the confirm could not be sent', async () => {
+    const store = carded()
+    await store.getState().confirmPrompt('go', async () => {
+      throw new Error('No main')
+    })
+    expect(store.getState().promptCard?.confirmed).toBe(false)
+    expect(store.getState().lines.at(-1)?.text).toBe('No main')
+  })
+
+  it('drops the card with the chat when no run goes on, and on the next formatting', async () => {
+    const store = carded()
+    await store.getState().confirmPrompt('go', async () => {})
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({ type: 'status', status: 'done' })
+    expect(store.getState().promptCard?.confirmed).toBe(true)
+    store.getState().apply(chat([]))
+    expect(store.getState().promptCard).toBeNull()
+    const next = carded()
+    next.getState().apply({ type: 'status', status: 'idle' })
+    next.getState().apply({ type: 'status', status: 'formatting' })
+    expect(next.getState().promptCard).toBeNull()
+  })
+
+  it('drops a waiting card when Stop ends it', () => {
+    const store = carded()
+    store.getState().apply({ type: 'status', status: 'idle' })
+    expect(store.getState().promptCard).toBeNull()
+  })
+})

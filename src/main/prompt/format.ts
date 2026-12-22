@@ -63,7 +63,9 @@ export async function ensurePlugin(root: string, skillDir: string): Promise<stri
   return plugin
 }
 
-/** Never rejects: every failure comes back as `{ kind: 'error' }`. */
+const CANCELLED: FormatResult = { kind: 'error', message: 'The formatting was cancelled.' }
+
+/** Never rejects: every failure comes back as `{ kind: 'error' }`; an abort of `signal` too (6.2). */
 export async function formatPrompt(
   raw: string,
   deps: {
@@ -71,29 +73,41 @@ export async function formatPrompt(
     skillDir?: string
     query?: PromptQuery
     env?: Record<string, string>
+    signal?: AbortSignal
   }
 ): Promise<FormatResult> {
   const {
     root,
     skillDir = join(homedir(), '.claude', 'skills', 'byte-prompt'),
     query: run = query,
-    env = agentEnv(process.env)
+    env = agentEnv(process.env),
+    signal
   } = deps
+  // The SDK ends the run when its own controller aborts; the caller's signal drives it.
+  const abortController = new AbortController()
+  const onAbort = () => abortController.abort()
+  signal?.addEventListener('abort', onAbort, { once: true })
   try {
     const pluginDir = await ensurePlugin(root, skillDir)
     const template = await readFile(join(skillDir, 'references', 'prompt-template.md'), 'utf8')
+    if (signal?.aborted) return CANCELLED
     for await (const message of run({
       prompt: raw,
-      options: promptOptions({ pluginDir, template, env })
+      options: { ...promptOptions({ pluginDir, template, env }), abortController }
     })) {
+      if (signal?.aborted) return CANCELLED
       if (message.type !== 'result') continue
       // A success result can still be an error, e.g. "Not logged in" (as in agent/events.ts).
       if (message.subtype === 'success' && !message.is_error) return extractPrompt(message.result)
       const text = message.subtype === 'success' ? message.result : message.errors.join('\n')
       return { kind: 'error', message: text || `The formatting run failed: ${message.subtype}` }
     }
+    if (signal?.aborted) return CANCELLED
     return { kind: 'error', message: 'The formatting run ended without a result.' }
   } catch (error) {
+    if (signal?.aborted) return CANCELLED
     return { kind: 'error', message: error instanceof Error ? error.message : String(error) }
+  } finally {
+    signal?.removeEventListener('abort', onAbort)
   }
 }

@@ -13,7 +13,7 @@ export function recordAgentEvent(session: ConversationSession, event: AgentEvent
 export function createConversationControls(deps: {
   session: ConversationSession
   isRunning: () => boolean
-  /** Starts an agent run; it refuses (with an error event) while another run is going. */
+  /** Starts a request: byte-prompt formats it, and the agent runs after the prompt card (6.2). */
   run: (prompt: string) => void
   /** Milliseconds, for run times in the action log. */
   now: () => number
@@ -74,10 +74,11 @@ export function createConversationControls(deps: {
   return {
     sendPrompt(text: string): void {
       if (switching) throw new Error('Wait for the chat to open before sending a prompt.')
-      if (!deps.isRunning()) {
-        session.addMessage('user', text)
-        runConversationId = session.current().id
+      if (deps.isRunning()) {
+        throw new Error('Wait for the agent run to end before sending a new request.')
       }
+      session.addMessage('user', text)
+      runConversationId = session.current().id
       deps.run(text)
     },
     /** Stores an agent event in the conversation its run started in, and nowhere else. */
