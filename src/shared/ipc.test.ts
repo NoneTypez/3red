@@ -205,7 +205,12 @@ describe('agent questions (5.4)', () => {
 
 describe('prompt card (6.2)', () => {
   it('carries the formatted prompt and its assumptions', () => {
-    const event = { type: 'prompt', id: REQUEST_ID, prompt: '## Goal', assumptions: 'Assumptions: none' }
+    const event = {
+      type: 'prompt',
+      id: REQUEST_ID,
+      prompt: '## Goal',
+      assumptions: 'Assumptions: none'
+    }
     expect(agentEventSchema.parse(event)).toEqual(event)
     expect(agentEventSchema.safeParse({ ...event, prompt: '' }).success).toBe(false)
   })
@@ -216,9 +221,9 @@ describe('prompt card (6.2)', () => {
       text: 'go'
     })
     expect(confirmPromptSchema.safeParse({ id: REQUEST_ID, text: '  ' }).success).toBe(false)
-    expect(confirmPromptSchema.safeParse({ id: REQUEST_ID, text: 'a'.repeat(20_001) }).success).toBe(
-      false
-    )
+    expect(
+      confirmPromptSchema.safeParse({ id: REQUEST_ID, text: 'a'.repeat(20_001) }).success
+    ).toBe(false)
     expect(confirmPromptSchema.safeParse({ id: 'x', text: 'go' }).success).toBe(false)
   })
 })

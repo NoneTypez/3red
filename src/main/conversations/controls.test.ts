@@ -45,11 +45,11 @@ describe('conversation controls', () => {
     )
   })
 
-  it('does not record a prompt sent during a run (the runner refuses it)', () => {
+  it('refuses a request during a run or its prompt card (6.2)', () => {
     const { session, run, controls } = setup(true)
-    controls.sendPrompt('second')
+    expect(() => controls.sendPrompt('second')).toThrow(/run to end/)
     expect(session.addMessage).not.toHaveBeenCalled()
-    expect(run).toHaveBeenCalledWith('second')
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('switches to a new chat or a stored conversation when no run is going', async () => {

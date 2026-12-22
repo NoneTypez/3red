@@ -17,7 +17,12 @@ function setup() {
       finish = resolve
     })
   })
-  const gate = createPromptGate({ format, run, emit: (event) => events.push(event), newId: () => ID })
+  const gate = createPromptGate({
+    format,
+    run,
+    emit: (event) => events.push(event),
+    newId: () => ID
+  })
   return {
     gate,
     events,
@@ -32,7 +37,11 @@ function setup() {
   }
 }
 
-const prompt: FormatResult = { kind: 'prompt', prompt: '## Goal\nA chest', assumptions: 'Assumptions: 1 m' }
+const prompt: FormatResult = {
+  kind: 'prompt',
+  prompt: '## Goal\nA chest',
+  assumptions: 'Assumptions: 1 m'
+}
 const card = { type: 'prompt', id: ID, prompt: '## Goal\nA chest', assumptions: 'Assumptions: 1 m' }
 
 describe('createPromptGate (6.2)', () => {

@@ -33,7 +33,8 @@ function setup(senderFrame: unknown = appFrame) {
     stop: vi.fn(),
     newConversation: vi.fn(),
     openConversation: vi.fn(),
-    answer: vi.fn()
+    answer: vi.fn(),
+    confirmPrompt: vi.fn()
   }
   const onViewRendered = vi.fn()
   registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
@@ -123,6 +124,21 @@ describe('registerAgentIpc answer (5.4)', () => {
     const { agent, call } = setup({ url: 'https://example.com/', parent: null })
     await expect(call(IPC.answer, { id: 'x', answers: ['y'] })).rejects.toThrow(/sender/)
     expect(agent.answer).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerAgentIpc confirmPrompt (6.2)', () => {
+  it('hands the app page confirm to main as it came', async () => {
+    const { agent, call } = setup()
+    const confirm = { id: '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d', text: '## Goal' }
+    await call(IPC.confirmPrompt, confirm)
+    expect(agent.confirmPrompt).toHaveBeenCalledWith(confirm)
+  })
+
+  it('rejects a confirm from another page before it reaches main', async () => {
+    const { agent, call } = setup({ url: 'https://example.com/', parent: null })
+    await expect(call(IPC.confirmPrompt, { id: 'x', text: 'y' })).rejects.toThrow(/sender/)
+    expect(agent.confirmPrompt).not.toHaveBeenCalled()
   })
 })
 
