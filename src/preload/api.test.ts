@@ -53,6 +53,16 @@ describe('createThreeRedApi', () => {
     await expect(api.loadImage('x.png')).rejects.toThrow()
   })
 
+  it('asks main to delete a conversation by a valid id (12.1)', async () => {
+    const { api, ipc } = setup()
+    await api.deleteConversation('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
+    expect(ipc.invoke).toHaveBeenLastCalledWith(IPC.deleteConversation, {
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f'
+    })
+    await expect(api.deleteConversation('../escape')).rejects.toThrow()
+    expect(ipc.invoke).toHaveBeenCalledOnce()
+  })
+
   it('asks main to roll back to a step by its tool_use id (10.2)', async () => {
     const { api, ipc } = setup()
     await api.rollback('toolu_a')

@@ -33,6 +33,7 @@ function setup(senderFrame: unknown = appFrame) {
     stop: vi.fn(),
     newConversation: vi.fn(),
     openConversation: vi.fn(),
+    deleteConversation: vi.fn(),
     answer: vi.fn(),
     confirmPrompt: vi.fn(),
     exportGlb: vi.fn(async () => 'Chest.glb'),
@@ -116,6 +117,15 @@ describe('registerAgentIpc', () => {
     await expect(call(IPC.openConversation)).rejects.toThrow()
     expect(agent.openConversation).toHaveBeenCalledOnce()
   })
+
+  it('deletes a conversation only by a valid id (12.1)', async () => {
+    const { agent, call } = setup()
+    await call(IPC.deleteConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
+    expect(agent.deleteConversation).toHaveBeenCalledWith('0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f')
+    await expect(call(IPC.deleteConversation, { id: '../escape' })).rejects.toThrow()
+    await expect(call(IPC.deleteConversation)).rejects.toThrow()
+    expect(agent.deleteConversation).toHaveBeenCalledOnce()
+  })
 })
 
 describe('registerAgentIpc sender check', () => {
@@ -137,6 +147,10 @@ describe('registerAgentIpc sender check', () => {
       })
     ).rejects.toThrow(/sender/)
     await expect(call(IPC.rollback, { toolUseId: 'toolu_1' })).rejects.toThrow(/sender/)
+    await expect(
+      call(IPC.deleteConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
+    ).rejects.toThrow(/sender/)
+    expect(agent.deleteConversation).not.toHaveBeenCalled()
     expect(agent.sendPrompt).not.toHaveBeenCalled()
     expect(agent.loadImage).not.toHaveBeenCalled()
     expect(agent.rollback).not.toHaveBeenCalled()

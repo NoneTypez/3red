@@ -26,6 +26,8 @@ export const IPC = {
   newConversation: '3red:conversations:new',
   /** renderer → main (invoke): switch to a stored conversation */
   openConversation: '3red:conversations:open',
+  /** renderer → main (invoke): delete a stored conversation and its files (12.1) */
+  deleteConversation: '3red:conversations:delete',
   /** main → renderer (send): take a snapshot of the scene (render_view, 4.6) */
   viewRender: '3red:view:render',
   /** renderer → main (invoke): the snapshot, or why there is none */
@@ -281,6 +283,8 @@ export interface ThreeRedApi {
   stop(): Promise<void>
   newConversation(): Promise<void>
   openConversation(id: string): Promise<void>
+  /** Deletes a stored conversation; deleting the open one opens the next (12.1). */
+  deleteConversation(id: string): Promise<void>
   /** Answers the agent's question `id` (5.4). */
   answer(id: string, answers: string[]): Promise<void>
   /** Runs the agent with the prompt card `id`'s text, as shown or edited (6.2). */

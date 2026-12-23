@@ -181,6 +181,7 @@ app.whenReady().then(async () => {
       },
       newConversation: controls.newConversation,
       openConversation: controls.openConversation,
+      deleteConversation: controls.deleteConversation,
       answer: questions.answer,
       confirmPrompt: prompts.confirm,
       loadImage: (file) => store.loadImage(session.current().id, file),

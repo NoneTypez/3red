@@ -270,3 +270,27 @@ describe('conversation store reference images (8.1)', () => {
     await expect(store.loadImage(ID_A, '../x.png')).rejects.toThrow()
   })
 })
+
+describe('conversation store delete (12.1)', () => {
+  it('deletes the conversation, its log and its images, and nothing of another chat', async () => {
+    const store = createConversationStore(root)
+    const image = `${ID_A}.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png`
+    await store.save(conversation())
+    await store.appendLog(ID_A, { kind: 'stopped', after: 1, runMs: 1 })
+    await store.saveImage(image, Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))
+    await store.save(conversation({ id: ID_B }))
+    await store.appendLog(ID_B, { kind: 'stopped', after: 1, runMs: 1 })
+    await store.remove(ID_A)
+    expect((await readdir(join(root, 'conversations'))).sort()).toEqual(
+      [`${ID_B}.json`, `${ID_B}.jsonl`].sort()
+    )
+    expect((await store.list()).map(({ id }) => id)).toEqual([ID_B])
+    await expect(store.load(ID_A)).rejects.toThrow(ConversationNotFoundError)
+  })
+
+  it('accepts a chat with no files and refuses an invalid id', async () => {
+    const store = createConversationStore(root)
+    await store.remove(ID_A)
+    await expect(store.remove('../escape')).rejects.toThrow(/Invalid conversation id/)
+  })
+})

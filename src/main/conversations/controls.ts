@@ -144,6 +144,8 @@ export function createConversationControls(deps: {
       return step.scene
     },
     newConversation: () => switchTo(() => session.newChat()),
-    openConversation: (id: string) => switchTo(() => session.open(id))
+    openConversation: (id: string) => switchTo(() => session.open(id)),
+    /** Deleting the open chat opens the next one; refused during a run like a switch (12.1). */
+    deleteConversation: (id: string) => switchTo(() => session.remove(id))
   }
 }

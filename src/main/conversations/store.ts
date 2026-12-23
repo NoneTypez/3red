@@ -34,6 +34,8 @@ export interface ConversationStore {
   saveImage(file: string, bytes: Uint8Array): Promise<void>
   /** Reads a stored reference image of the conversation `id`; `file` must be one of its images. */
   loadImage(id: string, file: string): Promise<Uint8Array>
+  /** Deletes the conversation, its action log and its images (12.1); missing files are fine. */
+  remove(id: string): Promise<void>
 }
 
 /** `userDataDir` is `app.getPath('userData')`, i.e. `Application Support/3red` on macOS. */
@@ -103,6 +105,23 @@ export function createConversationStore(userDataDir: string): ConversationStore 
     },
 
     load: read,
+
+    async remove(id) {
+      // The conversation file goes first, so a failure part-way leaves no listed chat without its files.
+      await rm(fileOf(id), { force: true })
+      let names: string[]
+      try {
+        names = await readdir(dir)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+        throw error
+      }
+      // `<id>.jsonl` and the images `<id>.<uuid>.<ext>`.
+      const prefix = `${id}.`
+      for (const name of names) {
+        if (name.startsWith(prefix)) await rm(join(dir, name), { force: true })
+      }
+    },
 
     async appendLog(id, entry) {
       const file = fileOf(id, '.jsonl')

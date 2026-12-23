@@ -117,3 +117,12 @@ export function UndoIcon({ className }: { className?: string }) {
     </Icon>
   )
 }
+
+/** Delete a chat (12.1): a bin with a lid. */
+export function TrashIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+    </Icon>
+  )
+}
