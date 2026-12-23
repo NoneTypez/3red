@@ -5,7 +5,7 @@ Checked 2026-12-23 for task 7.4 against `dist/mac-arm64/3red.app` built by `npm 
 ## Result
 
 No incompatible licence. Every package is MIT, ISC or Apache-2.0, except the Claude Agent SDK, which is
-proprietary (see below). No copyleft licence (GPL, LGPL, AGPL, MPL) ships in the app.
+proprietary (see below). No npm package in the app is under a copyleft licence (GPL, LGPL, AGPL, MPL).
 
 | Licence | Packages |
 |---|---|
@@ -15,7 +15,9 @@ proprietary (see below). No copyleft licence (GPL, LGPL, AGPL, MPL) ships in the
 | Proprietary (Anthropic) | 2 (`@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/claude-agent-sdk-darwin-arm64`) |
 
 Electron (MIT) and Chromium ship their own notices in `Contents/Resources/LICENSE.electron.txt` and
-`LICENSES.chromium.html`.
+`LICENSES.chromium.html`. Some Chromium parts are LGPL or MPL, e.g. FFmpeg (LGPL-2.1) in
+`Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib`. They are dynamically linked and their
+notices ship in the app, so they are compatible.
 
 ## Claude Agent SDK
 
@@ -37,6 +39,8 @@ A package counts when its code is inside the app:
 - the Electron runtime and `tailwindcss` (its generated CSS is in the renderer bundle).
 
 Licence = the `license` field of each package's `package.json`; every package also has a licence file.
+The two SDK packages point to a file instead (`SEE LICENSE IN README.md` / `LICENSE.md`); their licence is
+read from their `LICENSE.md`.
 
 ## Packages
 
