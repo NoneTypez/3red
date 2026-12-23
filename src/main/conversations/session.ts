@@ -168,10 +168,12 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
 
     async remove(id) {
       await saving
-      await store.remove(id)
+      // Leave the chat before its files go: a late write (an export's log line) then lands in
+      // the next chat, and a failed delete cannot be saved back by the next change.
       list = list.filter((item) => item.id !== id)
       deps.onList(list)
       if (id === current.id) await openLatest()
+      await store.remove(id)
     },
 
     addMessage(role, text, image) {

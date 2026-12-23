@@ -351,6 +351,25 @@ describe('conversation session delete (12.1)', () => {
     expect(await store.list()).toEqual([])
   })
 
+  it('leaves the deleted chat before its files go, even when the delete fails', async () => {
+    await store.save(stored({ id: IDS[1], title: 'Old', updatedAt: '2026-12-18T10:00:00.000Z' }))
+    await store.save(stored({ id: IDS[2], title: 'Latest' }))
+    const failing: ConversationStore = {
+      ...store,
+      remove: vi.fn(async () => {
+        throw new Error('disk')
+      })
+    }
+    const { session } = setup({ storeOverride: failing })
+    await session.start()
+    await expect(session.remove(IDS[2])).rejects.toThrow('disk')
+    expect(session.current().id).toBe(IDS[1])
+    expect(session.list().map(({ id }) => id)).toEqual([IDS[1]])
+    session.addLog({ kind: 'stopped', runMs: 1 })
+    await session.idle()
+    expect(await store.loadLog(IDS[2])).toEqual([])
+  })
+
   it('finishes pending saves first, so a deleted chat is not written back', async () => {
     const { session } = setup()
     await session.start()
