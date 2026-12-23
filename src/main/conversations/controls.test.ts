@@ -291,6 +291,14 @@ describe('conversation controls writing the action log', () => {
       expect(session.addLog.mock.calls.some(([e]) => 'scene' in e)).toBe(false)
     })
 
+    it('keeps the scene of a call stopped after it changed the scene', () => {
+      const { session, controls } = started()
+      controls.record(tool('toolu_a'))
+      controls.record({ type: 'scene', scene: scene('A'), toolUseId: 'toolu_a' })
+      controls.record({ type: 'status', status: 'stopped' })
+      expect(session.addLog.mock.calls[0]?.[0]).toMatchObject({ kind: 'tool', scene: scene('A') })
+    })
+
     it('writes a call that changes nothing at once, behind a waiting edit', () => {
       const { session, controls } = started()
       controls.record({ type: 'tool', name: 'mcp__scene__list_objects', toolUseId: 'toolu_l' })

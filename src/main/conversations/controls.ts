@@ -82,7 +82,7 @@ export function createConversationControls(deps: {
     } else if (event.type === 'limit') {
       runResetsAt = event.resetsAt
     } else if (event.type === 'status') {
-      // A call cut off by the end of the run is logged without a scene.
+      // A call cut off by the end of the run keeps its scene only if it already changed the scene.
       flush(true)
       if (event.status === 'stopped') session.addLog({ kind: 'stopped', runMs })
       else if (event.status === 'limit' && runResetsAt !== undefined) {
