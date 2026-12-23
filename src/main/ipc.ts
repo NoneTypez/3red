@@ -8,6 +8,7 @@ import {
   exportGlbSchema,
   IPC,
   loadImageSchema,
+  notifySchema,
   openConversationSchema,
   promptSchema,
   rollbackSchema,
@@ -33,6 +34,8 @@ export interface AgentControls {
   loadImage(file: string): Promise<Uint8Array>
   /** Sets the open conversation's scene back to the one after the step of this call (10.2). */
   rollback(toolUseId: string): void
+  /** A system notification that the agent waits (12.2). */
+  notify(title: string, body: string): void
 }
 
 /** The parts of an Electron WebFrameMain the sender check reads. */
@@ -124,6 +127,11 @@ export function registerAgentIpc(
     checkSender(event)
     const { toolUseId } = rollbackSchema.parse(payload)
     agent.rollback(toolUseId)
+  })
+  ipcMain.handle(IPC.notify, async (event, payload: unknown) => {
+    checkSender(event)
+    const { title, body } = notifySchema.parse(payload)
+    agent.notify(title, body)
   })
   ipcMain.handle(IPC.viewRendered, async (event, payload: unknown) => {
     checkSender(event)

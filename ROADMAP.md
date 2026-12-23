@@ -235,7 +235,7 @@ criterion checked end to end.
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
 | 12.1 | A trash button on a chat row deletes the chat and its files after a second click | Chats can be deleted | Store, session, list tests; live | 3.5 | — | 40 | done (#109) |
-| 12.2 | A macOS notification when the agent waits for an answer or a prompt confirmation and the window is not focused | Owner is told | Main test; live | 5.4, 6.2 | — | 30 | in progress |
+| 12.2 | A macOS notification when the agent waits for an answer or a prompt confirmation and the window is not focused | Owner is told | Renderer test; live | 5.4, 6.2 | — | 30 | done (#110) |
 
 ### After the MVP (coarse)
 - **Stage 9 — More formats:** OBJ and STL export through three.js exporters.
@@ -290,7 +290,7 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
 |---|---|---|
 | Subscription login or API key? | End of Stage 1 | Spike 1.1 decides; ADR-004 updated |
 | Delete conversations from the UI in the MVP? | Stage 3 | Done after the MVP in 12.1 |
-| macOS notifications when the agent waits | After the MVP (Stage 12) | Not requested for the MVP |
+| macOS notifications when the agent waits | After the MVP (Stage 12) | Done in 12.2 |
 | OBJ / STL export | After the MVP (Stage 9) | |
 
 ## 12. Where to start
