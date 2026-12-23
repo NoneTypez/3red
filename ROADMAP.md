@@ -209,8 +209,8 @@ criterion checked end to end.
 |---|---|---|---|---|---|---|---|
 | 7.1 | Export GLB button and save dialog | File on disk | e2e: file created | 1.9, 3.7 | — | 20 | done (#100) |
 | 7.2 | Run gltf-validator on every export; result as a feed line | Validity visible at once | Unit test | 7.1 | TDD | 20 | done (#101) |
-| 7.3 | Package `3red.app` (electron-builder, arm64, unsigned; SDK binary unpacked from asar) | App runs from `/Applications` | Launch the packaged app; the slice works | 7.2 | — | 30 | in progress |
-| 7.4 | Dependency licence check | Licence list with no incompatible licences | Licence report attached to the PR | 7.3 | — | 10 | todo |
+| 7.3 | Package `3red.app` (electron-builder, arm64, unsigned; SDK binary unpacked from asar) | App runs from `/Applications` | Launch the packaged app; the slice works | 7.2 | — | 30 | done (#102) |
+| 7.4 | Dependency licence check | Licence list with no incompatible licences | Licence report attached to the PR | 7.3 | — | 10 | in progress |
 | 7.5 | MVP acceptance: the chest scenario in the packaged app; GLB opened in Blender | MVP criterion met | Screenshots and a vault entry; each criterion item checked | 7.3, 4.10, 5.6, 6.4 | verification | 30 | todo |
 
 ### Stage 8 — Reference image (cut first)
