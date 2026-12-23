@@ -2,6 +2,7 @@
 // Plain data validated with zod, shared by the main process (storage) and the renderer.
 
 import { z } from 'zod'
+import { messageImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
 import { viewAngles } from './view'
 
@@ -21,7 +22,9 @@ export const conversationMessageSchema = z.strictObject({
   /** ISO 8601, UTC */
   at: timestamp,
   /** On the owner's request: the confirmed prompt the agent ran with, after any edits (6.4). */
-  prompt: z.string().optional()
+  prompt: z.string().optional(),
+  /** On the owner's request: the reference image sent with it (8.1). */
+  image: messageImageSchema.optional()
 })
 
 export const conversationSchema = z.strictObject({

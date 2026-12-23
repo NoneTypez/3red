@@ -76,8 +76,9 @@ function createWindow(onLoad: (window: BrowserWindow) => void): void {
 
 app.whenReady().then(async () => {
   // The open conversation owns the scene: it outlives runs and is saved with the conversation.
+  const store = createConversationStore(app.getPath('userData'))
   const session = createConversationSession({
-    store: createConversationStore(app.getPath('userData')),
+    store,
     newId: randomUUID,
     now: () => new Date(),
     onConversation: (conversation) => {
@@ -121,7 +122,7 @@ app.whenReady().then(async () => {
   // The in-process MCP server is built per run, because an MCP server instance cannot connect to
   // a second transport while the first one is open.
   const runner = createAgentRunner({
-    start: (prompt) => {
+    start: (prompt, image) => {
       const tools = createSceneTools({
         initial: session.current().scene,
         snapshot: (angle, document) => views.render(angle, document),
@@ -131,7 +132,7 @@ app.whenReady().then(async () => {
         }
       })
       const options = agentOptions({ sceneServer: tools.server, ask: questions.ask, executable })
-      return streamingRun(prompt, (input) => query({ prompt: input, options }))
+      return streamingRun(prompt, (input) => query({ prompt: input, options }), image)
     },
     emit: (event) => {
       controls.record(event)
@@ -155,9 +156,9 @@ app.whenReady().then(async () => {
         ask: (asked, askSignal) => questions.ask(asked, askSignal, 'formatting')
       }),
     // The run reports itself through events; the confirm returns as soon as it starts.
-    run: (text) => {
+    run: (text, image) => {
       controls.promptConfirmed(text)
-      void runner.run(text)
+      void runner.run(text, image)
     },
     emit: (event) => runner.emit(event)
   })
@@ -181,6 +182,7 @@ app.whenReady().then(async () => {
       openConversation: controls.openConversation,
       answer: questions.answer,
       confirmPrompt: prompts.confirm,
+      loadImage: (file) => store.loadImage(session.current().id, file),
       exportGlb: (bytes) =>
         exportToChat(bytes, {
           current: session.current,

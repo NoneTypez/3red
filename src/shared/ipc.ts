@@ -10,6 +10,7 @@ import {
   logEntrySchema,
   TARGET_LENGTH
 } from './conversation'
+import { imageFileSchema, type PromptImage, promptImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
 import { viewAngles } from './view'
 
@@ -33,14 +34,26 @@ export const IPC = {
   /** renderer → main (invoke): run the agent with the prompt card's text, as shown or edited (6.2) */
   confirmPrompt: '3red:prompt:confirm',
   /** renderer → main (invoke): save the scene's GLB bytes where the owner picks (7.1) */
-  exportGlb: '3red:scene:export'
+  exportGlb: '3red:scene:export',
+  /** renderer → main (invoke): the bytes of a stored reference image of the open chat (8.1) */
+  loadImage: '3red:conversations:image'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
 /** The longest prompt, and the longest typed answer to the agent's question (5.4). */
 export const PROMPT_LENGTH = 20_000
 
-export const promptSchema = z.strictObject({ text: z.string().trim().min(1).max(PROMPT_LENGTH) })
+export const promptSchema = z.strictObject({
+  text: z.string().trim().min(1).max(PROMPT_LENGTH),
+  /** A reference image sent with the request (8.1). */
+  image: promptImageSchema.optional()
+})
+
+/** A stored image of the open chat to load (8.1). */
+export const loadImageSchema = z.strictObject({ file: imageFileSchema })
+
+/** Main's answer to loadImage: the file's bytes. */
+export const loadImageResultSchema = z.instanceof(Uint8Array)
 
 export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
 
@@ -252,7 +265,8 @@ export type LimitEvent = Extract<AgentEvent, { type: 'limit' }>
 
 /** What the preload script exposes to the renderer as `window.threeRed`. */
 export interface ThreeRedApi {
-  sendPrompt(text: string): Promise<void>
+  /** Sends a request, with a reference image when one is attached (8.1). */
+  sendPrompt(text: string, image?: PromptImage): Promise<void>
   stop(): Promise<void>
   newConversation(): Promise<void>
   openConversation(id: string): Promise<void>
@@ -262,6 +276,8 @@ export interface ThreeRedApi {
   confirmPrompt(id: string, text: string): Promise<void>
   /** Saves GLB bytes where the owner picks (7.1); the saved file's name, or null when cancelled. */
   exportGlb(bytes: Uint8Array): Promise<string | null>
+  /** The bytes of a reference image stored in the open chat (8.1). */
+  loadImage(file: string): Promise<Uint8Array>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
   /**

@@ -251,11 +251,41 @@ describe('agent store', () => {
     expect(first?.id).not.toBe(second?.id)
   })
 
+  it('sends a reference image with the prompt and shows it on the line (8.1)', async () => {
+    const ok = vi.fn().mockResolvedValue(undefined)
+    const store = createAgentStore()
+    const image = { mediaType: 'image/png' as const, bytes: Uint8Array.from([0x89, 0x50]) }
+    await store.getState().send('like this', ok, image)
+    expect(ok).toHaveBeenCalledWith('like this', image)
+    expect(store.getState().lines[0]?.image).toEqual({ url: expect.stringMatching(/^blob:/) })
+  })
+
+  it('keeps the image file of a restored message on its line (8.1)', () => {
+    const store = createAgentStore()
+    const image = {
+      file: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png',
+      mediaType: 'image/png' as const
+    }
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [{ role: 'user', text: 'like this', at: '2026-12-23T10:00:00.000Z', image }],
+      log: []
+    })
+    expect(store.getState().lines[0]).toMatchObject({ kind: 'user', text: 'like this', image })
+  })
+
+  it('adds an error line on request, such as a refused attachment (8.1)', () => {
+    const store = createAgentStore()
+    store.getState().addError('No')
+    expect(store.getState().lines.map(({ kind, text }) => [kind, text])).toEqual([['error', 'No']])
+  })
+
   it('sends a prompt and adds an error line when sending fails', async () => {
     const ok = vi.fn().mockResolvedValue(undefined)
     const okStore = createAgentStore()
     await okStore.getState().send('add a cube', ok)
-    expect(ok).toHaveBeenCalledWith('add a cube')
+    expect(ok).toHaveBeenCalledWith('add a cube', undefined)
     expect(okStore.getState().lines.map(({ kind, text }) => [kind, text])).toEqual([
       ['user', 'add a cube']
     ])

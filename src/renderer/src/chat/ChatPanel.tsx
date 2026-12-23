@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next'
 import {
+  type ClipboardEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -8,17 +10,20 @@ import {
   useState
 } from 'react'
 import { useStore } from 'zustand'
+import type { PromptImage } from '../../../shared/image'
 import { type AgentStatus, busy } from '../../../shared/ipc'
 import type {
   AgentStore,
   FeedLine,
+  LineImage,
   PromptCardState,
   QuestionState,
   SendAnswer,
   SendConfirm
 } from '../agent/store'
 import { recheckDelay, resetClockOf } from '../panel/limit'
-import { AlertIcon, ClockIcon, Icon } from '../ui/Icon'
+import { AlertIcon, ClockIcon, CloseIcon, Icon } from '../ui/Icon'
+import { firstFile, readAttachment } from './attach'
 import { type ChatBlock, chatBlocks, formatRunTime, optionOfKey, submitsOnEnter } from './blocks'
 import { Markdown } from './Markdown'
 import { PromptCard, PromptCardView } from './PromptCard'
@@ -64,14 +69,16 @@ export function ChatPanel({
   sendPrompt,
   stopRun,
   sendAnswer,
-  confirmPrompt
+  confirmPrompt,
+  loadImage
 }: {
   store: AgentStore
   t: TFunction
-  sendPrompt: (text: string) => Promise<void>
+  sendPrompt: (text: string, image?: PromptImage) => Promise<void>
   stopRun: () => Promise<void>
   sendAnswer: SendAnswer
   confirmPrompt: SendConfirm
+  loadImage: LoadImage
 }) {
   const status = useStore(store, (state) => state.status)
   const lines = useStore(store, (state) => state.lines)
@@ -89,7 +96,9 @@ export function ChatPanel({
       question={question}
       promptCard={promptCard}
       opensAt={opensAt}
-      onSend={(text) => void store.getState().send(text, sendPrompt)}
+      onSend={(text, image) => void store.getState().send(text, sendPrompt, image)}
+      onRefuseImage={() => store.getState().addError(t('chat.imageRefused'))}
+      loadImage={loadImage}
       onStop={() => void store.getState().stop(stopRun)}
       onPick={(option) => store.getState().pick(option, sendAnswer)}
       onAnswerText={(text) => store.getState().answerText(text, sendAnswer)}
@@ -113,6 +122,9 @@ function useOpensAt(closedUntil: number | null): number | undefined {
   return delay === null ? undefined : (closedUntil as number)
 }
 
+/** Reads a stored reference image of the open chat (8.1). */
+export type LoadImage = (file: string) => Promise<Uint8Array>
+
 /** The chat column for a given state; `onSend` gets the trimmed text of a prompt. */
 export function ChatView({
   t,
@@ -127,7 +139,9 @@ export function ChatView({
   onPick = () => {},
   onAnswerText = () => {},
   onSubmitPicks = () => {},
-  onConfirmPrompt = () => {}
+  onConfirmPrompt = () => {},
+  onRefuseImage = () => {},
+  loadImage
 }: {
   t: TFunction
   status: AgentStatus
@@ -139,14 +153,21 @@ export function ChatView({
   promptCard?: PromptCardState | null
   /** The limit refused the last run: input is closed until this time, in unix seconds (5.7). */
   opensAt?: number
-  onSend: (text: string) => void
+  /** The request's text, with the attached reference image if any (8.1). */
+  onSend: (text: string, image?: PromptImage) => void
   onStop: () => void
   onPick?: (option: number) => void
   onAnswerText?: (text: string) => void
   onSubmitPicks?: () => void
   onConfirmPrompt?: (text: string) => void
+  /** A dropped or pasted file is not an image the agent can take (8.1). */
+  onRefuseImage?: () => void
+  loadImage?: LoadImage
 }) {
   const [draft, setDraft] = useState('')
+  // The reference image to send with the next request (8.1) and its preview URL; one at a time.
+  const [attached, setAttached] = useState<{ image: PromptImage; url: string } | null>(null)
+  const [dragging, setDragging] = useState(false)
   const logRef = useRef<HTMLDivElement>(null)
 
   // A request being formatted or confirmed counts as a run: Stop cancels it (6.2).
@@ -200,7 +221,41 @@ export function ChatView({
     }
     if (!text || running || closed) return
     setDraft('')
-    onSend(text)
+    detach()
+    onSend(text, attached?.image)
+  }
+  const detach = () => {
+    if (attached) URL.revokeObjectURL(attached.url)
+    setAttached(null)
+  }
+  const attach = async (file: File | undefined) => {
+    if (!file || closed) return
+    const image = await readAttachment(file)
+    if (!image) return onRefuseImage()
+    // A second image replaces the first.
+    setAttached((previous) => {
+      if (previous) URL.revokeObjectURL(previous.url)
+      return { image, url: URL.createObjectURL(file) }
+    })
+  }
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')
+  const onDragOver = (event: DragEvent) => {
+    if (!hasFiles(event)) return
+    // Without this the drop would open the file in the window.
+    event.preventDefault()
+    setDragging(true)
+  }
+  const onDrop = (event: DragEvent) => {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    setDragging(false)
+    void attach(firstFile(event.dataTransfer))
+  }
+  const onPaste = (event: ClipboardEvent) => {
+    const file = firstFile(event.clipboardData)
+    if (!file) return
+    event.preventDefault()
+    void attach(file)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const { key, shiftKey } = event
@@ -268,6 +323,7 @@ export function ChatView({
                 block={block}
                 t={t}
                 working={t(formatting ? 'chat.preparing' : 'chat.working')}
+                loadImage={loadImage}
               />
             )
           )
@@ -275,12 +331,36 @@ export function ChatView({
       </div>
       <form
         onSubmit={submit}
-        // Closed (mockup B `.compose.closed`): no fill, a dashed hairline border.
-        className={`mx-chat mb-xl rounded-composer border border-hairline pt-3.5 pr-3.5 pb-2.5 pl-4 ${
-          closed ? 'border-dashed bg-transparent' : 'bg-surface'
-        }`}
+        onDragOver={onDragOver}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        data-dragging={dragging || undefined}
+        // Closed (mockup B `.compose.closed`): no fill, a dashed hairline border. An image dragged
+        // over it is a live target: indigo border (8.1).
+        className={`mx-chat mb-xl rounded-composer border pt-3.5 pr-3.5 pb-2.5 pl-4 transition-colors duration-150 ease-[ease-out] motion-reduce:transition-none ${
+          dragging && !closed ? 'border-indigo' : 'border-hairline'
+        } ${closed ? 'border-dashed bg-transparent' : 'bg-surface'}`}
       >
+        {attached && !closed && (
+          <div className="relative mb-2.5 w-fit">
+            <img
+              src={attached.url}
+              alt={t('chat.imageAlt')}
+              className="block size-14 rounded-row border border-hairline object-cover"
+            />
+            <button
+              type="button"
+              onClick={detach}
+              aria-label={t('chat.removeImage')}
+              title={t('chat.removeImage')}
+              className="absolute -top-1.5 -right-1.5 grid size-5 cursor-pointer place-items-center rounded-tag border border-hairline bg-surface-raised text-text-muted transition-colors duration-150 ease-[ease-out] hover:text-text motion-reduce:transition-none"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        )}
         <textarea
+          onPaste={onPaste}
           readOnly={closed}
           value={closed ? '' : draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -321,6 +401,49 @@ export function ChatView({
   )
 }
 
+/**
+ * A request's reference image (8.1), at most 240 px wide: from its blob URL, or loaded from main by
+ * file name; `chat.imageMissing` when that fails.
+ */
+function ReferenceImage({ image, t, load }: { image: LineImage; t: TFunction; load?: LoadImage }) {
+  const [loaded, setLoaded] = useState<string | null | undefined>(undefined)
+  const file = 'file' in image ? image.file : null
+  const mediaType = 'file' in image ? image.mediaType : undefined
+  useEffect(() => {
+    if (file === null) return
+    if (!load) return setLoaded(null)
+    let url: string | undefined
+    let live = true
+    load(file).then(
+      (bytes) => {
+        if (!live) return
+        url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }))
+        setLoaded(url)
+      },
+      () => live && setLoaded(null)
+    )
+    return () => {
+      live = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [file, mediaType, load])
+  const src = 'url' in image ? image.url : loaded
+  if (src === null)
+    return (
+      <span data-image-missing className="text-body-small text-text-muted">
+        {t('chat.imageMissing')}
+      </span>
+    )
+  if (src === undefined) return null
+  return (
+    <img
+      src={src}
+      alt={t('chat.imageAlt')}
+      className="block max-h-60 max-w-60 rounded-bubble border border-hairline object-contain"
+    />
+  )
+}
+
 /** The agent's avatar beside its turn (mockup B `.bot`). */
 function AgentRow({ children }: { children: ReactNode }) {
   return (
@@ -340,11 +463,13 @@ function AgentRow({ children }: { children: ReactNode }) {
 export function Block({
   block,
   t,
-  working = t('chat.working')
+  working = t('chat.working'),
+  loadImage
 }: {
   block: ChatBlock
   t: TFunction
   working?: string
+  loadImage?: LoadImage
 }) {
   switch (block.kind) {
     case 'question':
@@ -366,9 +491,9 @@ export function Block({
           />
         </AgentRow>
       )
-    case 'user':
+    case 'user': {
       // The owner's message: plain text, right-aligned bubble at most 75% wide.
-      return (
+      const bubble = (
         <p
           data-kind="user"
           className="max-w-3/4 self-end whitespace-pre-wrap break-words rounded-bubble bg-surface px-3.5 py-2.5"
@@ -376,6 +501,15 @@ export function Block({
           {block.text}
         </p>
       )
+      if (!block.image) return bubble
+      // Its reference image (8.1) sits above the bubble.
+      return (
+        <div className="flex flex-col items-end gap-sm">
+          <ReferenceImage image={block.image} t={t} load={loadImage} />
+          {bubble}
+        </div>
+      )
+    }
     case 'agent':
       return (
         <AgentRow>

@@ -246,3 +246,20 @@ describe('prompt card in the chat (6.2)', () => {
     expect(html).toContain(en.chat.working)
   })
 })
+
+describe('reference images (8.1)', () => {
+  const user = (image?: { url: string }) =>
+    renderToStaticMarkup(
+      <Block block={{ kind: 'user', key: 'u', text: 'like this', image }} t={t} />
+    )
+
+  it('shows a sent image above the bubble with its alt text', () => {
+    const html = user({ url: 'blob:x' })
+    expect(html).toContain(`<img src="blob:x" alt="${en.chat.imageAlt}"`)
+    expect(html.indexOf('<img')).toBeLessThan(html.indexOf('data-kind="user"'))
+  })
+
+  it('keeps a message without an image a plain bubble', () => {
+    expect(user()).toMatch(/^<p data-kind="user"/)
+  })
+})

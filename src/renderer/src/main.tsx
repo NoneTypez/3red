@@ -13,6 +13,9 @@ import { ConversationList } from './layout/ConversationList'
 import { RightPanel } from './panel/RightPanel'
 import './styles/app.css'
 
+// One function for every render: a reference image loads once, not on each re-render (8.1).
+const loadImage = (file: string) => window.threeRed.loadImage(file)
+
 function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
   const status = useStore(store, (state) => state.status)
   const conversationId = useStore(store, (state) => state.conversationId)
@@ -60,7 +63,8 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
         <ChatPanel
           store={store}
           t={t}
-          sendPrompt={(text) => window.threeRed.sendPrompt(text)}
+          sendPrompt={(text, image) => window.threeRed.sendPrompt(text, image)}
+          loadImage={loadImage}
           stopRun={async () => window.threeRed.stop()}
           sendAnswer={(id, answers) => window.threeRed.answer(id, answers)}
           confirmPrompt={(id, text) => window.threeRed.confirmPrompt(id, text)}

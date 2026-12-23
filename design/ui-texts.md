@@ -29,6 +29,10 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `chat.placeholder` | Composer placeholder | idle, done, stopped, error | 194 |
 | `chat.enterHint` | Hint under the composer | idle, done, stopped, error | 195 |
 | `chat.send` | Send button | idle, done, stopped, error, limit (disabled) | 195, 205 |
+| `chat.removeImage` | Remove button on the attached image in the composer (8.1) | idle, done, stopped, error | — |
+| `chat.imageAlt` | Alt text of a reference image in the composer and the owner's bubble (8.1) | any | — |
+| `chat.imageRefused` | Error line when a dropped or pasted file cannot be attached (8.1) | any | — |
+| `chat.imageMissing` | In the owner's bubble when a stored image cannot be loaded (8.1) | any | — |
 | `chat.replyPlaceholder` | Composer placeholder while a run is on | running, waiting, warning, subagents | 198 |
 | `chat.runningHint` | Hint under the composer | running, warning, subagents | 199 |
 | `chat.waitingHint` | Hint under the composer | waiting | 200 |

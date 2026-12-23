@@ -4,6 +4,7 @@ import type {
   ConversationSummary,
   LogEntry
 } from '../../../shared/conversation'
+import type { MessageImage, PromptImage } from '../../../shared/image'
 import {
   type AgentEvent,
   type AgentQuestion,
@@ -44,7 +45,12 @@ function feedOf(
       place: index,
       line:
         message.role === 'user'
-          ? ({ kind: 'user', text: message.text, prompt: message.prompt } as const)
+          ? ({
+              kind: 'user',
+              text: message.text,
+              prompt: message.prompt,
+              image: message.image
+            } as const)
           : ({ kind: 'text', text: message.text } as const)
     })),
     ...log.map((entry) => ({
@@ -55,6 +61,12 @@ function feedOf(
     .sort((a, b) => a.place - b.place)
     .map(({ line }) => line)
 }
+
+/**
+ * A request's reference image (8.1): a blob URL when it was sent from this window, else the stored
+ * file's name, loaded from main when shown.
+ */
+export type LineImage = { url: string } | MessageImage
 
 /** One line of the activity feed. */
 export interface FeedLine {
@@ -84,6 +96,8 @@ export interface FeedLine {
   toolUseId?: string
   /** `tool`: the render_view angle (4.6). */
   angle?: ViewAngle
+  /** `user`: the reference image sent with the request (8.1). */
+  image?: LineImage
   /** `user`, restored from the conversation: the confirmed prompt the agent ran with (6.4). */
   prompt?: string
   /** `tool`: the render_view snapshot as a data URL, once it arrived (4.6). */
@@ -196,8 +210,14 @@ export interface AgentState {
   apply(event: AgentEvent): void
   /** Switches chats (new or open); a failed switch becomes an error line. */
   switchTo(action: () => Promise<void>): Promise<void>
+  /** Puts an error line into the chat, such as a refused attachment (8.1). */
+  addError(text: string): void
   /** Shows the prompt as the owner's line and sends it; a failed send becomes an error line. */
-  send(text: string, sendPrompt: (text: string) => Promise<void>): Promise<void>
+  send(
+    text: string,
+    sendPrompt: (text: string, image?: PromptImage) => Promise<void>,
+    image?: PromptImage
+  ): Promise<void>
   /**
    * Stops the current run once: further calls wait for the next status. A failed stop becomes an
    * error line and allows another try (the run ends through events).
@@ -230,6 +250,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         snapshot?: string
         parentToolUseId?: string
         resetsAt?: number
+        image?: LineImage
       } = {}
     ) =>
       set((state) => ({
@@ -249,7 +270,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             ...(extra.parentToolUseId === undefined
               ? {}
               : { parentToolUseId: extra.parentToolUseId }),
-            ...(extra.resetsAt === undefined ? {} : { resetsAt: extra.resetsAt })
+            ...(extra.resetsAt === undefined ? {} : { resetsAt: extra.resetsAt }),
+            ...(extra.image === undefined ? {} : { image: extra.image })
           }
         ]
       }))
@@ -602,10 +624,18 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         }
       },
       switchTo: (action) => reportFailure(action),
-      send: (text, sendPrompt) => {
+      addError: (text) => addLine('error', text),
+      send: (text, sendPrompt, image) => {
         set({ question: null })
-        addLine('user', text)
-        return reportFailure(() => sendPrompt(text))
+        addLine(
+          'user',
+          text,
+          // shortcut: the line's blob URL is never revoked; one per sent image, freed on reload.
+          image && {
+            image: { url: URL.createObjectURL(new Blob([image.bytes], { type: image.mediaType })) }
+          }
+        )
+        return reportFailure(() => sendPrompt(text, image))
       },
       async stop(stopRun) {
         if (get().stopping) return
