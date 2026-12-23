@@ -21,6 +21,11 @@ export const SCENE_TOOL_NAMES: readonly string[] = [
   'render_view'
 ].map((tool) => `mcp__${SCENE_SERVER}__${tool}`)
 
+/** The scene tools that change the scene: their log entries keep the scene after them (10.1). */
+export const SCENE_EDIT_TOOL_NAMES: readonly string[] = SCENE_TOOL_NAMES.filter(
+  (name) => !/__(list_objects|render_view)$/.test(name)
+)
+
 /**
  * The agent's report on how its snapshot compares with the request's reference picture (8.2). Not a
  * builder tool: the builder never sees the reference.

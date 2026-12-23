@@ -221,9 +221,16 @@ criterion checked end to end.
 | 8.1 | Drag or paste an image into the chat; stored and sent to the agent | Agent sees the reference | Storage test; live | 3.6 | — | 30 | done (#105) |
 | 8.2 | Agent compares the `render_view` snapshot with the reference; a feed line shows it | Comparison visible | Live | 8.1, 4.6 | claude-api | 20 | done (#106) |
 
+### Stage 10 — Step history
+**Result:** every step that changed the scene keeps the scene after it; the owner rolls back to any step from the feed.
+
+| # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
+|---|---|---|---|---|---|---|---|
+| 10.1 | The action log entry of each scene-changing call keeps the scene after it | Scenes per step on disk | Controls test; live | 4.9 | — | 30 | done (#107) |
+| 10.2 | A button on a feed step rolls the scene back to that step (no confirmation) | Rollback works | Store test; live | 10.1 | — | 40 | in progress |
+
 ### After the MVP (coarse)
 - **Stage 9 — More formats:** OBJ and STL export through three.js exporters.
-- **Stage 10 — Step history:** scene snapshot per action and rollback to any step.
 - **Stage 11 — Richer assets:** textures and UV; possibly a Blender or generator integration (needs a new ADR).
 - **Stage 12 — Comfort:** macOS notifications when the agent waits for an answer; deleting conversations.
 

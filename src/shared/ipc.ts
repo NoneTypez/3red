@@ -237,8 +237,12 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     prompt: z.string().min(1).max(PROMPT_LENGTH),
     assumptions: z.string().max(PROMPT_LENGTH)
   }),
-  /** The whole scene after an agent tool changed it. */
-  z.strictObject({ type: z.literal('scene'), scene: sceneDocumentSchema }),
+  /** The whole scene after an agent tool changed it; `toolUseId` names the call, when known (10.1). */
+  z.strictObject({
+    type: z.literal('scene'),
+    scene: sceneDocumentSchema,
+    toolUseId: toolUseIdSchema.optional()
+  }),
   /**
    * The window shows another conversation: its id, messages and action log (4.9); its scene comes
    * as `scene`.

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentQuestion } from '../../shared/ipc'
-import { BUILDER_AGENT, COMPARE_TOOL, SCENE_TOOL_NAMES, toolPolicy } from './permissions'
+import {
+  BUILDER_AGENT,
+  COMPARE_TOOL,
+  SCENE_EDIT_TOOL_NAMES,
+  SCENE_TOOL_NAMES,
+  toolPolicy
+} from './permissions'
 
 const context = {
   signal: new AbortController().signal,
@@ -172,5 +178,18 @@ describe('toolPolicy AskUserQuestion (5.4)', () => {
       message: 'The owner stopped the run.',
       interrupt: true
     })
+  })
+
+  it('lists every scene tool that changes the scene, and no other (10.1)', () => {
+    expect(SCENE_EDIT_TOOL_NAMES.map((n) => n.replace('mcp__scene__', '')).sort()).toEqual([
+      'add_primitive',
+      'boolean',
+      'group',
+      'remove_object',
+      'set_material',
+      'set_parent',
+      'transform_object',
+      'ungroup'
+    ])
   })
 })
