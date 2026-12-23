@@ -39,7 +39,7 @@ import {
   torusGeometrySchema
 } from '../../shared/scene'
 import { vec, worldPosition } from '../../shared/transform'
-import { type ViewAngle, viewAngles } from '../../shared/view'
+import { compareVerdicts, NOTES_LENGTH, type ViewAngle, viewAngles } from '../../shared/view'
 import { SCENE_SERVER } from './permissions'
 
 export interface SceneToolsDeps {
@@ -48,6 +48,11 @@ export interface SceneToolsDeps {
   snapshot?: (angle: ViewAngle, document: SceneDocument) => Promise<string>
   newId?: () => string
   initial?: SceneDocument
+  /**
+   * The run's request came with a reference picture (8.1). Without one the server has no
+   * compare_reference: a refused call would still show its verdict in the feed (review, 8.2).
+   */
+  reference?: boolean
 }
 
 const object = meshObjectSchema.shape
@@ -212,6 +217,7 @@ export function createSceneTools({
   emit,
   newId = randomUUID,
   initial = emptyScene,
+  reference = false,
   snapshot = async () => {
     throw new Error('No window to take a snapshot')
   }
@@ -558,6 +564,28 @@ export function createSceneTools({
     }
   )
 
+  // The tool only reports: the comparison is the model's own look at both pictures (8.2). The feed
+  // shows the verdict and notes from the call's input.
+  const compareReference = tool(
+    'compare_reference',
+    "Report how your last render_view compares with the request's reference picture: shape, " +
+      'proportions and colours. Call it after render_view, only when the request has a reference ' +
+      'picture. The owner sees your verdict and notes in the feed. It changes nothing.',
+    {
+      verdict: z
+        .enum(compareVerdicts)
+        .describe('matches: the model looks like the reference; differs: something is off'),
+      notes: z
+        .string()
+        .min(1)
+        .max(NOTES_LENGTH)
+        .describe(
+          'What matches and what differs, in one or two short sentences, in the language of the request'
+        )
+    },
+    async (args) => text(`Noted: ${args.verdict}.`)
+  )
+
   const tools = [
     addPrimitive,
     transformObject,
@@ -568,7 +596,8 @@ export function createSceneTools({
     ungroup,
     setParent,
     booleanTool,
-    renderView
+    renderView,
+    ...(reference ? [compareReference] : [])
   ]
   return {
     addPrimitive,
@@ -581,6 +610,9 @@ export function createSceneTools({
     setParent,
     boolean: booleanTool,
     renderView,
+    compareReference,
+    /** The names of the tools the server offers (8.2: compare_reference only with a reference). */
+    served: tools.map((t) => t.name),
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }

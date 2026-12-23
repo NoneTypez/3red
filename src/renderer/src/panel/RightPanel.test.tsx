@@ -228,6 +228,34 @@ describe('right panel', () => {
     )
   })
 
+  it('shows a compare row with its verdict and the notes on a second line (8.2)', () => {
+    const html = card(
+      panel({
+        lines: [
+          {
+            id: 0,
+            kind: 'tool',
+            text: 'mcp__scene__compare_reference',
+            verdict: 'differs',
+            notes: 'Lid too flat.'
+          },
+          { id: 1, kind: 'tool', text: 'mcp__scene__list_objects' }
+        ]
+      }),
+      'feed'
+    )
+    expect(html).toContain(
+      `${en.feed.tools.compare} <b class="font-medium text-text">${en.feed.verdicts.differs}</b>`
+    )
+    expect(html).toMatch(
+      /<p title="Lid too flat\." class="[^"]*line-clamp-2[^"]*">Lid too flat\.<\/p>/
+    )
+    // Only the row with notes grows; the others keep the 27px row.
+    const [compare, other] = html.split('data-row="tool"').slice(1)
+    expect(compare).toMatch(/^[^>]*min-h-\[27px\]/)
+    expect(other).toMatch(/^[^>]*\bh-\[27px\]/)
+  })
+
   it('keeps the now mark and the preview together at the end of the current row (4.6)', () => {
     const html = card(
       panel({

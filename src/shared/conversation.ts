@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { messageImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
-import { viewAngles } from './view'
+import { compareVerdicts, NOTES_LENGTH, viewAngles } from './view'
 
 /**
  * Conversation ids are lower-case UUIDs; they also name the files, so nothing else is accepted.
@@ -84,7 +84,9 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
     target: z.string().min(1).max(TARGET_LENGTH).optional(),
     shape: z.enum(primitiveKinds).optional(),
     operation: z.enum(booleanOperations).optional(),
-    angle: z.enum(viewAngles).optional()
+    angle: z.enum(viewAngles).optional(),
+    verdict: z.enum(compareVerdicts).optional(),
+    notes: z.string().min(1).max(NOTES_LENGTH).optional()
   }),
   z.strictObject({ kind: z.literal('stopped'), ...logPlace }),
   z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() }),

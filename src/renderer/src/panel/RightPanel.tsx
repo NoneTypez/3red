@@ -645,8 +645,12 @@ function FeedRowView({
   onSelect: (id: number) => void
   waiting: boolean
 }) {
+  // compare_reference's notes wrap onto a second line under the row (8.2).
+  const notes = row.kind === 'tool' ? row.notes : undefined
   // The first row takes the free space above it, so a short feed sits at the bottom.
-  const base = `flex h-[27px] flex-none items-center gap-row-gap rounded-feed-row px-sm text-body-small ${
+  const base = `flex ${
+    notes === undefined ? 'h-[27px]' : 'min-h-[27px] flex-wrap gap-y-0.5 py-1'
+  } flex-none items-center gap-x-row-gap rounded-feed-row px-sm text-body-small ${
     first ? 'mt-auto' : ''
   }`
   const time = (
@@ -740,6 +744,12 @@ function FeedRowView({
           />
         </button>
       )}
+      {notes !== undefined && (
+        // Indented past the time (40px) and icon (16px) columns and their gaps, under the action.
+        <p title={notes} className="m-0 line-clamp-2 basis-full pl-[76px] text-text-muted">
+          {notes}
+        </p>
+      )}
     </li>
   )
 }
@@ -782,8 +792,13 @@ function ToolRowContent({
 
 /** A tool step in words: the action, then its target in bold. */
 function ToolText({ t, row }: { t: TFunction; row: Extract<FeedRow, { kind: 'tool' }> }) {
-  // render_view names its angle in the dictionary's words (4.6).
-  const target = row.angle === undefined ? row.target : t(`feed.angles.${row.angle}`)
+  // render_view names its angle (4.6), compare_reference its verdict (8.2) in the dictionary's words.
+  const target =
+    row.angle !== undefined
+      ? t(`feed.angles.${row.angle}`)
+      : row.verdict !== undefined
+        ? t(`feed.verdicts.${row.verdict}`)
+        : row.target
   return (
     <>
       {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}

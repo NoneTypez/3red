@@ -12,7 +12,7 @@ import {
 } from './conversation'
 import { imageFileSchema, type PromptImage, promptImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
-import { viewAngles } from './view'
+import { compareVerdicts, NOTES_LENGTH, viewAngles } from './view'
 
 export const IPC = {
   /** renderer → main (invoke): start an agent run with the owner's prompt */
@@ -171,7 +171,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
    * of the object it works on, when its input names one; `shape` the primitive it adds, if any;
    * `operation` the boolean operation it runs, if any (4.5); `angle` the snapshot angle of
    * render_view and `toolUseId` the SDK's tool_use id, which a later `snapshot` event names (4.6);
-   * `parentToolUseId` the Agent call whose subagent made this call (5.3).
+   * `parentToolUseId` the Agent call whose subagent made this call (5.3); `verdict` and `notes`
+   * the agent's comparison with the reference picture (compare_reference, 8.2).
    */
   z.strictObject({
     type: z.literal('tool'),
@@ -180,6 +181,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     shape: z.enum(primitiveKinds).optional(),
     operation: z.enum(booleanOperations).optional(),
     angle: z.enum(viewAngles).optional(),
+    verdict: z.enum(compareVerdicts).optional(),
+    notes: z.string().min(1).max(NOTES_LENGTH).optional(),
     toolUseId: toolUseIdSchema.optional(),
     parentToolUseId: toolUseIdSchema.optional()
   }),

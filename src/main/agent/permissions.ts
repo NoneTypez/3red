@@ -21,6 +21,12 @@ export const SCENE_TOOL_NAMES: readonly string[] = [
   'render_view'
 ].map((tool) => `mcp__${SCENE_SERVER}__${tool}`)
 
+/**
+ * The agent's report on how its snapshot compares with the request's reference picture (8.2). Not a
+ * builder tool: the builder never sees the reference.
+ */
+export const COMPARE_TOOL = `mcp__${SCENE_SERVER}__compare_reference`
+
 /** The one subagent the agent may start (5.3): it builds with the scene tools only. */
 export const BUILDER_AGENT = 'builder'
 
@@ -38,7 +44,8 @@ export type AskOwner = (questions: AgentQuestion[], signal: AbortSignal) => Prom
 export const toolPolicy =
   ({ ask }: { ask: AskOwner }): CanUseTool =>
   async (toolName, input, { signal }) => {
-    if (SCENE_TOOL_NAMES.includes(toolName)) return { behavior: 'allow' }
+    if (SCENE_TOOL_NAMES.includes(toolName) || toolName === COMPARE_TOOL)
+      return { behavior: 'allow' }
     if (toolName === 'AskUserQuestion') {
       const parsed = questionsSchema.safeParse(input.questions)
       if (!parsed.success)

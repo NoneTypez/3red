@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentQuestion } from '../../shared/ipc'
-import { BUILDER_AGENT, SCENE_TOOL_NAMES, toolPolicy } from './permissions'
+import { BUILDER_AGENT, COMPARE_TOOL, SCENE_TOOL_NAMES, toolPolicy } from './permissions'
 
 const context = {
   signal: new AbortController().signal,
@@ -30,6 +30,11 @@ describe('toolPolicy', () => {
     for (const name of SCENE_TOOL_NAMES) {
       expect((await sceneToolsOnly(name, {}, context))?.behavior).toBe('allow')
     }
+  })
+
+  it('allows compare_reference, which is not a builder tool (8.2)', async () => {
+    expect(SCENE_TOOL_NAMES).not.toContain(COMPARE_TOOL)
+    expect((await sceneToolsOnly(COMPARE_TOOL, {}, context))?.behavior).toBe('allow')
   })
 
   it('allows the Agent tool only for the builder subagent', async () => {

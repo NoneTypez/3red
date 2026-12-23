@@ -163,6 +163,25 @@ describe('feed rows', () => {
   })
 })
 
+it('names compare_reference rows by their verdict and carries the notes (8.2)', () => {
+  const [row] = feedRows(
+    [
+      line(0, 'tool', 'mcp__scene__compare_reference', {
+        verdict: 'differs',
+        notes: 'Lid too flat.'
+      })
+    ],
+    null
+  )
+  expect(row).toMatchObject({
+    kind: 'tool',
+    action: 'compare',
+    verdict: 'differs',
+    notes: 'Lid too flat.'
+  })
+  expect(row).not.toHaveProperty('icon', expect.anything())
+})
+
 describe('objectOfRow', () => {
   const object = (id: string, name: string): SceneObject => ({
     id,

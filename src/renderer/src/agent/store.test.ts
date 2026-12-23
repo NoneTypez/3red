@@ -499,6 +499,35 @@ describe('render_view snapshots (4.6)', () => {
 })
 
 describe('agent store restoring the action log', () => {
+  it("keeps compare_reference's verdict and notes, live and restored (8.2)", () => {
+    const COMPARE = 'mcp__scene__compare_reference'
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store
+      .getState()
+      .apply({ type: 'tool', name: COMPARE, verdict: 'differs', notes: 'Lid too flat.' })
+    expect(store.getState().lines.at(-1)).toMatchObject({
+      kind: 'tool',
+      text: COMPARE,
+      verdict: 'differs',
+      notes: 'Lid too flat.'
+    })
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [{ role: 'user', text: 'a chest like this', at: '2026-12-23T10:00:00.000Z' }],
+      log: [
+        { kind: 'tool', after: 1, runMs: 900, name: COMPARE, verdict: 'matches', notes: 'Close.' }
+      ]
+    })
+    expect(store.getState().lines.at(-1)).toMatchObject({
+      kind: 'tool',
+      text: COMPARE,
+      verdict: 'matches',
+      notes: 'Close.'
+    })
+  })
+
   it('places log rows after the message they followed, in file order', () => {
     const store = createAgentStore()
     store.getState().apply({

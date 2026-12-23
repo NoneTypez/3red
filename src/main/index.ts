@@ -125,6 +125,7 @@ app.whenReady().then(async () => {
     start: (prompt, image) => {
       const tools = createSceneTools({
         initial: session.current().scene,
+        reference: image !== undefined,
         snapshot: (angle, document) => views.render(angle, document),
         emit: (event) => {
           controls.record(event)

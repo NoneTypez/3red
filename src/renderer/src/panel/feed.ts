@@ -1,5 +1,5 @@
 import { findObjectByName, SceneActionError, type SceneDocument } from '../../../shared/scene'
-import type { ViewAngle } from '../../../shared/view'
+import type { CompareVerdict, ViewAngle } from '../../../shared/view'
 import type { FeedLine } from '../agent/store'
 
 /** The mockup B icons of the scene tools. */
@@ -10,7 +10,8 @@ export type ToolIconName = 'box' | 'paint' | 'move' | 'ask'
  * add_primitive names its shape: `feed.tools.add.<shape>`. remove_object, list_objects (4.2) and the
  * hierarchy tools (4.4) have no mockup icon: their rows keep an empty icon column. boolean (4.5) names
  * its operation, `feed.tools.boolean.<operation>`, and has no icon either. render_view (4.6) shows its
- * angle, `feed.angles.<angle>`, as the target, and its snapshot once it came.
+ * angle, `feed.angles.<angle>`, as the target, and its snapshot once it came. compare_reference (8.2)
+ * shows its verdict, `feed.verdicts.<verdict>`, as the target and its notes under the row.
  */
 export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconName }>> = {
   mcp__scene__add_primitive: { key: 'add', icon: 'box' },
@@ -23,6 +24,7 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__set_parent: { key: 'setParent' },
   mcp__scene__boolean: { key: 'boolean' },
   mcp__scene__render_view: { key: 'view' },
+  mcp__scene__compare_reference: { key: 'compare' },
   // The agent hands a part to the builder subagent (5.3); the target is its task.
   Agent: { key: 'agent' },
   // The agent asks the owner in the chat (5.4).
@@ -58,6 +60,9 @@ export type FeedRow =
       angle?: ViewAngle
       /** render_view: the snapshot as a data URL, once it came (4.6). */
       snapshot?: string
+      /** compare_reference: the agent's verdict, shown as the target, and its notes (8.2). */
+      verdict?: CompareVerdict
+      notes?: string
       /** The step the running agent is on: the last row, when it is a tool of the running run. */
       current: boolean
       /** The last step of a run that is done: the last row, when it is a tool of that run. */
@@ -101,6 +106,8 @@ export function feedRows(
         target: line.target,
         ...(line.angle === undefined ? {} : { angle: line.angle }),
         ...(line.snapshot === undefined ? {} : { snapshot: line.snapshot }),
+        ...(line.verdict === undefined ? {} : { verdict: line.verdict }),
+        ...(line.notes === undefined ? {} : { notes: line.notes }),
         current: false,
         last: false
       })

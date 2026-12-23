@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { AgentEvent } from '../../shared/ipc'
-import { SCENE_SERVER, SCENE_TOOL_NAMES } from './permissions'
+import { COMPARE_TOOL, SCENE_SERVER, SCENE_TOOL_NAMES } from './permissions'
 import { createSceneTools } from './scene-tools'
 
 function setup() {
@@ -1097,5 +1097,29 @@ describe('render_view', () => {
   it('tells the model which side each angle shows', () => {
     const { tools } = withShapes()
     expect(tools.renderView.description).toContain('front looks at the +Z side')
+  })
+})
+
+describe('compare_reference', () => {
+  const args = { verdict: 'differs' as const, notes: 'The lid is too flat.' }
+
+  it('is served only when the request has a reference picture', () => {
+    expect(setup().tools.served).not.toContain('compare_reference')
+    const withReference = createSceneTools({ emit: () => {}, reference: true })
+    expect(withReference.served.at(-1)).toBe('compare_reference')
+  })
+
+  it('notes the verdict when there is a reference and changes nothing', async () => {
+    const events: AgentEvent[] = []
+    const tools = createSceneTools({ emit: (e) => events.push(e), reference: true })
+    const result = await tools.compareReference.handler(args, {})
+    expect(result).not.toHaveProperty('isError')
+    expect(result.content).toEqual([{ type: 'text', text: 'Noted: differs.' }])
+    expect(events).toEqual([])
+  })
+
+  it('is served by the scene server under COMPARE_TOOL', () => {
+    const { tools } = setup()
+    expect(`mcp__${SCENE_SERVER}__${tools.compareReference.name}`).toBe(COMPARE_TOOL)
   })
 })
