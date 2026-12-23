@@ -33,7 +33,7 @@ the saved GLB opens in Blender (or Godot) without errors.
 
 ## 3. Non-goals (not in the first version)
 - Blender or text-to-3D generators (e.g. Meshy) inside the app — geometry is three.js only (ADR-003).
-- Textures, UV unwrapping, rigging, animation — low-poly flat-material assets first.
+- Image textures, UV unwrapping, rigging, animation — low-poly flat-material assets first (procedural textures came in Stage 11, ADR-012).
 - FBX export — three.js has no FBX exporter; GLB covers Unity, Godot and Blender.
 - Rollback to a step and per-step approval — the feed and Stop are enough control for the MVP.
 - Windows / Linux builds, code signing, notarization, auto-update — personal macOS app.
@@ -84,7 +84,7 @@ The Agent SDK is pre-1.0 and released almost daily: versions are pinned exactly 
 | all | byte-grill-review | Review every PR before merge, until `VERDICT: SATISFIED` | installed |
 | 1, 4, 5, 6 | claude-api | Agent SDK reference | installed |
 | 2, 3 | impeccable, frontend-design | Mockup variants, then UI built to the mockup | installed |
-| 1, 4, 7 | threejs-skills (CloudAI-X) | Current three.js API (geometry, materials, loaders, asset pipeline) | install: `npx skills add cloudai-x/threejs-skills` (github.com/CloudAI-X/threejs-skills) |
+| 1, 4, 7, 11 | threejs-skills (CloudAI-X) | Current three.js API (geometry, materials, textures, loaders, asset pipeline) | install: `npx skills add cloudai-x/threejs-skills` (github.com/CloudAI-X/threejs-skills) |
 | 5 | dataviz | Limit meter | installed |
 | all | run | Launch the app and check changes live | installed |
 
@@ -244,8 +244,17 @@ criterion checked end to end.
 |---|---|---|---|---|---|---|---|
 | 9.1 | The Export button opens a GLB / OBJ / STL menu; OBJ and STL through three.js exporters, geometry only, logged in the feed without a check | Three formats | Renderer, IPC, main tests; e2e | 7.2 | taste | 40 | done (#111) |
 
-### After the MVP (coarse)
-- **Stage 11 — Richer assets:** textures and UV; possibly a Blender or generator integration (needs a new ADR).
+### Stage 11 — Textures (ADR-012)
+**Result:** the agent gives a shape a procedural texture (wood, planks, stone, brick, noise) drawn in three.js in two
+colours, 64x64 px without smoothing, laid on by box projection in world units; GLB carries it as PNG, OBJ and STL
+stay shape only (owner, 2026-12-23).
+
+| # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
+|---|---|---|---|---|---|---|---|
+| 11.1 | Optional material `texture` {pattern, color2, scale}; `set_material` sets or clears it; first pattern `noise` drawn by a pure deterministic function as 64x64 RGBA pixels into a `DataTexture`, nearest filter, repeat; box-projection UV per face normal on a non-indexed geometry (`toNonIndexed()`), in world units: the object's world scale (parent groups included), computed from the document by `worldMatrix` in `src/shared/transform.ts` (three.js nodes are not reparented yet when the mesh updates), is part of the geometry cache key, so a scale or parent change rebuilds the UV; meshes free the texture with the material; the scene diff counts a texture change; OBJ export drops the UV (shape only) | One texture on any shape | Shared pixel + UV tests (box and sphere, scale, parent-scale and reparent change), tool test, OBJ has no `vt`; `render_view` live | 4.3 | threejs-textures | 60 | in progress |
+| 11.2 | Patterns `wood`, `planks`, `stone`, `brick` | Five patterns | Pixel tests; `render_view` per pattern | 11.1 | threejs-textures | 50 | todo |
+| 11.3 | GLB export embeds the textures as PNG (GLTFExporter needs a canvas, so after 11.1 a textured GLB may already carry an unchecked image; this task makes it right); validator 0 errors | Textured GLB | e2e export of a textured scene + main validator 0 errors; Blender import | 11.1, 9.1 | threejs-loaders | 40 | todo |
+| 11.4 | Agent prompt: when and how to texture; live check on a textured asset | Agent uses textures | Prompt test; live chest | 11.2 | — | 30 | todo |
 
 ## 8. Key decisions
 One line each; the full ADRs live in the local vault (`vault/ADR/`).
@@ -266,6 +275,9 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
   `DESIGN.md` with the owner's consent.
 - ADR-011 — Theater-style process: no GitHub Actions CI, `npm run check` locally before a PR, one coherent
   PR per task (issue optional), one `byte-grill-review` loop until `VERDICT: SATISFIED`; changes ADR-008.
+- ADR-012 — Procedural textures in three.js only (five patterns, two colours, 64x64 px, nearest filter), box-projection
+  UV in world units, patterns drawn by pure deterministic functions, embedded PNG in GLB, OBJ/STL shape only; no Blender,
+  generators or image textures.
 
 ## 9. Risks
 | Risk | Probability | Impact | Mitigation | Task |
