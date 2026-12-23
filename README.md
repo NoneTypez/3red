@@ -8,7 +8,10 @@ layout: sidebar, conversation, live 3D view.
 Planning. See [ROADMAP.md](ROADMAP.md) (added via the "Approve project roadmap" PR).
 
 ## Getting started
-Setup commands will be added in Stage 0.
+- `npm install`, then `npm run dev` for the app with hot reload.
+- `npm run check`: lint, type check and unit tests; `npm run e2e`: Electron tests on a fresh build.
+- `npm run package`: `dist/mac-arm64/3red.app` (arm64, unsigned, default icon); copy it to `/Applications`.
+  It uses the Claude subscription login of the Mac's user, like the dev app.
 
 ## Development process
 Issue → branch → pull request with tests. Commits follow Conventional Commits.

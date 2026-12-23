@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { type AgentEvent, busy } from '../shared/ipc'
+import { claudeExecutable } from './agent/executable'
 import { agentOptions } from './agent/options'
 import { createQuestions } from './agent/questions'
 import { createAgentRunner } from './agent/run'
@@ -115,6 +116,8 @@ app.whenReady().then(async () => {
     send: (request) => sendViewRequest(BrowserWindow.getAllWindows(), appUrl, request)
   })
 
+  const executable = claudeExecutable(app.isPackaged)
+
   // The in-process MCP server is built per run, because an MCP server instance cannot connect to
   // a second transport while the first one is open.
   const runner = createAgentRunner({
@@ -127,7 +130,7 @@ app.whenReady().then(async () => {
           broadcast(event)
         }
       })
-      const options = agentOptions({ sceneServer: tools.server, ask: questions.ask })
+      const options = agentOptions({ sceneServer: tools.server, ask: questions.ask, executable })
       return streamingRun(prompt, (input) => query({ prompt: input, options }))
     },
     emit: (event) => {
@@ -147,6 +150,7 @@ app.whenReady().then(async () => {
     format: (raw, signal) =>
       formatPrompt(raw, {
         root: app.getPath('userData'),
+        executable,
         signal,
         ask: (asked, askSignal) => questions.ask(asked, askSignal, 'formatting')
       }),

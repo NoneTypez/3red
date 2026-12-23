@@ -17,6 +17,8 @@ export interface AgentOptionsDeps {
   ask: AskOwner
   /** Environment of the SDK subprocess; default: this process's env without owner overrides. */
   env?: Record<string, string>
+  /** The `claude` binary; undefined lets the SDK find it (7.3, `claudeExecutable`). */
+  executable?: string
 }
 
 /**
@@ -35,10 +37,12 @@ export function agentEnv(source: Record<string, string | undefined>): Record<str
 export function agentOptions({
   sceneServer,
   ask,
-  env = agentEnv(process.env)
+  env = agentEnv(process.env),
+  executable
 }: AgentOptionsDeps): Options {
   return {
     env,
+    pathToClaudeCodeExecutable: executable,
     // A string is a custom prompt: Claude Code's own prompt (files, shell, git) is not sent.
     systemPrompt: SCENE_SYSTEM_PROMPT,
     // No built-in tools (Bash, Read, Write, Skill...) but Agent, which canUseTool lets start only the

@@ -1,0 +1,16 @@
+# 3red.app for the owner's Mac (7.3): arm64, unsigned, default Electron icon (owner, 2026-12-23).
+appId: com.nonetypez.3red
+productName: 3red
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+# The SDK spawns its claude binary, which cannot run from inside app.asar (src/main/agent/executable.ts).
+asarUnpack:
+  - node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/**
+mac:
+  target:
+    - target: dir
+      arch: arm64
+  identity: null
