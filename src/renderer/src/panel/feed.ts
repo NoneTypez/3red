@@ -63,6 +63,10 @@ export type FeedRow =
       /** compare_reference: the agent's verdict, shown as the target, and its notes (8.2). */
       verdict?: CompareVerdict
       notes?: string
+      /** The call's SDK tool_use id, which a rollback names (10.2). */
+      toolUseId?: string
+      /** The call changed the scene: the scene can be rolled back to it (10.2). */
+      restorable: boolean
       /** The step the running agent is on: the last row, when it is a tool of the running run. */
       current: boolean
       /** The last step of a run that is done: the last row, when it is a tool of that run. */
@@ -80,10 +84,14 @@ export type FeedRow =
       errors: number | null
       warnings: number | null
     }
+  /** The owner rolled the scene back to `step`, the row of that call; null if it is not shown (10.2). */
+  | { id: number; kind: 'rollback'; runMs?: undefined; step: ToolRow | null }
+
+type ToolRow = Extract<FeedRow, { kind: 'tool' }>
 
 /**
- * The feed rows for the store lines: tool calls, the stopped / failed / limit end of a run and
- * saved exports (7.2).
+ * The feed rows for the store lines: tool calls, the stopped / failed / limit end of a run,
+ * saved exports (7.2) and rollbacks (10.2).
  * `runFirstLineId` is the first line id of the running run, null when no run goes on;
  * `doneFirstLineId` the first line id of the run that just ended done, null otherwise.
  */
@@ -93,10 +101,11 @@ export function feedRows(
   doneFirstLineId: number | null = null
 ): FeedRow[] {
   const rows: FeedRow[] = []
+  const steps = new Map<string, ToolRow>()
   for (const line of lines) {
     if (line.kind === 'tool') {
       const action = actionKey(line)
-      rows.push({
+      const row: ToolRow = {
         id: line.id,
         kind: 'tool',
         runMs: line.runMs,
@@ -108,9 +117,16 @@ export function feedRows(
         ...(line.snapshot === undefined ? {} : { snapshot: line.snapshot }),
         ...(line.verdict === undefined ? {} : { verdict: line.verdict }),
         ...(line.notes === undefined ? {} : { notes: line.notes }),
+        ...(line.toolUseId === undefined ? {} : { toolUseId: line.toolUseId }),
+        restorable: line.restorable === true,
         current: false,
         last: false
-      })
+      }
+      rows.push(row)
+      if (line.toolUseId !== undefined) steps.set(line.toolUseId, row)
+    } else if (line.kind === 'rollback') {
+      const step = line.toolUseId === undefined ? undefined : steps.get(line.toolUseId)
+      rows.push({ id: line.id, kind: 'rollback', step: step ?? null })
     } else if (line.kind === 'stopped' || line.kind === 'failed' || line.kind === 'limit') {
       rows.push({ id: line.id, kind: line.kind, runMs: line.runMs })
     } else if (line.kind === 'export') {
@@ -123,8 +139,8 @@ export function feedRows(
       })
     }
   }
-  // An export saved during a run is no step of it: the current / last step is the last other row.
-  const last = rows.findLast((row) => row.kind !== 'export')
+  // An export or a rollback is no step of a run: the current / last step is the last other row.
+  const last = rows.findLast((row) => row.kind !== 'export' && row.kind !== 'rollback')
   if (runFirstLineId !== null && last?.kind === 'tool' && last.id >= runFirstLineId)
     last.current = true
   if (doneFirstLineId !== null && last?.kind === 'tool' && last.id >= doneFirstLineId)

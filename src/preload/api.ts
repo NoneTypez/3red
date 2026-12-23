@@ -10,6 +10,7 @@ import {
   loadImageSchema,
   openConversationSchema,
   promptSchema,
+  rollbackSchema,
   type ThreeRedApi,
   type ViewRenderReply,
   viewRenderRequestSchema
@@ -56,6 +57,9 @@ export function createThreeRedApi(
       return loadImageResultSchema.parse(
         await ipc.invoke(IPC.loadImage, loadImageSchema.parse({ file }))
       )
+    },
+    async rollback(toolUseId) {
+      await ipc.invoke(IPC.rollback, rollbackSchema.parse({ toolUseId }))
     },
     onAgentEvent(listener) {
       const handler = (_event: IpcRendererEvent, payload: unknown) => {

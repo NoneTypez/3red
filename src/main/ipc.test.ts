@@ -36,7 +36,8 @@ function setup(senderFrame: unknown = appFrame) {
     answer: vi.fn(),
     confirmPrompt: vi.fn(),
     exportGlb: vi.fn(async () => 'Chest.glb'),
-    loadImage: vi.fn(async () => Uint8Array.from([1]))
+    loadImage: vi.fn(async () => Uint8Array.from([1])),
+    rollback: vi.fn()
   }
   const onViewRendered = vi.fn()
   registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
@@ -80,6 +81,15 @@ describe('registerAgentIpc', () => {
     expect(agent.loadImage).toHaveBeenCalledWith(file)
     await expect(call(IPC.loadImage, { file: '../secret.png' })).rejects.toThrow()
     expect(agent.loadImage).toHaveBeenCalledOnce()
+  })
+
+  it('rolls back to a step named by a tool_use id only (10.2)', async () => {
+    const { agent, call } = setup()
+    await call(IPC.rollback, { toolUseId: 'toolu_1' })
+    expect(agent.rollback).toHaveBeenCalledWith('toolu_1')
+    await expect(call(IPC.rollback, { toolUseId: '' })).rejects.toThrow()
+    await expect(call(IPC.rollback, { toolUseId: 'toolu_1', scene: {} })).rejects.toThrow()
+    expect(agent.rollback).toHaveBeenCalledOnce()
   })
 
   it('stops the agent and accepts no payload', async () => {
@@ -126,8 +136,10 @@ describe('registerAgentIpc sender check', () => {
         file: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png'
       })
     ).rejects.toThrow(/sender/)
+    await expect(call(IPC.rollback, { toolUseId: 'toolu_1' })).rejects.toThrow(/sender/)
     expect(agent.sendPrompt).not.toHaveBeenCalled()
     expect(agent.loadImage).not.toHaveBeenCalled()
+    expect(agent.rollback).not.toHaveBeenCalled()
     expect(agent.stop).not.toHaveBeenCalled()
     expect(agent.newConversation).not.toHaveBeenCalled()
     expect(agent.openConversation).not.toHaveBeenCalled()

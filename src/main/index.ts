@@ -184,6 +184,11 @@ app.whenReady().then(async () => {
       answer: questions.answer,
       confirmPrompt: prompts.confirm,
       loadImage: (file) => store.loadImage(session.current().id, file),
+      rollback: (toolUseId) => {
+        const scene = controls.rollback(toolUseId)
+        broadcast({ type: 'rollback', toolUseId })
+        broadcast({ type: 'scene', scene })
+      },
       exportGlb: (bytes) =>
         exportToChat(bytes, {
           current: session.current,

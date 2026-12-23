@@ -182,6 +182,28 @@ it('names compare_reference rows by their verdict and carries the notes (8.2)', 
   expect(row).not.toHaveProperty('icon', expect.anything())
 })
 
+it('shows a rollback with the row of its step, as no step of a run (10.2)', () => {
+  const rows = feedRows(
+    [
+      line(0, 'tool', 'mcp__scene__add_primitive', {
+        shape: 'box',
+        target: 'Crate',
+        toolUseId: 'toolu_a',
+        restorable: true
+      }),
+      line(1, 'tool', 'mcp__scene__list_objects'),
+      line(2, 'rollback', '', { toolUseId: 'toolu_a' }),
+      line(3, 'rollback', '', { toolUseId: 'toolu_gone' })
+    ],
+    null,
+    0
+  )
+  expect(rows[0]).toMatchObject({ kind: 'tool', toolUseId: 'toolu_a', restorable: true })
+  expect(rows[1]).toMatchObject({ kind: 'tool', restorable: false, last: true })
+  expect(rows[2]).toEqual({ id: 2, kind: 'rollback', step: rows[0] })
+  expect(rows[3]).toEqual({ id: 3, kind: 'rollback', step: null })
+})
+
 describe('objectOfRow', () => {
   const object = (id: string, name: string): SceneObject => ({
     id,

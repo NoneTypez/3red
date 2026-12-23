@@ -528,6 +528,47 @@ describe('agent store restoring the action log', () => {
     })
   })
 
+  it('marks steps that changed the scene and adds rollback lines, live and restored (10.2)', () => {
+    const ADD = 'mcp__scene__add_primitive'
+    const store = createAgentStore()
+    store.getState().apply({ type: 'status', status: 'running' })
+    store.getState().apply({ type: 'tool', name: ADD, target: 'Crate', toolUseId: 'toolu_a' })
+    store.getState().apply({ type: 'tool', name: ADD, target: 'Lid', toolUseId: 'toolu_b' })
+    store.getState().apply({ type: 'scene', scene: { objects: [] }, toolUseId: 'toolu_a' })
+    const restorable = () =>
+      store
+        .getState()
+        .lines.filter((line) => line.kind === 'tool')
+        .map((line) => line.restorable === true)
+    expect(restorable()).toEqual([true, false])
+    store.getState().apply({ type: 'status', status: 'done' })
+    store.getState().apply({ type: 'rollback', toolUseId: 'toolu_a' })
+    expect(store.getState().lines.at(-1)).toMatchObject({ kind: 'rollback', toolUseId: 'toolu_a' })
+
+    store.getState().apply({
+      type: 'conversation',
+      id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f',
+      messages: [{ role: 'user', text: 'a crate', at: '2026-12-23T10:00:00.000Z' }],
+      log: [
+        {
+          kind: 'tool',
+          after: 1,
+          runMs: 1,
+          name: ADD,
+          scene: { objects: [] },
+          toolUseId: 'toolu_a'
+        },
+        { kind: 'tool', after: 1, runMs: 2, name: 'mcp__scene__list_objects' },
+        { kind: 'rollback', after: 1, toolUseId: 'toolu_a' }
+      ]
+    })
+    const lines = store.getState().lines.slice(-3)
+    expect(lines[0]).toMatchObject({ kind: 'tool', toolUseId: 'toolu_a', restorable: true })
+    expect(lines[0]).not.toHaveProperty('scene')
+    expect(lines[1]).not.toHaveProperty('restorable')
+    expect(lines[2]).toMatchObject({ kind: 'rollback', toolUseId: 'toolu_a' })
+  })
+
   it('places log rows after the message they followed, in file order', () => {
     const store = createAgentStore()
     store.getState().apply({

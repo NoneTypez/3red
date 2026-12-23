@@ -115,6 +115,10 @@
       "close": "Close snapshot",
       "alt": "Agent's view, {{angle}}"
     },
+    "rollback": {
+      "action": "Roll back to this step",
+      "line": "rolled back to:"
+    },
     "export": {
       "line": "Exported {{name}} · {{result}}",
       "valid": "valid",

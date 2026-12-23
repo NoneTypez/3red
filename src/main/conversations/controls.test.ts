@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { LogEntry } from '../../shared/conversation'
 import type { AgentEvent } from '../../shared/ipc'
 import { emptyScene, type SceneDocument } from '../../shared/scene'
 import { createConversationControls, recordAgentEvent } from './controls'
@@ -18,7 +19,7 @@ function fakeSession() {
     addMessage: vi.fn(),
     setScene: vi.fn(),
     setPrompt: vi.fn(),
-    log: vi.fn(() => []),
+    log: vi.fn((): readonly LogEntry[] => []),
     addLog: vi.fn(),
     idle: vi.fn(async () => {})
   } satisfies ConversationSession
@@ -289,6 +290,47 @@ describe('conversation controls writing the action log', () => {
       controls.record({ type: 'status', status: 'stopped' })
       expect(session.addLog.mock.calls.map(([e]) => e.kind)).toEqual(['tool', 'tool', 'stopped'])
       expect(session.addLog.mock.calls.some(([e]) => 'scene' in e)).toBe(false)
+    })
+
+    it('names the call in an entry with a scene, for a rollback (10.2)', () => {
+      const { session, controls } = started()
+      controls.record(tool('toolu_a'))
+      controls.record({ type: 'scene', scene: scene('A'), toolUseId: 'toolu_a' })
+      controls.record({ type: 'toolResult', toolUseId: 'toolu_a', isError: false })
+      expect(session.addLog.mock.calls[0]?.[0]).toMatchObject({
+        scene: scene('A'),
+        toolUseId: 'toolu_a'
+      })
+    })
+
+    describe('rollback (10.2)', () => {
+      const logged = (session: ReturnType<typeof fakeSession>) =>
+        session.log.mockReturnValue([
+          { kind: 'tool', after: 1, runMs: 1, name: 'mcp__scene__list_objects' },
+          { kind: 'tool', after: 1, runMs: 2, name: 'x', scene: scene('A'), toolUseId: 'toolu_a' },
+          { kind: 'tool', after: 1, runMs: 3, name: 'x', scene: scene('B'), toolUseId: 'toolu_b' }
+        ])
+
+      it('sets the scene of the named step and logs the rollback', () => {
+        const { session, controls } = setup()
+        logged(session)
+        expect(controls.rollback('toolu_a')).toEqual(scene('A'))
+        expect(session.setScene).toHaveBeenCalledExactlyOnceWith(scene('A'))
+        expect(session.addLog).toHaveBeenCalledExactlyOnceWith({
+          kind: 'rollback',
+          toolUseId: 'toolu_a'
+        })
+      })
+
+      it('refuses a step without a scene, and during a run', () => {
+        const { session, state, controls } = setup()
+        logged(session)
+        expect(() => controls.rollback('toolu_x')).toThrow(/no saved scene/)
+        state.running = true
+        expect(() => controls.rollback('toolu_a')).toThrow(/run to end/)
+        expect(session.setScene).not.toHaveBeenCalled()
+        expect(session.addLog).not.toHaveBeenCalled()
+      })
     })
 
     it('keeps the scene of a call stopped after it changed the scene', () => {

@@ -71,10 +71,15 @@ export const exportResultSchema = {
   warnings: z.int().min(0).nullable()
 }
 
+/** Longest SDK tool_use id a tool or snapshot event carries. */
+const TOOL_USE_ID_LENGTH = 200
+export const toolUseIdSchema = z.string().min(1).max(TOOL_USE_ID_LENGTH)
+
 /**
  * One line of the action log `<id>.jsonl` (4.9): a tool call of a run, or the end of a stopped or
  * failed run with its last error as the reason, or of a run the limit refused with its reset time
- * (unix seconds, 5.7), or a saved export with its check (7.2, outside any run). Snapshots are not stored.
+ * (unix seconds, 5.7), or a saved export with its check (7.2, outside any run), or a rollback
+ * (10.2, outside any run). Snapshots are not stored.
  */
 export const logEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -87,13 +92,19 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
     angle: z.enum(viewAngles).optional(),
     verdict: z.enum(compareVerdicts).optional(),
     notes: z.string().min(1).max(NOTES_LENGTH).optional(),
-    /** The scene right after a call that changed it (10.1); left out for calls that did not. */
-    scene: sceneDocumentSchema.optional()
+    /**
+     * The scene right after a call that changed it (10.1), with the call's id, which a rollback
+     * names (10.2); both left out for calls that did not.
+     */
+    scene: sceneDocumentSchema.optional(),
+    toolUseId: toolUseIdSchema.optional()
   }),
   z.strictObject({ kind: z.literal('stopped'), ...logPlace }),
   z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() }),
   z.strictObject({ kind: z.literal('limit'), ...logPlace, resetsAt: z.number().positive() }),
-  z.strictObject({ kind: z.literal('export'), after: logPlace.after, ...exportResultSchema })
+  z.strictObject({ kind: z.literal('export'), after: logPlace.after, ...exportResultSchema }),
+  /** The owner rolled the scene back to the step of this call (10.2, outside any run). */
+  z.strictObject({ kind: z.literal('rollback'), after: logPlace.after, toolUseId: toolUseIdSchema })
 ])
 
 export type LogEntry = z.infer<typeof logEntrySchema>

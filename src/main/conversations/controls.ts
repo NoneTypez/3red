@@ -46,7 +46,7 @@ export function createConversationControls(deps: {
     while (pending[0] && (all || !pending[0].waiting)) {
       const { entry, toolUseId } = pending.shift() as (typeof pending)[number]
       const scene = toolUseId === undefined ? undefined : scenes.get(toolUseId)
-      session.addLog(scene ? { ...entry, scene } : entry)
+      session.addLog(scene ? { ...entry, scene, toolUseId } : entry)
     }
     if (all) scenes.clear()
   }
@@ -127,6 +127,21 @@ export function createConversationControls(deps: {
         recordAgentEvent(session, event)
         log(event)
       }
+    },
+    /**
+     * Sets the scene back to the one after the logged step of this call and logs the rollback (10.2);
+     * returns that scene. Refused during a run, the prompt card and a chat switch.
+     */
+    rollback(toolUseId: string): SceneDocument {
+      if (switching) throw new Error('Wait for the chat to open before rolling back.')
+      if (deps.isRunning()) throw new Error('Wait for the agent run to end before rolling back.')
+      const step = session
+        .log()
+        .find((entry) => entry.kind === 'tool' && entry.toolUseId === toolUseId)
+      if (step?.kind !== 'tool' || !step.scene) throw new Error('That step has no saved scene.')
+      session.setScene(step.scene)
+      session.addLog({ kind: 'rollback', toolUseId })
+      return step.scene
     },
     newConversation: () => switchTo(() => session.newChat()),
     openConversation: (id: string) => switchTo(() => session.open(id))

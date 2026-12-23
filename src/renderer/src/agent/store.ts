@@ -36,9 +36,10 @@ function feedOf(
       return { kind: 'limit', text: '', runMs: entry.runMs, resetsAt: entry.resetsAt }
     if (entry.kind === 'export')
       return { kind: 'export', text: entry.name, errors: entry.errors, warnings: entry.warnings }
-    // The scene after the step (10.1) stays in the log; the feed does not use it yet.
-    const { kind: _, after: __, name, scene: ___, ...call } = entry
-    return { kind: 'tool', text: name, ...call }
+    if (entry.kind === 'rollback') return { kind: 'rollback', text: '', toolUseId: entry.toolUseId }
+    // The scene after the step (10.1) stays in main; the feed only learns it can roll back to it.
+    const { kind: _, after: __, name, scene, ...call } = entry
+    return { kind: 'tool', text: name, ...call, ...(scene ? { restorable: true } : {}) }
   }
   // Message i sorts at i; an entry after n messages sorts just before message n. sort() is stable.
   return [
@@ -76,9 +77,10 @@ export interface FeedLine {
    * `user`: the owner's message; `text`: the agent's reply; `tool`: a tool call; `error`: an error
    * outside a finished run's own line; `stopped`: the owner stopped the run; `failed`: the run
    * ended with an error, `text` is its reason; `limit`: the subscription limit refused the run (5.7);
-   * `export`: the owner saved an export, `text` is the file name (7.2).
+   * `export`: the owner saved an export, `text` is the file name (7.2); `rollback`: the owner rolled
+   * the scene back to the step of `toolUseId` (10.2).
    */
-  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed' | 'limit' | 'export'
+  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed' | 'limit' | 'export' | 'rollback'
   text: string
   /** `limit`: when the limit resets, in unix seconds. */
   resetsAt?: number
@@ -93,8 +95,10 @@ export interface FeedLine {
   shape?: PrimitiveKind
   /** `tool`: the boolean operation the call runs, when it runs one (4.5). */
   operation?: BooleanOperation
-  /** `tool`: the SDK tool_use id, which a snapshot event names (4.6). */
+  /** `tool`: the SDK tool_use id, which a snapshot event names (4.6); `rollback`: its step's. */
   toolUseId?: string
+  /** `tool`: the call changed the scene, so the scene can be rolled back to it (10.2). */
+  restorable?: boolean
   /** `tool`: the render_view angle (4.6). */
   angle?: ViewAngle
   /** `tool`: compare_reference's verdict and notes (8.2). */
@@ -447,8 +451,24 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
               set({ promptCard: null })
             set({ status: event.status, stopping: false })
             return
-          case 'scene':
-            set({ scene: event.scene })
+          case 'scene': {
+            const { toolUseId } = event
+            set((state) => ({
+              scene: event.scene,
+              ...(toolUseId === undefined
+                ? {}
+                : {
+                    lines: state.lines.map((line) =>
+                      line.kind === 'tool' && line.toolUseId === toolUseId
+                        ? { ...line, restorable: true }
+                        : line
+                    )
+                  })
+            }))
+            return
+          }
+          case 'rollback':
+            addLine('rollback', '', { toolUseId: event.toolUseId })
             return
           case 'text':
             addLine('text', event.text)

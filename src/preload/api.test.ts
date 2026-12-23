@@ -53,6 +53,14 @@ describe('createThreeRedApi', () => {
     await expect(api.loadImage('x.png')).rejects.toThrow()
   })
 
+  it('asks main to roll back to a step by its tool_use id (10.2)', async () => {
+    const { api, ipc } = setup()
+    await api.rollback('toolu_a')
+    expect(ipc.invoke).toHaveBeenLastCalledWith(IPC.rollback, { toolUseId: 'toolu_a' })
+    await expect(api.rollback('')).rejects.toThrow()
+    expect(ipc.invoke).toHaveBeenCalledOnce()
+  })
+
   it('rejects an empty prompt without calling main', async () => {
     const { api, ipc } = setup()
     await expect(api.sendPrompt('  ')).rejects.toThrow()

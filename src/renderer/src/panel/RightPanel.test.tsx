@@ -256,6 +256,43 @@ describe('right panel', () => {
     expect(other).toMatch(/^[^>]*\bh-\[27px\]/)
   })
 
+  describe('rollback (10.2)', () => {
+    const lines: PanelViewProps['lines'] = [
+      {
+        id: 0,
+        kind: 'tool',
+        text: 'mcp__scene__add_primitive',
+        shape: 'box',
+        target: 'Crate',
+        toolUseId: 'toolu_a',
+        restorable: true
+      },
+      { id: 1, kind: 'tool', text: 'mcp__scene__list_objects', toolUseId: 'toolu_l' },
+      { id: 2, kind: 'rollback', text: '', toolUseId: 'toolu_a' }
+    ]
+    const button = `aria-label="${en.feed.rollback.action}"`
+
+    it('offers the undo button only on a step that changed the scene, outside a run', () => {
+      const done = card(panel({ status: 'done', lines, onRollback: () => {} }), 'feed')
+      const [step, other] = done.split('data-row="tool"').slice(1)
+      expect(step).toContain(button)
+      expect(step).toContain(`title="${en.feed.rollback.action}"`)
+      expect(other).not.toContain(button)
+      for (const status of ['running', 'waiting', 'formatting', 'confirm'] as const)
+        expect(card(panel({ status, lines, onRollback: () => {} }), 'feed')).not.toContain(button)
+      expect(card(panel({ status: 'done', lines }), 'feed')).not.toContain(button)
+    })
+
+    it('shows the rollback row with its step, not counted as a step', () => {
+      const html = card(panel({ status: 'done', lines }), 'feed')
+      const row = html.slice(html.indexOf('data-row="rollback"'))
+      expect(row).toContain(
+        `${en.feed.rollback.line} ${en.feed.tools.add.box} <b class="font-medium text-text">Crate</b>`
+      )
+      expect(html).toContain(en.feed.steps_other.replace('{{count}}', '2'))
+    })
+  })
+
   it('keeps the now mark and the preview together at the end of the current row (4.6)', () => {
     const html = card(
       panel({

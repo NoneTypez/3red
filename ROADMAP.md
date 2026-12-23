@@ -227,7 +227,7 @@ criterion checked end to end.
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
 | 10.1 | The action log entry of each scene-changing call keeps the scene after it | Scenes per step on disk | Controls test; live | 4.9 | — | 30 | done (#107) |
-| 10.2 | A button on a feed step rolls the scene back to that step (no confirmation) | Rollback works | Store test; live | 10.1 | — | 40 | in progress |
+| 10.2 | A button on a feed step rolls the scene back to that step (no confirmation) | Rollback works | Store test; live | 10.1 | — | 40 | done (#108) |
 
 ### After the MVP (coarse)
 - **Stage 9 — More formats:** OBJ and STL export through three.js exporters.
