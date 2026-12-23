@@ -15,5 +15,5 @@ mac:
     - target: dir
       arch: arm64
   identity: "-"
-  # Hardened runtime needs notarization-grade signing; ad-hoc with it can block launches.
+  # Hardened runtime enforces library validation, which an ad-hoc signature fails: launches can break.
   hardenedRuntime: false
