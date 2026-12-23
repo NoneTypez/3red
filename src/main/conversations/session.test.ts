@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -368,6 +368,27 @@ describe('conversation session delete (12.1)', () => {
     session.addLog({ kind: 'stopped', runMs: 1 })
     await session.idle()
     expect(await store.loadLog(IDS[2])).toEqual([])
+  })
+
+  it('deletes a log line written while the next chat opens, so no log is left behind', async () => {
+    await store.save(stored({ id: IDS[1], title: 'Old', updatedAt: '2026-12-18T10:00:00.000Z' }))
+    await store.save(stored({ id: IDS[2], title: 'Latest' }))
+    // A slow disk: the queued line is written well after the delete would start.
+    const slow: ConversationStore = {
+      ...store,
+      appendLog: async (id, entry) => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+        await store.appendLog(id, entry)
+      }
+    }
+    const { session } = setup({ storeOverride: slow })
+    await session.start()
+    const removing = session.remove(IDS[2])
+    // An export that ends now still sees the deleted chat open: its line is queued for it.
+    session.addLog({ kind: 'export', name: 'Latest.glb', errors: 0, warnings: 0 })
+    await removing
+    await session.idle()
+    expect(await readdir(join(root, 'conversations'))).toEqual([`${IDS[1]}.json`])
   })
 
   it('finishes pending saves first, so a deleted chat is not written back', async () => {
