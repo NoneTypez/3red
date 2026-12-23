@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateBytes } from 'gltf-validator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkGlb, glbFileName, saveGlb } from './export'
+import { checkGlb, exportToChat, glbFileName, saveGlb } from './export'
 
 vi.mock('gltf-validator', async (original) => ({
   validateBytes: vi.fn((await original<typeof import('gltf-validator')>()).validateBytes)
@@ -94,5 +94,44 @@ describe('checkGlb (7.2)', () => {
     vi.mocked(validateBytes).mockRejectedValueOnce(new Error('boom'))
     vi.spyOn(console, 'error').mockImplementationOnce(() => {})
     expect(await checkGlb(minimalGlb())).toEqual({ errors: null, warnings: null })
+  })
+})
+
+describe('exportToChat (7.2)', () => {
+  const setup = (save: (title: string) => Promise<string | null>) => {
+    let chat = { id: 'a', title: 'Chest' }
+    const deps = {
+      current: () => chat,
+      save: vi.fn(save),
+      addLog: vi.fn(),
+      broadcast: vi.fn()
+    }
+    return { deps, switchTo: (id: string) => (chat = { id, title: '' }) }
+  }
+
+  it('logs and broadcasts the check in the chat it came from', async () => {
+    const { deps } = setup(async () => 'Chest.glb')
+    expect(await exportToChat(minimalGlb(), deps)).toBe('Chest.glb')
+    expect(deps.save).toHaveBeenCalledWith('Chest')
+    const check = { name: 'Chest.glb', errors: 0, warnings: 0 }
+    expect(deps.addLog).toHaveBeenCalledWith({ kind: 'export', ...check })
+    expect(deps.broadcast).toHaveBeenCalledWith({ type: 'export', ...check })
+  })
+
+  it('logs nothing when the dialog was cancelled', async () => {
+    const { deps } = setup(async () => null)
+    expect(await exportToChat(minimalGlb(), deps)).toBeNull()
+    expect(deps.addLog).not.toHaveBeenCalled()
+    expect(deps.broadcast).not.toHaveBeenCalled()
+  })
+
+  it('logs nothing in another chat the owner switched to meanwhile', async () => {
+    const { deps, switchTo } = setup(async () => {
+      switchTo('b')
+      return 'Chest.glb'
+    })
+    expect(await exportToChat(minimalGlb(), deps)).toBe('Chest.glb')
+    expect(deps.addLog).not.toHaveBeenCalled()
+    expect(deps.broadcast).not.toHaveBeenCalled()
   })
 })

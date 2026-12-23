@@ -18,7 +18,7 @@ import {
   shouldShowWindow,
   userDataOverride
 } from './dev-flags'
-import { checkGlb, saveGlb } from './export'
+import { exportToChat, saveGlb } from './export'
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
@@ -177,30 +177,29 @@ app.whenReady().then(async () => {
       openConversation: controls.openConversation,
       answer: questions.answer,
       confirmPrompt: prompts.confirm,
-      exportGlb: async (bytes) => {
-        const name = await saveGlb(bytes, session.current().title, async (defaultName) => {
-          const override = exportPathOverride({
-            isPackaged: app.isPackaged,
-            path: process.env.THREERED_EXPORT_PATH
-          })
-          if (override) return override
-          const options = {
-            defaultPath: defaultName,
-            filters: [{ name: 'glTF', extensions: ['glb'] }]
-          }
-          const window = BrowserWindow.getFocusedWindow()
-          const result = await (window
-            ? dialog.showSaveDialog(window, options)
-            : dialog.showSaveDialog(options))
-          return result.canceled ? undefined : result.filePath
+      exportGlb: (bytes) =>
+        exportToChat(bytes, {
+          current: session.current,
+          addLog: session.addLog,
+          broadcast,
+          save: (title) =>
+            saveGlb(bytes, title, async (defaultName) => {
+              const override = exportPathOverride({
+                isPackaged: app.isPackaged,
+                path: process.env.THREERED_EXPORT_PATH
+              })
+              if (override) return override
+              const options = {
+                defaultPath: defaultName,
+                filters: [{ name: 'glTF', extensions: ['glb'] }]
+              }
+              const window = BrowserWindow.getFocusedWindow()
+              const result = await (window
+                ? dialog.showSaveDialog(window, options)
+                : dialog.showSaveDialog(options))
+              return result.canceled ? undefined : result.filePath
+            })
         })
-        if (name === null) return null
-        // The saved file is checked and logged in the chat it came from (7.2); the dialog is modal.
-        const exported = { name, ...(await checkGlb(bytes)) }
-        session.addLog({ kind: 'export', ...exported })
-        broadcast({ type: 'export', ...exported })
-        return name
-      }
     },
     appUrl,
     views.reply
