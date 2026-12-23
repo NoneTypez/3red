@@ -42,7 +42,8 @@ async function newChatText(page: Page): Promise<string> {
 }
 
 const title = (page: Page) => page.locator('[data-region="chat"] header h1')
-const rows = (page: Page) => page.locator('[data-region="sidebar"] nav li button')
+// The row's open button; the delete button (12.1) follows it.
+const rows = (page: Page) => page.locator('[data-region="sidebar"] nav li > button:first-child')
 const feed = (page: Page) => page.getByRole('log')
 
 test('stored conversations are listed, open, switch, and survive a restart', async () => {
