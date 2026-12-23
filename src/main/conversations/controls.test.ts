@@ -99,6 +99,9 @@ describe('conversation controls while a chat is opening', () => {
     const { session, run, controls, opening, finish } = pendingSwitch()
     expect(() => controls.sendPrompt('add a cube')).toThrow(/chat to open/)
     expect(session.addMessage).not.toHaveBeenCalled()
+    expect(() => controls.rollback('toolu_a')).toThrow(/chat to open/)
+    expect(session.setScene).not.toHaveBeenCalled()
+    expect(session.addLog).not.toHaveBeenCalled()
     expect(run).not.toHaveBeenCalled()
     finish()
     await opening
