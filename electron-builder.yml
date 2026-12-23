@@ -1,4 +1,5 @@
-# 3red.app for the owner's Mac (7.3): arm64, unsigned, default Electron icon (owner, 2026-12-23).
+# 3red.app for the owner's Mac (7.3): arm64, default Electron icon (owner, 2026-12-23). Ad-hoc signed as a
+# whole bundle: macOS delivers no notifications (12.2) from an unsigned app.
 appId: com.nonetypez.3red
 productName: 3red
 directories:
@@ -13,4 +14,6 @@ mac:
   target:
     - target: dir
       arch: arm64
-  identity: null
+  identity: "-"
+  # Hardened runtime enforces library validation, which an ad-hoc signature fails: launches can break.
+  hardenedRuntime: false
