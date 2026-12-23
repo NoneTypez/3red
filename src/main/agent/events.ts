@@ -8,7 +8,14 @@ import {
   type PrimitiveKind,
   primitiveKinds
 } from '../../shared/scene'
-import { type ViewAngle, viewAngles } from '../../shared/view'
+import {
+  type CompareVerdict,
+  compareVerdicts,
+  NOTES_LENGTH,
+  type ViewAngle,
+  viewAngles
+} from '../../shared/view'
+import { COMPARE_TOOL } from './permissions'
 
 /** The object a tool call works on: its input's `name`, trimmed and cut to TARGET_LENGTH. */
 export function targetOf(input: unknown): string | undefined {
@@ -47,6 +54,18 @@ export function angleOf(input: unknown): ViewAngle | undefined {
 }
 
 const RENDER_VIEW = 'mcp__scene__render_view'
+
+/** The verdict and notes of a compare_reference input (8.2); each left out when it is not valid. */
+export function comparisonOf(input: unknown): { verdict?: CompareVerdict; notes?: string } {
+  if (typeof input !== 'object' || input === null) return {}
+  const { verdict, notes } = input as { verdict?: unknown; notes?: unknown }
+  const known = compareVerdicts.find((v) => v === verdict)
+  const text = typeof notes === 'string' ? notes.replace(/\s+/g, ' ').trim() : ''
+  return {
+    ...(known ? { verdict: known } : {}),
+    ...(text ? { notes: text.slice(0, NOTES_LENGTH) } : {})
+  }
+}
 
 type TaskEvent = Extract<AgentEvent, { type: 'task' }>
 type TaskStatus = TaskEvent['status']
@@ -142,6 +161,7 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
         const shape = shapeOf(block.input)
         const operation = operationOf(block.input)
         const angle = block.name === RENDER_VIEW ? angleOf(block.input) : undefined
+        const comparison = block.name === COMPARE_TOOL ? comparisonOf(block.input) : {}
         events.push({
           type: 'tool',
           name: block.name,
@@ -149,6 +169,7 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
           ...(shape ? { shape } : {}),
           ...(operation ? { operation } : {}),
           ...(angle ? { angle } : {}),
+          ...comparison,
           ...(typeof block.id === 'string' && block.id ? { toolUseId: block.id } : {}),
           ...(parent ? { parentToolUseId: parent } : {})
         })

@@ -91,8 +91,13 @@
         "intersect": "intersect"
       },
       "view": "view",
+      "compare": "compare with reference",
       "agent": "subagent",
       "ask": "ask, question in the chat"
+    },
+    "verdicts": {
+      "matches": "matches",
+      "differs": "differs"
     },
     "angles": {
       "three-quarter": "3/4",

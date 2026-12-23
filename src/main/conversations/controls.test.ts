@@ -221,6 +221,29 @@ describe('conversation controls writing the action log', () => {
     ])
   })
 
+  it("logs compare_reference's verdict and notes (8.2)", () => {
+    const { session, state, controls } = started()
+    state.clock = 700
+    controls.record({
+      type: 'tool',
+      name: 'mcp__scene__compare_reference',
+      verdict: 'differs',
+      notes: 'Lid too flat.',
+      toolUseId: 'toolu_1'
+    })
+    expect(session.addLog.mock.calls).toEqual([
+      [
+        {
+          kind: 'tool',
+          runMs: 700,
+          name: 'mcp__scene__compare_reference',
+          verdict: 'differs',
+          notes: 'Lid too flat.'
+        }
+      ]
+    ])
+  })
+
   it('logs a stopped run with its time', () => {
     const { session, state, controls } = started()
     state.clock = 900

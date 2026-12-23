@@ -19,7 +19,7 @@ import {
   type PrimitiveKind,
   type SceneDocument
 } from '../../../shared/scene'
-import type { ViewAngle } from '../../../shared/view'
+import type { CompareVerdict, ViewAngle } from '../../../shared/view'
 
 /**
  * The feed of an opened conversation (4.9): its messages, with each action log entry placed after
@@ -96,6 +96,9 @@ export interface FeedLine {
   toolUseId?: string
   /** `tool`: the render_view angle (4.6). */
   angle?: ViewAngle
+  /** `tool`: compare_reference's verdict and notes (8.2). */
+  verdict?: CompareVerdict
+  notes?: string
   /** `user`: the reference image sent with the request (8.1). */
   image?: LineImage
   /** `user`, restored from the conversation: the confirmed prompt the agent ran with (6.4). */
@@ -247,6 +250,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         operation?: BooleanOperation
         toolUseId?: string
         angle?: ViewAngle
+        verdict?: CompareVerdict
+        notes?: string
         snapshot?: string
         parentToolUseId?: string
         resetsAt?: number
@@ -266,6 +271,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             ...(extra.operation === undefined ? {} : { operation: extra.operation }),
             ...(extra.toolUseId === undefined ? {} : { toolUseId: extra.toolUseId }),
             ...(extra.angle === undefined ? {} : { angle: extra.angle }),
+            ...(extra.verdict === undefined ? {} : { verdict: extra.verdict }),
+            ...(extra.notes === undefined ? {} : { notes: extra.notes }),
             ...(extra.snapshot === undefined ? {} : { snapshot: extra.snapshot }),
             ...(extra.parentToolUseId === undefined
               ? {}
@@ -456,6 +463,8 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
               operation: event.operation,
               toolUseId: event.toolUseId,
               angle: event.angle,
+              verdict: event.verdict,
+              notes: event.notes,
               snapshot: early,
               parentToolUseId: event.parentToolUseId
             })

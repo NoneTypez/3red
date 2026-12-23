@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentEnv, agentOptions } from './options'
-import { BUILDER_AGENT, SCENE_SERVER, SCENE_TOOL_NAMES } from './permissions'
+import { BUILDER_AGENT, COMPARE_TOOL, SCENE_SERVER, SCENE_TOOL_NAMES } from './permissions'
 import { createSceneTools } from './scene-tools'
 import { BUILDER_SYSTEM_PROMPT, SCENE_SYSTEM_PROMPT } from './system-prompt'
 
@@ -76,7 +76,9 @@ describe('agentOptions', () => {
 })
 
 describe('SCENE_SYSTEM_PROMPT', () => {
-  const tools = SCENE_TOOL_NAMES.map((name) => name.replace(`mcp__${SCENE_SERVER}__`, ''))
+  const tools = [...SCENE_TOOL_NAMES, COMPARE_TOOL].map((name) =>
+    name.replace(`mcp__${SCENE_SERVER}__`, '')
+  )
 
   it('names every scene tool', () => {
     for (const tool of tools) expect(SCENE_SYSTEM_PROMPT).toMatch(new RegExp(`\\b${tool}\\b`))
@@ -85,6 +87,11 @@ describe('SCENE_SYSTEM_PROMPT', () => {
   it('names no tool the agent does not have', () => {
     const snakeCase = SCENE_SYSTEM_PROMPT.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []
     expect(snakeCase.filter((word) => !tools.includes(word))).toEqual([])
+  })
+
+  it('tells only the agent, not the builder, to report a reference comparison (8.2)', () => {
+    expect(SCENE_SYSTEM_PROMPT).toMatch(/\bcompare_reference\b/)
+    expect(BUILDER_SYSTEM_PROMPT).not.toMatch(/compare_reference|reference picture/)
   })
 })
 

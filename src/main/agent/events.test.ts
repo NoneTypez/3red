@@ -81,6 +81,52 @@ describe('toEvents on recorded runs', () => {
 })
 
 describe('toEvents edge cases', () => {
+  it("carries compare_reference's verdict and notes, trimmed and capped, and drops invalid ones (8.2)", () => {
+    const compare = (input: unknown) =>
+      eventsOf({
+        type: 'assistant',
+        parent_tool_use_id: null,
+        message: {
+          content: [
+            { type: 'tool_use', id: 'toolu_1', name: 'mcp__scene__compare_reference', input }
+          ]
+        }
+      })
+    expect(compare({ verdict: 'differs', notes: '  Lid too  flat. ' })).toEqual([
+      {
+        type: 'tool',
+        name: 'mcp__scene__compare_reference',
+        verdict: 'differs',
+        notes: 'Lid too flat.',
+        toolUseId: 'toolu_1'
+      }
+    ])
+    expect(compare({ verdict: 'maybe', notes: ' ' })).toEqual([
+      { type: 'tool', name: 'mcp__scene__compare_reference', toolUseId: 'toolu_1' }
+    ])
+    const [long] = compare({ verdict: 'matches', notes: 'x'.repeat(2000) })
+    expect(agentEventSchema.parse(long)).toMatchObject({ verdict: 'matches' })
+    expect(long.type === 'tool' && long.notes?.length).toBe(500)
+  })
+
+  it('reads no verdict from other tools', () => {
+    const [event] = eventsOf({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'mcp__scene__list_objects',
+            input: { verdict: 'matches' }
+          }
+        ]
+      }
+    })
+    expect(event).toEqual({ type: 'tool', name: 'mcp__scene__list_objects', toolUseId: 'toolu_1' })
+  })
+
   it('ignores a user message whose content is plain text', () => {
     expect(eventsOf({ type: 'user', message: { role: 'user', content: 'hi' } })).toEqual([])
   })

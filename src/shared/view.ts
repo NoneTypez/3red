@@ -12,6 +12,13 @@ export const viewAngles = [
 ] as const
 export type ViewAngle = (typeof viewAngles)[number]
 
+/** The agent's verdict on its snapshot against the reference picture (compare_reference, 8.2). */
+export const compareVerdicts = ['matches', 'differs'] as const
+export type CompareVerdict = (typeof compareVerdicts)[number]
+
+/** Longest compare_reference notes, in characters (as SDK_TEXT_LENGTH). */
+export const NOTES_LENGTH = 500
+
 /** Width and height of a snapshot, in pixels (owner, 2026-12-20: about 790 tokens). */
 export const SNAPSHOT_SIZE = 768
 

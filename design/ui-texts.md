@@ -80,6 +80,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.view` | Action in a feed row (`render_view`; approved in 4.6, no mockup icon) | all but idle | — |
 | `feed.tools.agent` | Action in a feed row (the agent hands a part to the builder subagent; the task bold after it; 5.3) | all but idle | — |
 | `feed.angles.*` | The snapshot angle shown bold after `feed.tools.view` (three-quarter, front, back, left, right, top, bottom; 4.6) | all but idle | — |
+| `feed.tools.compare` | Action in a feed row (`compare_reference`; approved in 8.2, no icon) | all but idle | — |
+| `feed.verdicts.*` | The verdict shown bold after `feed.tools.compare` (matches, differs; 8.2); the agent's notes go on a second line | all but idle | — |
 | `feed.select` | Accessible name and tooltip of a feed row whose object is in the scene (button; click outlines it in 3D; approved in 4.8) | row names an object, not selected | — |
 | `feed.deselect` | Same button while its object is selected; click clears the outline (approved in 4.8) | row selected | — |
 | `feed.snapshot.show` | Accessible name of a feed row that has a snapshot (button, 4.6) | all but idle | — |
