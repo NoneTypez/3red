@@ -11,6 +11,18 @@ const line = (id: number, kind: FeedLine['kind'], text = '', extra: Partial<Feed
 })
 
 describe('feed rows', () => {
+  it('shows a saved export, which is no step of the running run (7.2)', () => {
+    const rows = feedRows(
+      [
+        line(0, 'tool', 'mcp__scene__add_primitive', { runMs: 5_000, shape: 'box' }),
+        line(1, 'export', 'crate.glb', { errors: 0, warnings: 2 })
+      ],
+      0
+    )
+    expect(rows[1]).toEqual({ id: 1, kind: 'export', name: 'crate.glb', errors: 0, warnings: 2 })
+    expect(rows[0]).toMatchObject({ kind: 'tool', current: true })
+  })
+
   it('keeps tool calls and run ends, and leaves chat lines out', () => {
     const rows = feedRows(
       [

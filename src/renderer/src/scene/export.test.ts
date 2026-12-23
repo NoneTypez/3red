@@ -60,6 +60,8 @@ describe('exportGlb', () => {
 
     expect(report.issues.messages.filter((m) => m.severity === 0)).toEqual([])
     expect(report.issues.numErrors).toBe(0)
+    // No warnings either (7.2): the feed row says "valid" for a plain export.
+    expect(report.issues.numWarnings).toBe(0)
     expect(report.info?.totalVertexCount).toBeGreaterThan(0)
   })
 

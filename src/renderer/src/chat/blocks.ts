@@ -62,6 +62,8 @@ export function chatBlocks(
         else blocks.push({ kind: 'agent', key, texts: [{ key, text: line.text }], working: false })
         break
       case 'tool':
+      case 'export':
+        // Feed-only lines.
         break
       case 'stopped':
         blocks.push({ kind: 'stopped', key, runMs: line.runMs ?? 0 })

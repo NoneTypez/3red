@@ -6,6 +6,7 @@ import {
   conversationIdSchema,
   conversationMessageSchema,
   conversationSummarySchema,
+  exportResultSchema,
   logEntrySchema,
   TARGET_LENGTH
 } from './conversation'
@@ -236,7 +237,9 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('conversations'),
     list: z.array(conversationSummarySchema).readonly()
-  })
+  }),
+  /** The owner saved an export (7.2): the file name and gltf-validator's counts. */
+  z.strictObject({ type: z.literal('export'), ...exportResultSchema })
 ])
 
 export type PromptRequest = z.infer<typeof promptSchema>

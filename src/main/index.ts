@@ -18,7 +18,7 @@ import {
   shouldShowWindow,
   userDataOverride
 } from './dev-flags'
-import { saveGlb } from './export'
+import { exportToChat, saveGlb } from './export'
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
@@ -178,21 +178,27 @@ app.whenReady().then(async () => {
       answer: questions.answer,
       confirmPrompt: prompts.confirm,
       exportGlb: (bytes) =>
-        saveGlb(bytes, session.current().title, async (defaultName) => {
-          const override = exportPathOverride({
-            isPackaged: app.isPackaged,
-            path: process.env.THREERED_EXPORT_PATH
-          })
-          if (override) return override
-          const options = {
-            defaultPath: defaultName,
-            filters: [{ name: 'glTF', extensions: ['glb'] }]
-          }
-          const window = BrowserWindow.getFocusedWindow()
-          const result = await (window
-            ? dialog.showSaveDialog(window, options)
-            : dialog.showSaveDialog(options))
-          return result.canceled ? undefined : result.filePath
+        exportToChat(bytes, {
+          current: session.current,
+          addLog: session.addLog,
+          broadcast,
+          save: (title) =>
+            saveGlb(bytes, title, async (defaultName) => {
+              const override = exportPathOverride({
+                isPackaged: app.isPackaged,
+                path: process.env.THREERED_EXPORT_PATH
+              })
+              if (override) return override
+              const options = {
+                defaultPath: defaultName,
+                filters: [{ name: 'glTF', extensions: ['glb'] }]
+              }
+              const window = BrowserWindow.getFocusedWindow()
+              const result = await (window
+                ? dialog.showSaveDialog(window, options)
+                : dialog.showSaveDialog(options))
+              return result.canceled ? undefined : result.filePath
+            })
         })
     },
     appUrl,
