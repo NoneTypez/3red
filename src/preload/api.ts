@@ -6,6 +6,8 @@ import {
   exportGlbResultSchema,
   exportGlbSchema,
   IPC,
+  loadImageResultSchema,
+  loadImageSchema,
   openConversationSchema,
   promptSchema,
   type ThreeRedApi,
@@ -24,8 +26,11 @@ export function createThreeRedApi(
   onInvalidEvent: (payload: unknown) => void = () => {}
 ): ThreeRedApi {
   return {
-    async sendPrompt(text) {
-      await ipc.invoke(IPC.sendPrompt, promptSchema.parse({ text }))
+    async sendPrompt(text, image) {
+      await ipc.invoke(
+        IPC.sendPrompt,
+        promptSchema.parse(image === undefined ? { text } : { text, image })
+      )
     },
     async stop() {
       await ipc.invoke(IPC.stop)
@@ -45,6 +50,11 @@ export function createThreeRedApi(
     async exportGlb(bytes) {
       return exportGlbResultSchema.parse(
         await ipc.invoke(IPC.exportGlb, exportGlbSchema.parse({ bytes }))
+      )
+    },
+    async loadImage(file) {
+      return loadImageResultSchema.parse(
+        await ipc.invoke(IPC.loadImage, loadImageSchema.parse({ file }))
       )
     },
     onAgentEvent(listener) {

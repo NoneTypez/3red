@@ -39,11 +39,19 @@ describe('conversation controls', () => {
   it('records the prompt as a user message, then starts the run', () => {
     const { session, run, controls } = setup()
     controls.sendPrompt('add a cube')
-    expect(session.addMessage).toHaveBeenCalledWith('user', 'add a cube')
-    expect(run).toHaveBeenCalledWith('add a cube')
+    expect(session.addMessage).toHaveBeenCalledWith('user', 'add a cube', undefined)
+    expect(run).toHaveBeenCalledWith('add a cube', undefined)
     expect(session.addMessage.mock.invocationCallOrder[0]).toBeLessThan(
       run.mock.invocationCallOrder[0]
     )
+  })
+
+  it('passes a reference image to the message and the run (8.1)', () => {
+    const { session, run, controls } = setup()
+    const image = { mediaType: 'image/png' as const, bytes: Uint8Array.from([0x89, 0x50]) }
+    controls.sendPrompt('like this', image)
+    expect(session.addMessage).toHaveBeenCalledWith('user', 'like this', image)
+    expect(run).toHaveBeenCalledWith('like this', image)
   })
 
   it('refuses a request during a run or its prompt card (6.2)', () => {
@@ -92,7 +100,7 @@ describe('conversation controls while a chat is opening', () => {
     finish()
     await opening
     controls.sendPrompt('add a cube')
-    expect(run).toHaveBeenCalledWith('add a cube')
+    expect(run).toHaveBeenCalledWith('add a cube', undefined)
   })
 
   it('refuses a second switch until the first one ends, even when it fails', async () => {

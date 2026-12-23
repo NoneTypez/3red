@@ -35,7 +35,8 @@ function setup(senderFrame: unknown = appFrame) {
     openConversation: vi.fn(),
     answer: vi.fn(),
     confirmPrompt: vi.fn(),
-    exportGlb: vi.fn(async () => 'Chest.glb')
+    exportGlb: vi.fn(async () => 'Chest.glb'),
+    loadImage: vi.fn(async () => Uint8Array.from([1]))
   }
   const onViewRendered = vi.fn()
   registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
@@ -51,7 +52,7 @@ describe('registerAgentIpc', () => {
   it('passes a valid prompt to the agent', async () => {
     const { agent, call } = setup()
     await call(IPC.sendPrompt, { text: 'add a cube' })
-    expect(agent.sendPrompt).toHaveBeenCalledWith('add a cube')
+    expect(agent.sendPrompt).toHaveBeenCalledWith('add a cube', undefined)
   })
 
   it('rejects an invalid prompt before it reaches the agent', async () => {
@@ -59,6 +60,26 @@ describe('registerAgentIpc', () => {
     await expect(call(IPC.sendPrompt, { text: '' })).rejects.toThrow()
     await expect(call(IPC.sendPrompt, { prompt: 'add a cube' })).rejects.toThrow()
     expect(agent.sendPrompt).not.toHaveBeenCalled()
+  })
+
+  it('passes an attached image and refuses one that is not of its type (8.1)', async () => {
+    const { agent, call } = setup()
+    const image = { mediaType: 'image/png', bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47]) }
+    await call(IPC.sendPrompt, { text: 'like this', image })
+    expect(agent.sendPrompt).toHaveBeenCalledWith('like this', image)
+    await expect(
+      call(IPC.sendPrompt, { text: 'x', image: { ...image, mediaType: 'image/gif' } })
+    ).rejects.toThrow()
+    expect(agent.sendPrompt).toHaveBeenCalledOnce()
+  })
+
+  it('loads a stored image by a valid file name only (8.1)', async () => {
+    const { agent, call } = setup()
+    const file = '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png'
+    expect(await call(IPC.loadImage, { file })).toEqual(Uint8Array.from([1]))
+    expect(agent.loadImage).toHaveBeenCalledWith(file)
+    await expect(call(IPC.loadImage, { file: '../secret.png' })).rejects.toThrow()
+    expect(agent.loadImage).toHaveBeenCalledOnce()
   })
 
   it('stops the agent and accepts no payload', async () => {
@@ -100,7 +121,13 @@ describe('registerAgentIpc sender check', () => {
     await expect(
       call(IPC.openConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
     ).rejects.toThrow(/sender/)
+    await expect(
+      call(IPC.loadImage, {
+        file: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png'
+      })
+    ).rejects.toThrow(/sender/)
     expect(agent.sendPrompt).not.toHaveBeenCalled()
+    expect(agent.loadImage).not.toHaveBeenCalled()
     expect(agent.stop).not.toHaveBeenCalled()
     expect(agent.newConversation).not.toHaveBeenCalled()
     expect(agent.openConversation).not.toHaveBeenCalled()

@@ -1,6 +1,7 @@
 // Ties the open conversation to the agent (task 3.5): prompts and agent text become messages,
 // scene changes become the conversation's scene, and switching waits for the run to end.
 
+import type { PromptImage } from '../../shared/image'
 import { type AgentEvent, inRun } from '../../shared/ipc'
 import type { ConversationSession } from './session'
 
@@ -14,7 +15,7 @@ export function createConversationControls(deps: {
   session: ConversationSession
   isRunning: () => boolean
   /** Starts a request: byte-prompt formats it, and the agent runs after the prompt card (6.2). */
-  run: (prompt: string) => void
+  run: (prompt: string, image?: PromptImage) => void
   /** Milliseconds, for run times in the action log. */
   now: () => number
 }) {
@@ -72,14 +73,14 @@ export function createConversationControls(deps: {
   }
 
   return {
-    sendPrompt(text: string): void {
+    sendPrompt(text: string, image?: PromptImage): void {
       if (switching) throw new Error('Wait for the chat to open before sending a prompt.')
       if (deps.isRunning()) {
         throw new Error('Wait for the agent run to end before sending a new request.')
       }
-      session.addMessage('user', text)
+      session.addMessage('user', text, image)
       runConversationId = session.current().id
-      deps.run(text)
+      deps.run(text, image)
     },
     /** The prompt confirmed for the request: stored with it, in the chat the request was sent in (6.4). */
     promptConfirmed(prompt: string): void {

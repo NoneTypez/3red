@@ -2,8 +2,16 @@
 // the owner's confirm before the agent run starts. One request at a time, like the questions (5.4).
 
 import { randomUUID } from 'node:crypto'
+import type { PromptImage } from '../../shared/image'
 import { type AgentEvent, confirmPromptSchema, PROMPT_LENGTH } from '../../shared/ipc'
 import type { FormatResult } from './format'
+
+/**
+ * What byte-prompt learns of an attached reference image (8.1): only that it is there. The image
+ * itself goes to the agent run with the confirmed prompt.
+ */
+export const IMAGE_NOTE =
+  '(The owner attached a reference image to this request. You cannot see it; the agent that runs the prompt will. Refer to it as "the attached reference image".)'
 
 type PromptEvent = Extract<AgentEvent, { type: 'prompt' }>
 
@@ -14,14 +22,16 @@ export function createPromptGate({
   newId = randomUUID
 }: {
   format(raw: string, signal: AbortSignal): Promise<FormatResult>
-  /** Starts the agent run with the confirmed text. */
-  run(text: string): void
+  /** Starts the agent run with the confirmed text and the request's image, if any. */
+  run(text: string, image?: PromptImage): void
   emit(event: AgentEvent): void
   newId?: () => string
 }) {
   // The formatting in progress, or null.
   let formatting: AbortController | null = null
   let card: PromptEvent | null = null
+  // The reference image of the request being formatted or confirmed (8.1).
+  let image: PromptImage | undefined
 
   const show = (result: FormatResult) => {
     const empty = result.kind === 'prompt' && result.prompt.trim() === ''
@@ -36,6 +46,7 @@ export function createPromptGate({
       emit({ type: 'status', status: 'confirm' })
       return
     }
+    image = undefined
     if (result.kind === 'noPrompt') emit({ type: 'text', text: result.text })
     else {
       const message =
@@ -51,12 +62,13 @@ export function createPromptGate({
 
   return {
     /** Formats `raw` and shows the card; throws while another request is formatting or waiting. */
-    submit(raw: string): void {
+    submit(raw: string, attached?: PromptImage): void {
       if (formatting || card) throw new Error('Another request is waiting for its prompt.')
       const controller = new AbortController()
       formatting = controller
+      image = attached
       emit({ type: 'status', status: 'formatting' })
-      void format(raw, controller.signal).then((result) => {
+      void format(attached ? `${raw}\n\n${IMAGE_NOTE}` : raw, controller.signal).then((result) => {
         // A cancelled formatting has already reported `idle`.
         if (formatting !== controller) return
         formatting = null
@@ -68,7 +80,9 @@ export function createPromptGate({
       const parsed = confirmPromptSchema.safeParse(payload)
       if (!parsed.success || parsed.data.id !== card?.id) return
       card = null
-      run(parsed.data.text)
+      const confirmed = image
+      image = undefined
+      run(parsed.data.text, confirmed)
     },
     /** Stops the formatting or drops the card; false when there is neither (Stop goes to the run). */
     cancel(): boolean {
@@ -76,6 +90,7 @@ export function createPromptGate({
       formatting?.abort()
       formatting = null
       card = null
+      image = undefined
       emit({ type: 'status', status: 'idle' })
       return true
     },

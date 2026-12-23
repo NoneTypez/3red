@@ -218,7 +218,7 @@ criterion checked end to end.
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 8.1 | Drag or paste an image into the chat; stored and sent to the agent | Agent sees the reference | Storage test; live | 3.6 | — | 30 | todo |
+| 8.1 | Drag or paste an image into the chat; stored and sent to the agent | Agent sees the reference | Storage test; live | 3.6 | — | 30 | done (#105) |
 | 8.2 | Agent compares the `render_view` snapshot with the reference; a feed line shows it | Comparison visible | Live | 8.1, 4.6 | claude-api | 20 | todo |
 
 ### After the MVP (coarse)

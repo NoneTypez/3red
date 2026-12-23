@@ -46,6 +46,23 @@ describe('streamingRun', () => {
     expect(fake.inputEnded()).toBe(true)
   })
 
+  it('sends an attached image as a base64 block before the prompt (8.1)', async () => {
+    const fake = fakeQuery([result])
+    const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47])
+    const run = streamingRun(
+      'like this',
+      (input) => Object.assign(fake.drive(input), { interrupt: fake.interrupt, close: fake.close }),
+      { mediaType: 'image/png', bytes }
+    )
+    for await (const _ of run) {
+      // drain
+    }
+    expect(fake.seen[0]?.message.content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw==' } },
+      { type: 'text', text: 'like this' }
+    ])
+  })
+
   it('passes interrupt and close through to the query', async () => {
     const fake = fakeQuery([result])
     const run = streamingRun('x', (input) =>

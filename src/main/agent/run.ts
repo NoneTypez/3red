@@ -1,12 +1,13 @@
 // Runs the real agent (task 1.7a): one Agent SDK query per prompt, its messages turned into agent
 // events for the renderer. Stop (task 1.8a) interrupts the run; it then ends as `stopped`.
 
+import type { PromptImage } from '../../shared/image'
 import type { AgentEvent, AgentStatus } from '../../shared/ipc'
 import { toEvents } from './events'
 import type { RunQuery } from './stream'
 
 /** Starts one SDK run; in the app it builds fresh options and opens a streaming query. */
-export type StartRun = (prompt: string) => RunQuery
+export type StartRun = (prompt: string, image?: PromptImage) => RunQuery
 
 export interface AgentRunnerDeps {
   start: StartRun
@@ -43,7 +44,7 @@ export function createAgentRunner({
   }
 
   /** Never rejects: every outcome is reported as events. */
-  async function run(prompt: string): Promise<void> {
+  async function run(prompt: string, image?: PromptImage): Promise<void> {
     if (running) {
       emit({ type: 'error', message: 'An agent run is already in progress.' })
       return
@@ -60,7 +61,7 @@ export function createAgentRunner({
     // A rejected limit turns only a failed run into `limit`: with extra usage on, the run still succeeds.
     let limited = false
     try {
-      current = start(prompt)
+      current = start(prompt, image)
       for await (const message of current) {
         if (message.type === 'result' && !stopping) finished = true
         const { events, failed } = toEvents(message)

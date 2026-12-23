@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { PromptImage } from '../../shared/image'
 import type { AgentEvent } from '../../shared/ipc'
 import type { FormatResult } from './format'
-import { createPromptGate } from './gate'
+import { createPromptGate, IMAGE_NOTE } from './gate'
 
 const ID = '9d0c2b1a-4e5f-4a6b-8c7d-0e1f2a3b4c5d'
 
 /** A gate whose formatter waits until the test resolves it. */
 function setup() {
   const events: AgentEvent[] = []
-  const run = vi.fn<(text: string) => void>()
+  const run = vi.fn<(text: string, image?: PromptImage) => void>()
   let finish: (result: FormatResult) => void = () => {}
   let signal: AbortSignal | undefined
   const format = vi.fn((_raw: string, s: AbortSignal) => {
@@ -54,6 +55,29 @@ describe('createPromptGate (6.2)', () => {
     expect(t.events.slice(1)).toEqual([card, { type: 'status', status: 'confirm' }])
     expect(t.gate.pending()).toEqual(card)
     expect(t.run).not.toHaveBeenCalled()
+  })
+
+  it('tells the formatter only that an image is attached, and runs the confirmed text with it (8.1)', async () => {
+    const t = setup()
+    const image: PromptImage = { mediaType: 'image/png', bytes: Uint8Array.from([0x89, 0x50]) }
+    t.gate.submit('make a chest like this', image)
+    expect(t.format).toHaveBeenCalledWith(
+      `make a chest like this\n\n${IMAGE_NOTE}`,
+      expect.any(AbortSignal)
+    )
+    await t.finish(prompt)
+    t.gate.confirm({ id: ID, text: 'edited' })
+    expect(t.run).toHaveBeenCalledWith('edited', image)
+  })
+
+  it('drops the image when the request ends without a prompt (8.1)', async () => {
+    const t = setup()
+    t.gate.submit('hi', { mediaType: 'image/png', bytes: Uint8Array.from([0x89, 0x50]) })
+    await t.finish({ kind: 'noPrompt', text: 'What?' })
+    t.gate.submit('make a chest')
+    await t.finish(prompt)
+    t.gate.confirm({ id: ID, text: 'go' })
+    expect(t.run).toHaveBeenCalledWith('go', undefined)
   })
 
   it('puts a reply without a prompt into the chat and does not run', async () => {
@@ -104,7 +128,7 @@ describe('createPromptGate (6.2)', () => {
     t.gate.confirm({ id: ID, text: '## Goal\nA chest, lid open' })
     t.gate.confirm({ id: ID, text: '## Goal\nA chest, lid open' })
     expect(t.run).toHaveBeenCalledTimes(1)
-    expect(t.run).toHaveBeenCalledWith('## Goal\nA chest, lid open')
+    expect(t.run).toHaveBeenCalledWith('## Goal\nA chest, lid open', undefined)
     expect(t.gate.pending()).toBeNull()
   })
 

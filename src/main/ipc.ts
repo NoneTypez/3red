@@ -1,11 +1,13 @@
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
 import { z } from 'zod'
+import type { PromptImage } from '../shared/image'
 import {
   type AgentEvent,
   type AgentStatus,
   agentEventSchema,
   exportGlbSchema,
   IPC,
+  loadImageSchema,
   openConversationSchema,
   promptSchema,
   type ViewRenderRequest,
@@ -15,7 +17,7 @@ import type { SceneDocument } from '../shared/scene'
 
 /** What the IPC layer asks of the agent and the open conversation (tasks 1.7, 3.5). */
 export interface AgentControls {
-  sendPrompt(text: string): Promise<void> | void
+  sendPrompt(text: string, image?: PromptImage): Promise<void> | void
   stop(): Promise<void> | void
   newConversation(): Promise<void> | void
   openConversation(id: string): Promise<void> | void
@@ -25,6 +27,8 @@ export interface AgentControls {
   confirmPrompt(payload: unknown): void
   /** Saves the scene's GLB bytes where the owner picks (7.1): the file's name, or null when cancelled. */
   exportGlb(bytes: Uint8Array): Promise<string | null>
+  /** The bytes of a reference image stored in the open conversation (8.1). */
+  loadImage(file: string): Promise<Uint8Array>
 }
 
 /** The parts of an Electron WebFrameMain the sender check reads. */
@@ -71,8 +75,8 @@ export function registerAgentIpc(
   }
   ipcMain.handle(IPC.sendPrompt, async (event, payload: unknown) => {
     checkSender(event)
-    const { text } = promptSchema.parse(payload)
-    await agent.sendPrompt(text)
+    const { text, image } = promptSchema.parse(payload)
+    await agent.sendPrompt(text, image)
   })
   ipcMain.handle(IPC.stop, async (event, payload: unknown) => {
     checkSender(event)
@@ -101,6 +105,11 @@ export function registerAgentIpc(
     checkSender(event)
     const { bytes } = exportGlbSchema.parse(payload)
     return agent.exportGlb(bytes)
+  })
+  ipcMain.handle(IPC.loadImage, async (event, payload: unknown) => {
+    checkSender(event)
+    const { file } = loadImageSchema.parse(payload)
+    return agent.loadImage(file)
   })
   ipcMain.handle(IPC.viewRendered, async (event, payload: unknown) => {
     checkSender(event)

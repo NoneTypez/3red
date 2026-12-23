@@ -7,6 +7,7 @@ import type {
   ConversationSummary,
   LogEntry
 } from '../../shared/conversation'
+import { imageExtension, type MessageImage, type PromptImage } from '../../shared/image'
 import { emptyScene, type SceneDocument } from '../../shared/scene'
 import type { ConversationStore } from './store'
 
@@ -56,7 +57,8 @@ export interface ConversationSession {
   newChat(): Promise<void>
   /** Switches to a stored conversation; throws and keeps the current one when it cannot be read. */
   open(id: string): Promise<void>
-  addMessage(role: ConversationMessage['role'], text: string): void
+  /** Adds a message; an owner's request may carry a reference image, saved next to the chat (8.1). */
+  addMessage(role: ConversationMessage['role'], text: string, image?: PromptImage): void
   setScene(scene: SceneDocument): void
   /** Stores the prompt the agent ran with on the last message, the owner's request (6.4). */
   setPrompt(prompt: string): void
@@ -152,15 +154,25 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
       show(conversation, entries)
     },
 
-    addMessage(role, text) {
+    addMessage(role, text, image) {
       const at = deps.now().toISOString()
       const first = current.messages.length === 0
+      let stored: MessageImage | undefined
+      if (image) {
+        // The image is written before the conversation that names it: saves run in order.
+        stored = {
+          file: `${current.id}.${deps.newId()}.${imageExtension(image.mediaType)}`,
+          mediaType: image.mediaType
+        }
+        const { file } = stored
+        saving = saving.then(() => store.saveImage(file, image.bytes)).catch(deps.onSaveError)
+      }
       current = {
         ...current,
         title: first ? titleFrom(text) : current.title,
         createdAt: first ? at : current.createdAt,
         updatedAt: at,
-        messages: [...current.messages, { role, text, at }]
+        messages: [...current.messages, { role, text, at, ...(stored ? { image: stored } : {}) }]
       }
       save()
     },

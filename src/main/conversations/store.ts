@@ -12,6 +12,7 @@ import {
   type LogEntry,
   logEntrySchema
 } from '../../shared/conversation'
+import { imageFileSchema } from '../../shared/image'
 
 /** No conversation with this id is stored. */
 export class ConversationNotFoundError extends Error {
@@ -29,6 +30,10 @@ export interface ConversationStore {
   appendLog(id: string, entry: LogEntry): Promise<void>
   /** The action log in file order; [] when there is none. Damaged lines are skipped. */
   loadLog(id: string): Promise<LogEntry[]>
+  /** Writes a reference image (8.1) as `file` (`<id>.<uuid>.<ext>`) next to its conversation; atomic. */
+  saveImage(file: string, bytes: Uint8Array): Promise<void>
+  /** Reads a stored reference image of the conversation `id`; `file` must be one of its images. */
+  loadImage(id: string, file: string): Promise<Uint8Array>
 }
 
 /** `userDataDir` is `app.getPath('userData')`, i.e. `Application Support/3red` on macOS. */
@@ -58,27 +63,43 @@ export function createConversationStore(userDataDir: string): ConversationStore 
     return conversation
   }
 
+  // Write a sibling temp file, flush it to disk, then rename: neither a crash nor a power loss
+  // leaves a half-written file under the target's name.
+  const writeAtomic = async (target: string, data: string | Uint8Array) => {
+    await mkdir(dir, { recursive: true })
+    const temp = join(dir, `.${randomUUID()}.tmp`)
+    try {
+      const file = await open(temp, 'w')
+      try {
+        await file.writeFile(data)
+        await file.sync()
+      } finally {
+        await file.close()
+      }
+      await rename(temp, target)
+    } catch (error) {
+      await rm(temp, { force: true })
+      throw error
+    }
+  }
+
+  const imageOf = (file: string): string => join(dir, imageFileSchema.parse(file))
+
   return {
     async save(conversation) {
       const valid = conversationSchema.parse(conversation)
-      const target = fileOf(valid.id)
-      await mkdir(dir, { recursive: true })
-      // Write a sibling temp file, flush it to disk, then rename: neither a crash nor a power loss
-      // replaces the stored conversation with a half-written one.
-      const temp = join(dir, `.${valid.id}.${randomUUID()}.tmp`)
-      try {
-        const file = await open(temp, 'w')
-        try {
-          await file.writeFile(`${JSON.stringify(valid, null, 2)}\n`, 'utf8')
-          await file.sync()
-        } finally {
-          await file.close()
-        }
-        await rename(temp, target)
-      } catch (error) {
-        await rm(temp, { force: true })
-        throw error
+      await writeAtomic(fileOf(valid.id), `${JSON.stringify(valid, null, 2)}\n`)
+    },
+
+    async saveImage(file, bytes) {
+      await writeAtomic(imageOf(file), bytes)
+    },
+
+    async loadImage(id, file) {
+      if (!file.startsWith(`${conversationIdSchema.parse(id)}.`)) {
+        throw new Error(`Image ${JSON.stringify(file)} is not in conversation ${id}.`)
       }
+      return new Uint8Array(await readFile(imageOf(file)))
     },
 
     load: read,

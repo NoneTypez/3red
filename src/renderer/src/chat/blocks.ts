@@ -2,10 +2,10 @@
 // its avatar, and system lines. Tool calls are not in the chat; they go to the feed of the right
 // panel (3.7).
 
-import type { FeedLine } from '../agent/store'
+import type { FeedLine, LineImage } from '../agent/store'
 
 export type ChatBlock =
-  | { kind: 'user'; key: string; text: string }
+  | { kind: 'user'; key: string; text: string; image?: LineImage }
   /** One agent turn: its replies in order; `working` adds the typing indicator under them. */
   | { kind: 'agent'; key: string; texts: { key: string; text: string }[]; working: boolean }
   | { kind: 'stopped'; key: string; runMs: number }
@@ -53,7 +53,12 @@ export function chatBlocks(
     const last = blocks.at(-1)
     switch (line.kind) {
       case 'user':
-        blocks.push({ kind: 'user', key, text: line.text })
+        blocks.push({
+          kind: 'user',
+          key,
+          text: line.text,
+          ...(line.image ? { image: line.image } : {})
+        })
         if (line.prompt !== undefined)
           blocks.push({ kind: 'ranPrompt', key: `${key}-prompt`, prompt: line.prompt })
         break

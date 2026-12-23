@@ -234,3 +234,39 @@ describe('conversation store action log after a crash mid-append', () => {
     expect(await store.loadLog(ID_A)).toEqual([stopped])
   })
 })
+
+describe('conversation store reference images (8.1)', () => {
+  const file = `${ID_A}.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png`
+  const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+
+  it('stores an image next to its conversation and reads it back', async () => {
+    const store = createConversationStore(root)
+    await store.saveImage(file, bytes)
+    await store.save(
+      conversation({
+        messages: [
+          {
+            role: 'user',
+            text: 'like this',
+            at: '2026-12-19T20:00:00.000Z',
+            image: { file, mediaType: 'image/png' }
+          }
+        ]
+      })
+    )
+    expect(await store.loadImage(ID_A, file)).toEqual(bytes)
+    expect((await store.load(ID_A)).messages[0]?.image).toEqual({ file, mediaType: 'image/png' })
+    expect((await readdir(join(root, 'conversations'))).sort()).toEqual(
+      [`${ID_A}.json`, file].sort()
+    )
+    expect((await store.list()).map(({ id }) => id)).toEqual([ID_A])
+  })
+
+  it('refuses a bad file name and an image of another conversation', async () => {
+    const store = createConversationStore(root)
+    await expect(store.saveImage('../evil.png', bytes)).rejects.toThrow()
+    await store.saveImage(file, bytes)
+    await expect(store.loadImage(ID_B, file)).rejects.toThrow(/not in conversation/)
+    await expect(store.loadImage(ID_A, '../x.png')).rejects.toThrow()
+  })
+})

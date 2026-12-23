@@ -38,6 +38,21 @@ describe('createThreeRedApi', () => {
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.sendPrompt, { text: 'add a cube' })
   })
 
+  it('sends an attached image with the prompt and loads a stored one (8.1)', async () => {
+    const { api, ipc } = setup()
+    const image = {
+      mediaType: 'image/png' as const,
+      bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47])
+    }
+    await api.sendPrompt('like this', image)
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.sendPrompt, { text: 'like this', image })
+    ipc.invoke.mockResolvedValueOnce(Uint8Array.from([7]))
+    const file = '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png'
+    expect(await api.loadImage(file)).toEqual(Uint8Array.from([7]))
+    expect(ipc.invoke).toHaveBeenLastCalledWith(IPC.loadImage, { file })
+    await expect(api.loadImage('x.png')).rejects.toThrow()
+  })
+
   it('rejects an empty prompt without calling main', async () => {
     const { api, ipc } = setup()
     await expect(api.sendPrompt('  ')).rejects.toThrow()

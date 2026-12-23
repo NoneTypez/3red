@@ -144,6 +144,17 @@ describe('conversation session', () => {
     ])
   })
 
+  it('saves a reference image as its own file and names it in the message (8.1)', async () => {
+    const { session } = setup()
+    await session.start()
+    const bytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1])
+    session.addMessage('user', 'Like this', { mediaType: 'image/jpeg', bytes })
+    await session.idle()
+    const file = `${IDS[0]}.${IDS[1]}.jpg`
+    expect((await store.load(IDS[0])).messages[0]?.image).toEqual({ file, mediaType: 'image/jpeg' })
+    expect(await store.loadImage(IDS[0], file)).toEqual(bytes)
+  })
+
   it('keeps the title from the first message and moves the chat to the top on new messages', async () => {
     await store.save(stored({ id: IDS[1], updatedAt: '2026-12-19T21:00:00.000Z' }))
     const { session, onList } = setup()
