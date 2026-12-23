@@ -226,6 +226,8 @@ export function ChatView({
     onSend(text, attached?.image)
   }
   const detach = () => {
+    // A read still in progress must not attach after Send or remove.
+    attachTurn.current++
     if (attached) URL.revokeObjectURL(attached.url)
     setAttached(null)
   }
@@ -239,7 +241,7 @@ export function ChatView({
     // A second image replaces the first.
     const url = URL.createObjectURL(file)
     setAttached((previous) => {
-      if (previous && previous.url !== url) URL.revokeObjectURL(previous.url)
+      if (previous) URL.revokeObjectURL(previous.url)
       return { image, url }
     })
   }
