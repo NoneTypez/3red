@@ -154,8 +154,8 @@ export function restingHeight(geometry: PrimitiveGeometry): number {
 
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
 
-/** Procedural patterns (task 11.1, ADR-012); wood, planks, stone and brick follow in 11.2. */
-export const texturePatterns = ['noise'] as const
+/** Procedural patterns (tasks 11.1 and 11.2, ADR-012). */
+export const texturePatterns = ['wood', 'planks', 'stone', 'brick', 'noise'] as const
 
 /** A procedural texture over the object's colour (task 11.1). */
 export const textureSchema = z.strictObject({

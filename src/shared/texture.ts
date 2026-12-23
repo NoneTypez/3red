@@ -7,8 +7,12 @@ import type { Texture } from './scene'
 /** Width and height of every pattern, in pixels (owner, ADR-012). */
 export const TEXTURE_SIZE = 64
 
-/** Grey levels of the noise between the two colours: few, for a pixel-art look. */
-const NOISE_LEVELS = 4
+/**
+ * Every pattern mixes the two colours in four steps only, for a pixel-art look: 0 = the object's
+ * colour, 1 = color2 (lines, seams, mortar), the two between for shading.
+ */
+const SHADE = 1 / 3
+const DARK = 2 / 3
 
 /** A fixed integer hash of a pixel: the same pattern on every run and every machine. */
 function hash(x: number, y: number): number {
@@ -22,14 +26,82 @@ function rgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
+const S = TEXTURE_SIZE
+
+/** Wraps a pixel coordinate into the tile, so every pattern repeats without a seam. */
+function wrap(n: number): number {
+  return ((n % S) + S) % S
+}
+
+/** A sparse speckle of the shading step: keeps the flat parts of a pattern from looking plastic. */
+function speck(x: number, y: number): number {
+  return hash(x, y) % 6 === 0 ? SHADE : 0
+}
+
+/** Rings every 8 rows, bent by a wave that repeats twice per tile. */
+function wood(x: number, y: number): number {
+  const ring = wrap(y + Math.round(2 * Math.sin((4 * Math.PI * x) / S))) % 8
+  if (ring === 0) return 1
+  if (ring === 4 && hash(x, y) % 3 === 0) return DARK
+  return speck(x, y)
+}
+
+/** Four boards a tile, 16 rows each, a seam above every board and one staggered butt joint per board. */
+function planks(x: number, y: number): number {
+  const board = Math.floor(y / 16)
+  if (y % 16 === 0 || x === (board * 23 + 7) % S) return 1
+  if (y % 4 === 2 && hash(x, y) % 3 === 0) return SHADE
+  return speck(x, y)
+}
+
+/** Bricks 16 x 8 pixels in running bond: every other row shifted half a brick; mortar between. */
+function brick(x: number, y: number): number {
+  const row = Math.floor(y / 8)
+  const shifted = x + (row % 2) * 8
+  if (y % 8 === 0 || shifted % 16 === 0) return 1
+  return hash(Math.floor(wrap(shifted) / 16), row) % 3 === 0 ? SHADE : speck(x, y)
+}
+
+/** Cobbles: one jittered point per 16-pixel cell (4 x 4 cells, wrapping); joints where two are near equal. */
+function stone(x: number, y: number): number {
+  const cells = S / 16
+  let [d1, d2, nearest] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 0]
+  const [cx, cy] = [Math.floor(x / 16), Math.floor(y / 16)]
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const [gx, gy] = [cx + dx, cy + dy]
+      const id = (((gy % cells) + cells) % cells) * cells + (((gx % cells) + cells) % cells)
+      const px = gx * 16 + 3 + (hash(id, 1) % 10)
+      const py = gy * 16 + 3 + (hash(id, 2) % 10)
+      const d = Math.hypot(x - px, y - py)
+      if (d < d1) [d2, d1, nearest] = [d1, d, id]
+      else if (d < d2) d2 = d
+    }
+  }
+  if (d2 - d1 < 2) return 1
+  return hash(nearest, 3) % 3 === 0 ? SHADE : speck(x, y)
+}
+
+function noise(x: number, y: number): number {
+  return (hash(x, y) % 4) / 3
+}
+
+const patterns: Readonly<Record<Texture['pattern'], (x: number, y: number) => number>> = {
+  noise,
+  wood,
+  planks,
+  stone,
+  brick
+}
+
 /** RGBA bytes (sRGB) of the pattern, TEXTURE_SIZE square, rows from the bottom: `color` mixed into `color2`. */
 export function texturePixels(texture: Texture, color: string): Uint8Array {
   const [a, b] = [rgb(color), rgb(texture.color2)]
+  const level = patterns[texture.pattern]
   const pixels = new Uint8Array(TEXTURE_SIZE * TEXTURE_SIZE * 4)
   for (let y = 0; y < TEXTURE_SIZE; y++) {
     for (let x = 0; x < TEXTURE_SIZE; x++) {
-      // noise is the only pattern until 11.2.
-      const t = (hash(x, y) % NOISE_LEVELS) / (NOISE_LEVELS - 1)
+      const t = level(x, y)
       const i = (y * TEXTURE_SIZE + x) * 4
       for (let c = 0; c < 3; c++) pixels[i + c] = Math.round(a[c] + (b[c] - a[c]) * t)
       pixels[i + 3] = 255
