@@ -60,7 +60,8 @@ export function diffScene(prev: SceneDocument | null, next: SceneDocument): Scen
       a.color.toLowerCase() !== b.color.toLowerCase() ||
       a.roughness !== b.roughness ||
       a.metalness !== b.metalness ||
-      a.flatShading !== b.flatShading
+      a.flatShading !== b.flatShading ||
+      JSON.stringify(old.texture) !== JSON.stringify(object.texture)
     )
       diff.restyled.add(object.id)
     if (geometryKey(old.geometry) !== geometryKey(object.geometry)) diff.reshaped.add(object.id)

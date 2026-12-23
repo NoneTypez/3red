@@ -10,7 +10,7 @@ import {
 import type { SceneDocument } from '../../../shared/scene'
 import { diffScene, glowTargets } from './diff'
 import { sceneGlow, sceneMotion, tweenProgress } from './motion'
-import { isSceneMesh, type SceneMesh, syncScene } from './sync'
+import { disposeMesh, isSceneMesh, type SceneMesh, syncScene } from './sync'
 
 /** Live scene changes in the 3D view (task 4.7): fades, glides and the indigo glow, driven by a clock. */
 export interface Animator {
@@ -82,8 +82,7 @@ function setTransparent(mesh: SceneMesh, transparent: boolean): void {
 
 function freeMesh(mesh: SceneMesh): void {
   mesh.removeFromParent()
-  mesh.geometry.dispose()
-  mesh.material.dispose()
+  disposeMesh(mesh)
 }
 
 function nodesById(root: Group): Map<string, Object3D> {

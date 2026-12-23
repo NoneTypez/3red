@@ -43,9 +43,11 @@ export async function exportScene(doc: SceneDocument, format: ExportFormat): Pro
       const view = new STLExporter().parse(root, { binary: true })
       return new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
     }
-    // An `o <name>` line ends at a line break, so a name must not hold one.
+    // An `o <name>` line ends at a line break, so a name must not hold one. No `vt` lines: OBJ
+    // keeps only the shape (owner, 2026-12-23), and texture UV would otherwise land in it (11.1).
     root.traverse((node) => {
       node.name = node.name.replace(/[\r\n]+/g, ' ')
+      if (node instanceof Mesh) node.geometry.deleteAttribute('uv')
     })
     return new TextEncoder().encode(new OBJExporter().parse(root))
   } finally {

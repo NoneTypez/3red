@@ -172,6 +172,35 @@ describe('applySceneAction: material', () => {
   })
 })
 
+describe('applySceneAction: texture (11.1)', () => {
+  const texture = { pattern: 'noise', color2: '#204060', scale: 0.5 } as const
+
+  it('sets a texture, keeps it while other fields change and removes it with null', () => {
+    const doc: SceneDocument = { objects: [box('a')] }
+    const textured = applySceneAction(doc, { type: 'material', id: 'a', texture })
+    expect(textured.objects[0]).toEqual(box('a', { texture }))
+    const recoloured = applySceneAction(textured, { type: 'material', id: 'a', color: '#000000' })
+    expect(recoloured.objects[0]).toEqual(box('a', { color: '#000000', texture }))
+    const plain = applySceneAction(recoloured, { type: 'material', id: 'a', texture: null })
+    expect(plain.objects[0]).toEqual(box('a', { color: '#000000' }))
+    expect(plain.objects[0]).not.toHaveProperty('texture')
+  })
+
+  it('rejects an unknown pattern, a bad colour and a scale that is not positive', () => {
+    const doc: SceneDocument = { objects: [box('a')] }
+    for (const bad of [
+      { ...texture, pattern: 'marble' },
+      { ...texture, color2: 'black' },
+      { ...texture, scale: 0 },
+      { ...texture, extra: 1 }
+    ]) {
+      expect(() =>
+        applySceneAction(doc, { type: 'material', id: 'a', texture: bad as typeof texture })
+      ).toThrow(SceneActionError)
+    }
+  })
+})
+
 describe('materialOf', () => {
   it('fills the defaults for objects saved before 4.3: rough, not metal, flat', () => {
     expect(materialOf(box('a'))).toEqual({

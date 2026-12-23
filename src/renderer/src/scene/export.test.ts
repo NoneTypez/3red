@@ -222,7 +222,13 @@ describe('exportScene OBJ and STL (9.1)', () => {
         rotation: [0, 0, 0],
         scale: [1, 1, 1]
       },
-      { ...doc.objects[0], name: 'Tower\nleft', parent: 'g' } as SceneDocument['objects'][number],
+      {
+        ...doc.objects[0],
+        name: 'Tower\nleft',
+        parent: 'g',
+        // Texture UV must stay out of the shape-only files (11.1).
+        texture: { pattern: 'noise', color2: '#000000', scale: 1 }
+      } as SceneDocument['objects'][number],
       doc.objects[1] as SceneDocument['objects'][number]
     ]
   }
@@ -235,6 +241,7 @@ describe('exportScene OBJ and STL (9.1)', () => {
     // A line break in a name would split the `o` line.
     expect(lines.filter((line) => line.startsWith('o '))).toEqual(['o Tower left', 'o Wall'])
     expect(text).not.toContain('mtl')
+    expect(lines.filter((line) => line.startsWith('vt '))).toEqual([])
     // Faceted (flat-shaded) box: 6 faces x 2 triangles x 3 unshared vertices.
     const vertices = lines
       .filter((line) => line.startsWith('v '))

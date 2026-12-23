@@ -1,10 +1,14 @@
 import {
   type BoxGeometry,
+  DataTexture,
   DoubleSide,
   FrontSide,
   Group,
   type Mesh,
-  type MeshStandardMaterial
+  type MeshStandardMaterial,
+  NearestFilter,
+  RepeatWrapping,
+  SRGBColorSpace
 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -187,6 +191,81 @@ describe('syncScene', () => {
 
     syncScene(root, emptyScene)
     expect(root.children).toHaveLength(0)
+  })
+
+  it('draws a texture as a white-tinted 64x64 nearest repeat map, reused until its pixels change (11.1)', () => {
+    const root = new Group()
+    const texture = { pattern: 'noise', color2: '#000000', scale: 0.5 } as const
+    syncScene(root, { objects: [box('a', { texture })] })
+    const mesh = meshes(root)[0] as BoxMesh
+    const map = mesh.material.map as DataTexture
+    expect(map).toBeInstanceOf(DataTexture)
+    expect([map.image.width, map.image.height]).toEqual([64, 64])
+    expect([map.magFilter, map.minFilter, map.wrapS, map.wrapT]).toEqual([
+      NearestFilter,
+      NearestFilter,
+      RepeatWrapping,
+      RepeatWrapping
+    ])
+    expect(map.colorSpace).toBe(SRGBColorSpace)
+    expect(map.repeat.toArray()).toEqual([2, 2])
+    expect(mesh.material.color.getHexString()).toBe('ffffff')
+
+    syncScene(root, { objects: [box('a', { texture: { ...texture, scale: 0.25 } })] })
+    expect(mesh.material.map).toBe(map)
+    expect(map.repeat.toArray()).toEqual([4, 4])
+
+    const dispose = vi.spyOn(map, 'dispose')
+    syncScene(root, { objects: [box('a', { texture, color: '#00ff00' })] })
+    expect(dispose).toHaveBeenCalled()
+    expect(mesh.material.map).not.toBe(map)
+
+    const last = mesh.material.map as DataTexture
+    const lastDispose = vi.spyOn(last, 'dispose')
+    syncScene(root, { objects: [box('a')] })
+    expect(mesh.material.map).toBeNull()
+    expect(lastDispose).toHaveBeenCalled()
+    expect(mesh.material.color.getHexString()).toBe('ff0000')
+  })
+
+  it('rebuilds the texture UV when the world scale changes: own, parent or new parent (11.1)', () => {
+    const root = new Group()
+    const texture = { pattern: 'noise', color2: '#000000', scale: 1 } as const
+    const group = (scale: [number, number, number]): GroupObject => ({
+      id: 'g',
+      name: 'Chest',
+      kind: 'group',
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale
+    })
+    // Widest U of the 1 x 2 x 3 box, in world units: its depth across the x faces.
+    const span = () => {
+      const uv = mesh.geometry.getAttribute('uv')
+      const u = Array.from({ length: uv.count }, (_, i) => uv.getX(i))
+      return Math.max(...u) - Math.min(...u)
+    }
+    const a = (overrides: Partial<MeshObject> = {}) =>
+      box('a', { texture, scale: [1, 1, 1], ...overrides })
+
+    syncScene(root, { objects: [group([1, 1, 1]), a()] })
+    const mesh = meshes(root)[1] as BoxMesh
+    const first = mesh.geometry
+    expect(span()).toBeCloseTo(3)
+
+    syncScene(root, { objects: [group([1, 1, 1]), a({ scale: [2, 2, 2] })] })
+    expect(mesh.geometry).not.toBe(first)
+    expect(span()).toBeCloseTo(6)
+
+    syncScene(root, { objects: [group([3, 3, 3]), a({ parent: 'g' })] })
+    expect(span()).toBeCloseTo(9)
+
+    syncScene(root, { objects: [group([1, 1, 1]), a({ parent: 'g' })] })
+    expect(span()).toBeCloseTo(3)
+
+    const same = mesh.geometry
+    syncScene(root, { objects: [group([1, 1, 1]), a({ parent: 'g', position: [5, 0, 0] })] })
+    expect(mesh.geometry).toBe(same)
   })
 
   it('builds groups as empty nodes and nests objects under their parents (4.4)', () => {

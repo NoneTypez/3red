@@ -1,15 +1,20 @@
 import {
   type BufferGeometry,
+  DataTexture,
   DoubleSide,
   FrontSide,
   Group,
   type Matrix4,
   Mesh,
   MeshStandardMaterial,
-  type Object3D
+  type Object3D,
+  RepeatWrapping,
+  SRGBColorSpace
 } from 'three'
 import { buildGeometry, geometryKey } from '../../../shared/geometry'
 import { isGroup, type MeshObject, materialOf, type SceneDocument } from '../../../shared/scene'
+import { axisScale, boxUv, TEXTURE_SIZE, texturePixels } from '../../../shared/texture'
+import { worldMatrix } from '../../../shared/transform'
 
 export type SceneMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
@@ -22,20 +27,67 @@ export function isSceneMesh(node: Object3D): node is SceneMesh {
   return node instanceof Mesh && node.userData.outline !== true
 }
 
+/** Frees the mesh's geometry, material and texture. */
+export function disposeMesh(mesh: SceneMesh): void {
+  mesh.geometry.dispose()
+  mesh.material.map?.dispose()
+  mesh.material.dispose()
+}
+
 /** Frees the GPU resources of every mesh under `node`, the node included. */
 export function disposeTree(node: Object3D): void {
   node.traverse((child) => {
-    if (isSceneMesh(child)) {
-      child.geometry.dispose()
-      child.material.dispose()
-    }
+    if (isSceneMesh(child)) disposeMesh(child)
   })
 }
 
-function updateMesh(mesh: SceneMesh, object: MeshObject): void {
-  if (mesh.geometry.userData.geometryKey !== geometryKey(object.geometry)) {
+/** Box-projection UV depend on the world scale (task 11.1); rounded so float noise rebuilds nothing. */
+function meshGeometryKey(object: MeshObject, doc: SceneDocument): string {
+  const key = geometryKey(object.geometry)
+  if (!object.texture) return key
+  const scale = axisScale(worldMatrix(doc.objects, object.id)).map((s) => Number(s.toFixed(4)))
+  return `${key} uv ${scale.join(' ')}`
+}
+
+function meshGeometry(object: MeshObject, doc: SceneDocument): BufferGeometry {
+  const key = meshGeometryKey(object, doc)
+  let geometry = buildGeometry(object.geometry)
+  if (object.texture) {
+    const plain = geometry
+    geometry = boxUv(plain, axisScale(worldMatrix(doc.objects, object.id)))
+    plain.dispose()
+  }
+  geometry.userData.geometryKey = key
+  return geometry
+}
+
+/** The texture of the object, reused while its pixels stay the same. */
+function updateTexture(mesh: SceneMesh, object: MeshObject): void {
+  const material = mesh.material
+  const texture = object.texture
+  const key = texture ? JSON.stringify([texture.pattern, object.color, texture.color2]) : undefined
+  if (material.map?.userData.key !== key) {
+    material.map?.dispose()
+    material.map = null
+    if (texture) {
+      const map = new DataTexture(texturePixels(texture, object.color), TEXTURE_SIZE, TEXTURE_SIZE)
+      // DataTexture defaults: nearest filter, no mipmaps; the pixel look of ADR-012.
+      map.colorSpace = SRGBColorSpace
+      map.wrapS = map.wrapT = RepeatWrapping
+      map.userData.key = key
+      map.needsUpdate = true
+      material.map = map
+    }
+    // A map is compiled into the shader.
+    material.needsUpdate = true
+  }
+  material.map?.repeat.setScalar(1 / (texture?.scale ?? 1))
+}
+
+function updateMesh(mesh: SceneMesh, object: MeshObject, doc: SceneDocument): void {
+  if (mesh.geometry.userData.geometryKey !== meshGeometryKey(object, doc)) {
     mesh.geometry.dispose()
-    mesh.geometry = buildGeometry(object.geometry)
+    mesh.geometry = meshGeometry(object, doc)
   }
   // A plane has one face; it stays visible from below.
   const side = object.geometry.kind === 'plane' ? DoubleSide : FrontSide
@@ -44,7 +96,9 @@ function updateMesh(mesh: SceneMesh, object: MeshObject): void {
     mesh.material.needsUpdate = true
   }
   const material = materialOf(object)
-  mesh.material.color.set(material.color)
+  updateTexture(mesh, object)
+  // The texture holds both colours; the material colour would tint it.
+  mesh.material.color.set(object.texture ? '#ffffff' : material.color)
   mesh.material.roughness = material.roughness
   mesh.material.metalness = material.metalness
   if (mesh.material.flatShading !== material.flatShading) {
@@ -93,8 +147,7 @@ export function syncScene(
     if (onRemoved && world) onRemoved(node, world)
     else {
       // Its own geometry only: children with a wanted id are reattached below.
-      node.geometry.dispose()
-      node.material.dispose()
+      disposeMesh(node)
     }
   }
 
@@ -106,13 +159,13 @@ export function syncScene(
         : // Fog fades only the floor grid; the model keeps its true colours (task 3.8). No emissive
           // light until the live glow lights it (4.7).
           new Mesh(
-            buildGeometry(object.geometry),
+            meshGeometry(object, doc),
             new MeshStandardMaterial({ fog: false, emissiveIntensity: 0 })
           )
       node.userData.sceneId = object.id
       existing.set(object.id, node)
     }
-    if (!isGroup(object)) updateMesh(node as SceneMesh, object)
+    if (!isGroup(object)) updateMesh(node as SceneMesh, object, doc)
     node.name = object.name
     node.position.set(...object.position)
     node.rotation.set(...object.rotation)

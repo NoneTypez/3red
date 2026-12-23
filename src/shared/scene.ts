@@ -152,6 +152,22 @@ export function restingHeight(geometry: PrimitiveGeometry): number {
   }
 }
 
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
+
+/** Procedural patterns (task 11.1, ADR-012); wood, planks, stone and brick follow in 11.2. */
+export const texturePatterns = ['noise'] as const
+
+/** A procedural texture over the object's colour (task 11.1). */
+export const textureSchema = z.strictObject({
+  pattern: z.enum(texturePatterns),
+  /** The second colour, sRGB hex; the first is the object's colour */
+  color2: hexColor,
+  /** Size of one 64-pixel tile in world units */
+  scale: positive
+})
+
+export type Texture = z.infer<typeof textureSchema>
+
 /** Id of the parent object (task 4.4); left out = the scene root. Transforms are relative to it. */
 const parentField = z.string().min(1).optional()
 
@@ -165,7 +181,7 @@ export const meshObjectSchema = z.strictObject({
   rotation: vec3,
   scale: z.tuple([positive, positive, positive]).readonly(),
   /** sRGB hex, e.g. #8a9a5b */
-  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  color: hexColor,
   // Material (task 4.3). Optional: scenes saved before 4.3 have none; materialOf fills the defaults.
   /** 0 = mirror-smooth, 1 = fully rough */
   roughness: unit.optional(),
@@ -173,6 +189,8 @@ export const meshObjectSchema = z.strictObject({
   metalness: unit.optional(),
   /** Faceted low-poly look: one normal per face */
   flatShading: z.boolean().optional(),
+  /** Optional (task 11.1): left out = plain colour, as in every scene saved before 11.1 */
+  texture: textureSchema.optional(),
   parent: parentField
 })
 
@@ -286,6 +304,8 @@ export type SceneAction =
       readonly roughness?: number
       readonly metalness?: number
       readonly flatShading?: boolean
+      /** null removes the texture (task 11.1). */
+      readonly texture?: Texture | null
     }
 
 export const emptyScene: SceneDocument = { objects: [] }
@@ -394,10 +414,13 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
           `"${current.name}" is a group and has no material; set the material of the objects in it.`
         )
       }
+      const { texture: _old, ...rest } = current
+      const texture = action.texture === undefined ? current.texture : action.texture
       return replace(
         doc,
         parseObject({
-          ...current,
+          ...rest,
+          ...(texture ? { texture } : {}),
           ...(action.color !== undefined ? { color: action.color } : {}),
           ...(action.roughness !== undefined ? { roughness: action.roughness } : {}),
           ...(action.metalness !== undefined ? { metalness: action.metalness } : {}),
