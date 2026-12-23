@@ -478,6 +478,8 @@ function FeedCard({
 }) {
   const [tab, setTab] = useState(initialTab)
   const running = subagents.filter((row) => row.status === 'running').length
+  // A saved export is a feed row but no step of the agent (7.2).
+  const steps = rows.filter((row) => row.kind !== 'export').length
   const listRef = useRef<HTMLOListElement>(null)
   // The newest step stays in sight, as in a log, also when the Feed tab is opened again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows or the tab change.
@@ -502,9 +504,9 @@ function FeedCard({
             </span>
           </TabButton>
         </div>
-        {tab === 'feed' && rows.length > 0 && (
+        {tab === 'feed' && steps > 0 && (
           <span className="ml-auto text-label font-normal text-text-muted tabular-nums">
-            {t('feed.steps', { count: rows.length })}
+            {t('feed.steps', { count: steps })}
           </span>
         )}
         {tab === 'subagents' && running > 0 && (
@@ -668,6 +670,21 @@ function FeedRowView({
         <span>{t('feed.runFailed')}</span>
       </li>
     )
+  if (row.kind === 'export') {
+    const failed = row.errors !== null && row.errors > 0
+    return (
+      <li
+        data-row="export"
+        className={`${base} ${failed ? 'bg-red/10 text-red-text' : 'text-text-muted'}`}
+      >
+        {time}
+        {failed || row.errors === null ? <AlertIcon /> : <CheckIcon />}
+        <span className="truncate">
+          {t('feed.export.line', { name: row.name, result: exportResult(t, row) })}
+        </span>
+      </li>
+    )
+  }
   if (row.kind === 'limit')
     return (
       <li data-row="limit" className={`${base} bg-red/10 text-red-text`}>
@@ -725,6 +742,14 @@ function FeedRowView({
       )}
     </li>
   )
+}
+
+/** The check part of an export row (7.2): valid or the error count, then any warnings. */
+function exportResult(t: TFunction, row: Extract<FeedRow, { kind: 'export' }>): string {
+  if (row.errors === null || row.warnings === null) return t('feed.export.notChecked')
+  const head =
+    row.errors > 0 ? t('feed.export.errors', { count: row.errors }) : t('feed.export.valid')
+  return row.warnings > 0 ? `${head}, ${t('feed.export.warnings', { count: row.warnings })}` : head
 }
 
 function ToolRowContent({

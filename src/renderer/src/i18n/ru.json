@@ -110,6 +110,19 @@
       "close": "Закрыть снимок",
       "alt": "Вид агента, {{angle}}"
     },
+    "export": {
+      "line": "Экспорт {{name}} · {{result}}",
+      "valid": "без ошибок",
+      "errors_one": "{{count}} ошибка",
+      "errors_few": "{{count}} ошибки",
+      "errors_many": "{{count}} ошибок",
+      "errors_other": "{{count}} ошибки",
+      "warnings_one": "{{count}} предупреждение",
+      "warnings_few": "{{count}} предупреждения",
+      "warnings_many": "{{count}} предупреждений",
+      "warnings_other": "{{count}} предупреждения",
+      "notChecked": "не проверено"
+    },
     "stopped": "остановлено вами",
     "error": "ошибка, сбой инструмента сцены",
     "runFailed": "ошибка, run не удался",

@@ -29,6 +29,15 @@ describe('agent store', () => {
     expect(state.scene).toEqual(emptyScene)
   })
 
+  it('adds a saved export as a feed line, also during a run (7.2)', () => {
+    const store = createAgentStore()
+    const { apply } = store.getState()
+    apply({ type: 'export', name: 'crate.glb', errors: 2, warnings: null })
+    expect(store.getState().lines).toEqual([
+      expect.objectContaining({ kind: 'export', text: 'crate.glb', errors: 2, warnings: null })
+    ])
+  })
+
   it('applies status, text, tool, error and scene events', () => {
     const store = createAgentStore()
     const { apply } = store.getState()
@@ -481,7 +490,8 @@ describe('agent store restoring the action log', () => {
         { kind: 'tool', after: 1, runMs: 450, name: 'mcp__scene__render_view', angle: 'top' },
         { kind: 'failed', after: 2, runMs: 900, reason: 'Login expired' },
         { kind: 'limit', after: 2, runMs: 950, resetsAt: 1797801000 },
-        { kind: 'stopped', after: 9, runMs: 50 }
+        { kind: 'stopped', after: 9, runMs: 50 },
+        { kind: 'export', after: 9, name: 'crate.glb', errors: 0, warnings: 1 }
       ]
     })
     const { lines } = store.getState()
@@ -492,8 +502,10 @@ describe('agent store restoring the action log', () => {
       ['text', 'Added a crate.', undefined],
       ['failed', 'Login expired', 900],
       ['limit', '', 950],
-      ['stopped', '', 50]
+      ['stopped', '', 50],
+      ['export', 'crate.glb', undefined]
     ])
+    expect(lines[7]).toMatchObject({ errors: 0, warnings: 1 })
     expect(lines[5]).toMatchObject({ resetsAt: 1797801000 })
     expect(lines[1]).toMatchObject({ target: 'Crate', shape: 'box' })
     expect(lines[2]).toMatchObject({ angle: 'top' })

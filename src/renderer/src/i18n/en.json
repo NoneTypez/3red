@@ -106,6 +106,15 @@
       "close": "Close snapshot",
       "alt": "Agent's view, {{angle}}"
     },
+    "export": {
+      "line": "Exported {{name}} · {{result}}",
+      "valid": "valid",
+      "errors_one": "{{count}} error",
+      "errors_other": "{{count}} errors",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
+      "notChecked": "not checked"
+    },
     "stopped": "stopped by you",
     "error": "error, scene tool failed",
     "runFailed": "error, run failed",

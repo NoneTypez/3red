@@ -66,9 +66,19 @@ export type FeedRow =
   | { id: number; kind: 'stopped'; runMs?: number }
   | { id: number; kind: 'failed'; runMs?: number }
   | { id: number; kind: 'limit'; runMs?: number }
+  /** A saved export with gltf-validator's counts, null when it could not run (7.2). */
+  | {
+      id: number
+      kind: 'export'
+      runMs?: undefined
+      name: string
+      errors: number | null
+      warnings: number | null
+    }
 
 /**
- * The feed rows for the store lines: tool calls and the stopped / failed / limit end of a run.
+ * The feed rows for the store lines: tool calls, the stopped / failed / limit end of a run and
+ * saved exports (7.2).
  * `runFirstLineId` is the first line id of the running run, null when no run goes on;
  * `doneFirstLineId` the first line id of the run that just ended done, null otherwise.
  */
@@ -96,9 +106,18 @@ export function feedRows(
       })
     } else if (line.kind === 'stopped' || line.kind === 'failed' || line.kind === 'limit') {
       rows.push({ id: line.id, kind: line.kind, runMs: line.runMs })
+    } else if (line.kind === 'export') {
+      rows.push({
+        id: line.id,
+        kind: 'export',
+        name: line.text,
+        errors: line.errors ?? null,
+        warnings: line.warnings ?? null
+      })
     }
   }
-  const last = rows.at(-1)
+  // An export saved during a run is no step of it: the current / last step is the last other row.
+  const last = rows.findLast((row) => row.kind !== 'export')
   if (runFirstLineId !== null && last?.kind === 'tool' && last.id >= runFirstLineId)
     last.current = true
   if (doneFirstLineId !== null && last?.kind === 'tool' && last.id >= doneFirstLineId)

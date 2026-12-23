@@ -50,7 +50,12 @@ describe('logEntrySchema', () => {
     ['a render_view call', { kind: 'tool', after: 1, runMs: 5, name: 'x', angle: 'top' }],
     ['a stopped run', { kind: 'stopped', after: 1, runMs: 900 }],
     ['a failed run', { kind: 'failed', after: 1, runMs: 900, reason: '' }],
-    ['a run refused by the limit', { kind: 'limit', after: 1, runMs: 900, resetsAt: 1797801000 }]
+    ['a run refused by the limit', { kind: 'limit', after: 1, runMs: 900, resetsAt: 1797801000 }],
+    ['a checked export', { kind: 'export', after: 2, name: 'Chest.glb', errors: 0, warnings: 3 }],
+    [
+      'an unchecked export',
+      { kind: 'export', after: 0, name: 'a.glb', errors: null, warnings: null }
+    ]
   ])('accepts %s', (_, entry) => {
     expect(logEntrySchema.safeParse(entry).success).toBe(true)
   })
@@ -61,7 +66,12 @@ describe('logEntrySchema', () => {
     ['a fractional message count', { kind: 'stopped', after: 0.5, runMs: 1 }],
     ['an unknown kind', { kind: 'error', after: 1, runMs: 1 }],
     ['a failed run without a reason', { kind: 'failed', after: 1, runMs: 1 }],
-    ['a limit entry without its reset time', { kind: 'limit', after: 1, runMs: 1 }]
+    ['a limit entry without its reset time', { kind: 'limit', after: 1, runMs: 1 }],
+    ['an export without a name', { kind: 'export', after: 1, name: '', errors: 0, warnings: 0 }],
+    [
+      'an export with a run time',
+      { kind: 'export', after: 1, runMs: 1, name: 'a', errors: 0, warnings: 0 }
+    ]
   ])('rejects %s', (_, entry) => {
     expect(logEntrySchema.safeParse(entry).success).toBe(false)
   })

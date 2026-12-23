@@ -14,7 +14,7 @@ import { disposeTree, syncScene } from './sync'
 export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
   const root = new Group()
   syncScene(root, doc)
-  facetFlatMeshes(root)
+  prepareMeshes(root)
   try {
     const result = await new GLTFExporter().parseAsync(root.children, { binary: true, trs: true })
     if (!(result instanceof ArrayBuffer)) throw new Error('GLTFExporter did not return GLB bytes')
@@ -25,12 +25,17 @@ export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
 }
 
 /**
- * glTF has no flat-shading flag (4.3): a flat-shaded mesh gets one normal per face instead, so a
- * game engine shows the facets the app shows.
+ * Makes the view's meshes ready for glTF. glTF has no flat-shading flag (4.3): a flat-shaded mesh
+ * gets one normal per face instead, so a game engine shows the facets the app shows.
  */
-function facetFlatMeshes(root: Group): void {
+function prepareMeshes(root: Group): void {
   root.traverse((node) => {
-    if (!(node instanceof Mesh) || !(node.material as MeshStandardMaterial).flatShading) return
+    if (!(node instanceof Mesh)) return
+    const material = node.material as MeshStandardMaterial
+    // The view keeps the glow off at strength 0 (4.7); with no emissive colour the default 1 looks
+    // the same and spares the file a KHR_materials_emissive_strength that validators warn about (7.2).
+    material.emissiveIntensity = 1
+    if (!material.flatShading) return
     // Unshared vertices: computeVertexNormals then gives each triangle its own face normal.
     if (node.geometry.index) {
       const faceted = node.geometry.toNonIndexed()

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyScene, type SceneDocument } from '../../../shared/scene'
 import { createI18n } from '../i18n'
 import en from '../i18n/en.json'
+import ruTexts from '../i18n/ru.json'
 import { clockOf, weekClockOf } from './limit'
 import { PanelView, type PanelViewProps, SnapshotPanel } from './RightPanel'
 
@@ -434,5 +435,50 @@ describe('Export GLB button (7.1)', () => {
 
   it('is absent without an export handler', () => {
     expect(exportButton(panel({ scene: { objects: [box('a')] } }))).toBeUndefined()
+  })
+})
+
+describe('export row in the feed (7.2)', () => {
+  const row = (errors: number | null, warnings: number | null) =>
+    card(
+      panel({ lines: [{ id: 0, kind: 'export', text: 'crate.glb', errors, warnings }] }),
+      'feed'
+    ).match(/<li data-row="export"[\s\S]*?<\/li>/)?.[0] ?? ''
+
+  it.each([
+    [0, 0, 'Exported crate.glb · valid'],
+    [0, 3, 'Exported crate.glb · valid, 3 warnings'],
+    [2, 1, 'Exported crate.glb · 2 errors, 1 warning'],
+    [1, 0, 'Exported crate.glb · 1 error'],
+    [null, null, 'Exported crate.glb · not checked']
+  ])('errors %s, warnings %s: %s', (errors, warnings, text) => {
+    const html = row(errors, warnings)
+    expect(html).toContain(text)
+    // Red only when the validator found errors.
+    expect(html.includes('bg-red/10')).toBe(errors !== null && errors > 0)
+  })
+
+  it('is no step in the step count', () => {
+    const html = panel({
+      lines: [{ id: 0, kind: 'export', text: 'crate.glb', errors: 0, warnings: 0 }]
+    })
+    expect(card(html, 'feed')).not.toMatch(/\d+ steps?/)
+  })
+
+  it('words the counts in Russian with their plural forms', async () => {
+    const ru = (await createI18n('ru')).t
+    const html = renderToStaticMarkup(
+      <PanelView
+        t={ru}
+        status="idle"
+        runMs={null}
+        scene={emptyScene}
+        lines={[{ id: 0, kind: 'export', text: 'a.glb', errors: 2, warnings: 5 }]}
+        runFirstLineId={null}
+      />
+    )
+    const { export: texts } = ruTexts.feed
+    const result = `${texts.errors_few.replace('{{count}}', '2')}, ${texts.warnings_many.replace('{{count}}', '5')}`
+    expect(html).toContain(texts.line.replace('{{name}}', 'a.glb').replace('{{result}}', result))
   })
 })

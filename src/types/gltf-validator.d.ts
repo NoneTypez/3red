@@ -1,4 +1,4 @@
-// The parts of gltf-validator (no bundled types) that the GLB export tests use.
+// The parts of gltf-validator (no bundled types) that the GLB export check (7.2) and its tests use.
 declare module 'gltf-validator' {
   export interface ValidationMessage {
     code: string

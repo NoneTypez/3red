@@ -33,6 +33,8 @@ function feedOf(
     if (entry.kind === 'failed') return { kind: 'failed', text: entry.reason, runMs: entry.runMs }
     if (entry.kind === 'limit')
       return { kind: 'limit', text: '', runMs: entry.runMs, resetsAt: entry.resetsAt }
+    if (entry.kind === 'export')
+      return { kind: 'export', text: entry.name, errors: entry.errors, warnings: entry.warnings }
     const { kind: _, after: __, name, ...call } = entry
     return { kind: 'tool', text: name, ...call }
   }
@@ -60,9 +62,10 @@ export interface FeedLine {
   /**
    * `user`: the owner's message; `text`: the agent's reply; `tool`: a tool call; `error`: an error
    * outside a finished run's own line; `stopped`: the owner stopped the run; `failed`: the run
-   * ended with an error, `text` is its reason; `limit`: the subscription limit refused the run (5.7).
+   * ended with an error, `text` is its reason; `limit`: the subscription limit refused the run (5.7);
+   * `export`: the owner saved an export, `text` is the file name (7.2).
    */
-  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed' | 'limit'
+  kind: 'user' | 'text' | 'tool' | 'error' | 'stopped' | 'failed' | 'limit' | 'export'
   text: string
   /** `limit`: when the limit resets, in unix seconds. */
   resetsAt?: number
@@ -87,6 +90,9 @@ export interface FeedLine {
   snapshot?: string
   /** `tool`: the Agent call whose subagent made this call (5.3). */
   parentToolUseId?: string
+  /** `export`: gltf-validator's error and warning counts; null when it could not run (7.2). */
+  errors?: number | null
+  warnings?: number | null
 }
 
 /** A subagent of the current or last run (5.3); not kept with the chat. */
@@ -549,6 +555,20 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             return
           case 'limit':
             set({ limit: event })
+            return
+          case 'export':
+            set((state) => ({
+              lines: [
+                ...state.lines,
+                {
+                  id: nextId++,
+                  kind: 'export',
+                  text: event.name,
+                  errors: event.errors,
+                  warnings: event.warnings
+                }
+              ]
+            }))
             return
           case 'usage':
             set({ runCostUsd: event.costUsd })

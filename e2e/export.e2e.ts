@@ -16,7 +16,7 @@ const box = {
   color: '#c0392b'
 }
 
-test('Export GLB writes the scene as a GLB file and says where', async () => {
+test('Export GLB writes the scene as a GLB file, says where and shows its check in the feed', async () => {
   const userData = freshUserData()
   const file = join(userData, 'crate.glb')
   try {
@@ -33,6 +33,8 @@ test('Export GLB writes the scene as a GLB file and says where', async () => {
       const bytes = readFileSync(file)
       expect(bytes.subarray(0, 4).toString('latin1')).toBe('glTF')
       expect(bytes.toString('latin1')).toContain('"name":"Crate"')
+      // gltf-validator checked the saved file: its result is a feed row (7.2).
+      await expect(page.locator('[data-row="export"]')).toHaveText(/Exported crate\.glb · valid$/)
       // The note goes after 3 s.
       await expect(page.getByText('Saved crate.glb')).toHaveCount(0, { timeout: 5000 })
     } finally {
@@ -55,6 +57,8 @@ test('a failed save shows the error note', async () => {
       await send(app, [{ type: 'scene', scene: { objects: [box] } }])
       await button.click()
       await expect(page.getByText('Could not save the file')).toBeVisible()
+      // Nothing was saved, so nothing was checked.
+      await expect(page.locator('[data-row="export"]')).toHaveCount(0)
     } finally {
       await app.close()
     }

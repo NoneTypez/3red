@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { open, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { validateBytes } from 'gltf-validator'
 
 /** The suggested file name for a chat's export: its title without characters macOS or engines reject. */
 export function glbFileName(title: string): string {
@@ -40,4 +41,17 @@ export async function saveGlb(
     throw error
   }
   return basename(path)
+}
+
+/** gltf-validator's error and warning counts for GLB bytes (7.2); null counts when it cannot run. */
+export async function checkGlb(
+  bytes: Uint8Array
+): Promise<{ errors: number | null; warnings: number | null }> {
+  try {
+    const { issues } = await validateBytes(bytes)
+    return { errors: issues.numErrors, warnings: issues.numWarnings }
+  } catch (error) {
+    console.error('3red: could not check the export', error)
+    return { errors: null, warnings: null }
+  }
 }

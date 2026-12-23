@@ -59,9 +59,19 @@ const logPlace = {
 }
 
 /**
+ * A saved export (7.2): the file name and gltf-validator's error and warning counts; null counts
+ * when the validator could not run.
+ */
+export const exportResultSchema = {
+  name: z.string().min(1).max(255),
+  errors: z.int().min(0).nullable(),
+  warnings: z.int().min(0).nullable()
+}
+
+/**
  * One line of the action log `<id>.jsonl` (4.9): a tool call of a run, or the end of a stopped or
  * failed run with its last error as the reason, or of a run the limit refused with its reset time
- * (unix seconds, 5.7). Snapshots are not stored.
+ * (unix seconds, 5.7), or a saved export with its check (7.2, outside any run). Snapshots are not stored.
  */
 export const logEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -75,7 +85,8 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('stopped'), ...logPlace }),
   z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() }),
-  z.strictObject({ kind: z.literal('limit'), ...logPlace, resetsAt: z.number().positive() })
+  z.strictObject({ kind: z.literal('limit'), ...logPlace, resetsAt: z.number().positive() }),
+  z.strictObject({ kind: z.literal('export'), after: logPlace.after, ...exportResultSchema })
 ])
 
 export type LogEntry = z.infer<typeof logEntrySchema>

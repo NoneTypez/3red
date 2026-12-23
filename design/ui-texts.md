@@ -86,6 +86,11 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.error` | Feed row: a scene tool failed (not used until tool failures are reported) | error | 287 |
 | `feed.runFailed` | Feed row: the run failed, for any reason (owner-approved 2026-12-19) | error | — |
 | `feed.limit` | Feed row: the limit was reached | limit | 288 |
+| `feed.export.line` | Feed row after a saved export (no step, not counted): `{{name}}` = file name, `{{result}}` = the check below; check icon, red with an alert icon when errors > 0 (all export row texts owner-approved 2026-12-23) | after export | — |
+| `feed.export.valid` | `{{result}}` with no errors, then `, ` + `feed.export.warnings_*` when there are warnings | after export | — |
+| `feed.export.errors_*` | `{{result}}` when gltf-validator found errors, then `, ` + `feed.export.warnings_*` when there are warnings | after export | — |
+| `feed.export.warnings_*` | Warning count after `valid` or the error count | after export | — |
+| `feed.export.notChecked` | `{{result}}` when gltf-validator could not run | after export | — |
 | `subagents.running_*` | Count right of the tabs on the Subagents tab, `{{count}}` running (5.3; no queue is shown) | subagents | — |
 | `subagents.empty` | Subagents tab when the run has none (5.3) | subagents | — |
 | `subagents.summary_*` | Count above the subagent list, `{{count}}` running and `{{queued}}` queued | subagents | 272 |
