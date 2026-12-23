@@ -1,0 +1,12 @@
+Blender 5.3.1, headless: bpy.ops.import_scene.gltf on 'make a low-poly wooden chest.glb' (2026-12-23)
+IMPORT {'FINISHED'}
+OBJ MESH chest_band_1 parent= wooden_chest faces= 12
+OBJ MESH chest_band_2 parent= wooden_chest faces= 12
+OBJ MESH chest_body parent= wooden_chest faces= 12
+OBJ MESH chest_lid parent= chest_lid_hinge faces= 36
+OBJ MESH chest_lid_band_1 parent= chest_lid_hinge faces= 25
+OBJ MESH chest_lid_band_2 parent= chest_lid_hinge faces= 25
+OBJ EMPTY chest_lid_hinge parent= wooden_chest faces= -
+OBJ MESH chest_lock parent= wooden_chest faces= 12
+OBJ EMPTY wooden_chest parent= None faces= -
+MATS ['Material_0', 'Material_1', 'Material_2', 'Material_3', 'Material_4', 'Material_5', 'Material_6']
