@@ -169,5 +169,10 @@
     "cancelEdit": "Отмена",
     "enterHint": "Enter — подтвердить",
     "cmdEnterHint": "Cmd+Enter — запустить"
+  },
+  "notify": {
+    "ask": "Агент спрашивает",
+    "prompt": "Промпт готов",
+    "promptBody": "Подтвердите, чтобы запустить."
   }
 }

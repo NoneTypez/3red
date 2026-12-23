@@ -10,6 +10,7 @@ import { LanguageSwitch } from './i18n/LanguageSwitch'
 import { loadLanguage, saveLanguage } from './i18n/language'
 import { AppLayout } from './layout/AppLayout'
 import { ConversationList } from './layout/ConversationList'
+import { notifyWaits } from './notify'
 import { RightPanel } from './panel/RightPanel'
 import './styles/app.css'
 
@@ -87,6 +88,16 @@ window.threeRed.onAgentEvent((event) => store.getState().apply(event))
 
 const i18n = await createI18n(loadLanguage(localStorage, navigator.language))
 document.documentElement.lang = i18n.language
+
+notifyWaits(
+  store,
+  () => i18n.t,
+  ({ title, body }) => {
+    const notification = new Notification(title, { body })
+    notification.onclick = () => window.focus()
+  },
+  () => document.hasFocus()
+)
 
 createRoot(root).render(
   <StrictMode>

@@ -157,5 +157,10 @@
     "cancelEdit": "Cancel",
     "enterHint": "Enter confirms",
     "cmdEnterHint": "Cmd+Enter runs"
+  },
+  "notify": {
+    "ask": "The agent asks",
+    "prompt": "Prompt ready",
+    "promptBody": "Confirm it to start the run."
   }
 }
