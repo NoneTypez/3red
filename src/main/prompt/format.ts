@@ -80,6 +80,8 @@ export async function formatPrompt(
     env?: Record<string, string>
     signal?: AbortSignal
     ask?: AskOwner
+    /** The `claude` binary; undefined lets the SDK find it (7.3). */
+    executable?: string
   }
 ): Promise<FormatResult> {
   const {
@@ -88,7 +90,8 @@ export async function formatPrompt(
     query: run = query,
     env = agentEnv(process.env),
     signal,
-    ask
+    ask,
+    executable
   } = deps
   // The SDK ends the run when its own controller aborts; the caller's signal drives it.
   const abortController = new AbortController()
@@ -100,7 +103,11 @@ export async function formatPrompt(
     if (signal?.aborted) return CANCELLED
     for await (const message of run({
       prompt: raw,
-      options: { ...promptOptions({ pluginDir, template, env, ask }), abortController }
+      options: {
+        ...promptOptions({ pluginDir, template, env, ask }),
+        pathToClaudeCodeExecutable: executable,
+        abortController
+      }
     })) {
       if (signal?.aborted) return CANCELLED
       if (message.type !== 'result') continue

@@ -16,7 +16,8 @@
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "package": "npm run build && electron-builder"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.350",
@@ -35,6 +36,7 @@
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.3.1",
     "electron": "45.8.0",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "i18next": "27.2.13",

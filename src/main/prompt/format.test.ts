@@ -41,9 +41,13 @@ afterEach(async () => {
 })
 
 /** A query that yields the given messages and records the prompt it was called with. */
-function fakeQuery(messages: unknown[], seen: { prompt?: string } = {}): PromptQuery {
-  return ({ prompt }) => {
+function fakeQuery(
+  messages: unknown[],
+  seen: { prompt?: string; executable?: string } = {}
+): PromptQuery {
+  return ({ prompt, options }) => {
     seen.prompt = prompt
+    seen.executable = options?.pathToClaudeCodeExecutable
     return (async function* () {
       for (const message of messages) yield message as SDKMessage
     })()
@@ -125,14 +129,18 @@ describe('ensurePlugin', () => {
 
 describe('formatPrompt', () => {
   it('returns the prompt from a success result', async () => {
-    const seen: { prompt?: string } = {}
+    const seen: { prompt?: string; executable?: string } = {}
     const query = fakeQuery([{ type: 'result', subtype: 'success', result: '````\nX\n````' }], seen)
-    expect(await formatPrompt('add a tree', { root, skillDir, query })).toEqual({
+    expect(
+      await formatPrompt('add a tree', { root, skillDir, query, executable: '/x/claude' })
+    ).toEqual({
       kind: 'prompt',
       prompt: 'X',
       assumptions: ''
     })
     expect(seen.prompt).toBe('add a tree')
+    // The packaged app's unpacked binary (7.3).
+    expect(seen.executable).toBe('/x/claude')
   })
 
   it('reports an error result', async () => {

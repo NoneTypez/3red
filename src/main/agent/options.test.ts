@@ -64,6 +64,12 @@ describe('agentOptions', () => {
     expect(options.allowDangerouslySkipPermissions).toBeUndefined()
   })
 
+  it('runs the given claude binary, or lets the SDK find it (7.3)', () => {
+    expect(options.pathToClaudeCodeExecutable).toBeUndefined()
+    const packaged = agentOptions({ sceneServer: server, ask, executable: '/x/claude' })
+    expect(packaged.pathToClaudeCodeExecutable).toBe('/x/claude')
+  })
+
   it("replaces Claude Code's system prompt with 3red's own", () => {
     expect(options.systemPrompt).toBe(SCENE_SYSTEM_PROMPT)
   })
