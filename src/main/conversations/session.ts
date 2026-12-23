@@ -167,12 +167,13 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
     },
 
     async remove(id) {
-      await saving
-      // Leave the chat before its files go: a late write (an export's log line) then lands in
-      // the next chat, and a failed delete cannot be saved back by the next change.
+      // Leave the chat before its files go, so nothing writes to it any more (an export that ends
+      // later logs only into the chat still open), and a failed delete is not saved back. Writes
+      // queued until then finish first.
       list = list.filter((item) => item.id !== id)
       deps.onList(list)
       if (id === current.id) await openLatest()
+      await saving
       await store.remove(id)
     },
 
