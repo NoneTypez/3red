@@ -57,6 +57,11 @@ export interface ConversationSession {
   newChat(): Promise<void>
   /** Switches to a stored conversation; throws and keeps the current one when it cannot be read. */
   open(id: string): Promise<void>
+  /**
+   * Deletes a stored conversation and its files (12.1). Deleting the open one opens the most
+   * recently updated of the rest, or a new chat.
+   */
+  remove(id: string): Promise<void>
   /** Adds a message; an owner's request may carry a reference image, saved next to the chat (8.1). */
   addMessage(role: ConversationMessage['role'], text: string, image?: PromptImage): void
   setScene(scene: SceneDocument): void
@@ -118,6 +123,19 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
     saving = saving.then(() => store.save(snapshot)).catch(deps.onSaveError)
   }
 
+  const openLatest = async () => {
+    for (const { id } of list.slice(0, 1)) {
+      try {
+        const [conversation, entries] = await Promise.all([store.load(id), store.loadLog(id)])
+        show(conversation, entries)
+        return
+      } catch {
+        // Unreadable since it was listed: fall through to a new chat.
+      }
+    }
+    show(fresh())
+  }
+
   return {
     async start() {
       try {
@@ -129,16 +147,7 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
         throw error
       }
       deps.onList(list)
-      for (const { id } of list.slice(0, 1)) {
-        try {
-          const [conversation, entries] = await Promise.all([store.load(id), store.loadLog(id)])
-          show(conversation, entries)
-          return
-        } catch {
-          // Unreadable since it was listed: fall through to a new chat.
-        }
-      }
-      show(fresh())
+      await openLatest()
     },
 
     current: () => current,
@@ -155,6 +164,14 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
       await saving
       const [conversation, entries] = await Promise.all([store.load(id), store.loadLog(id)])
       show(conversation, entries)
+    },
+
+    async remove(id) {
+      await saving
+      await store.remove(id)
+      list = list.filter((item) => item.id !== id)
+      deps.onList(list)
+      if (id === current.id) await openLatest()
     },
 
     addMessage(role, text, image) {

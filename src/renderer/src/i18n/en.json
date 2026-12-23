@@ -3,7 +3,9 @@
     "hide": "Hide sidebar",
     "show": "Show sidebar",
     "newChat": "New chat",
-    "recent": "Recent"
+    "recent": "Recent",
+    "delete": "Delete chat",
+    "deleteConfirm": "Delete?"
   },
   "chat": {
     "empty": {

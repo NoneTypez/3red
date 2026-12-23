@@ -17,6 +17,8 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `sidebar.show` | Same button while the sidebar is hidden | sidebar hidden | — |
 | `sidebar.newChat` | Sidebar button; chat header before the first message | all; header in idle | 153, 165 |
 | `sidebar.recent` | Heading of the chat list | all | 154 |
+| `sidebar.delete` | Tooltip and label of a chat row's trash button, on row hover or focus (12.1, owner-approved 2026-12-23) | no run | — |
+| `sidebar.deleteConfirm` | The same button after the first click; a second click deletes the chat (12.1, owner-approved 2026-12-23) | no run | — |
 | `language.label` | Accessible name of the EN / RU switch at the bottom of the sidebar (not in mockup B; owner-approved 2026-12-19) | all | — |
 | `language.name` | Tooltip of the switch option, each language in its own words (English, the Russian endonym); options show the codes EN / RU | all | — |
 | `chat.empty.title` | Centre of the empty chat | idle | 167 |

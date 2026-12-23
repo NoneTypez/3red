@@ -42,6 +42,9 @@ export function createThreeRedApi(
     async openConversation(id) {
       await ipc.invoke(IPC.openConversation, openConversationSchema.parse({ id }))
     },
+    async deleteConversation(id) {
+      await ipc.invoke(IPC.deleteConversation, openConversationSchema.parse({ id }))
+    },
     async answer(id, answers) {
       await ipc.invoke(IPC.answer, answerSchema.parse({ id, answers }))
     },

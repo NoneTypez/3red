@@ -22,6 +22,7 @@ export interface AgentControls {
   stop(): Promise<void> | void
   newConversation(): Promise<void> | void
   openConversation(id: string): Promise<void> | void
+  deleteConversation(id: string): Promise<void> | void
   /** The owner's answer to the agent's question (5.4), checked by the question broker. */
   answer(payload: unknown): void
   /** The prompt card's confirm (6.2), checked by the prompt gate. */
@@ -95,6 +96,11 @@ export function registerAgentIpc(
     checkSender(event)
     const { id } = openConversationSchema.parse(payload)
     await agent.openConversation(id)
+  })
+  ipcMain.handle(IPC.deleteConversation, async (event, payload: unknown) => {
+    checkSender(event)
+    const { id } = openConversationSchema.parse(payload)
+    await agent.deleteConversation(id)
   })
   ipcMain.handle(IPC.answer, async (event, payload: unknown) => {
     checkSender(event)

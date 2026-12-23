@@ -229,10 +229,17 @@ criterion checked end to end.
 | 10.1 | The action log entry of each scene-changing call keeps the scene after it | Scenes per step on disk | Controls test; live | 4.9 | — | 30 | done (#107) |
 | 10.2 | A button on a feed step rolls the scene back to that step (no confirmation) | Rollback works | Store test; live | 10.1 | — | 40 | done (#108) |
 
+### Stage 12 — Comfort
+**Result:** the owner deletes chats from the sidebar and hears from the agent when it waits.
+
+| # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
+|---|---|---|---|---|---|---|---|
+| 12.1 | A trash button on a chat row deletes the chat and its files after a second click | Chats can be deleted | Store, session, list tests; live | 3.5 | — | 40 | done (#109) |
+| 12.2 | A macOS notification when the agent waits for an answer or a prompt confirmation and the window is not focused | Owner is told | Main test; live | 5.4, 6.2 | — | 30 | in progress |
+
 ### After the MVP (coarse)
 - **Stage 9 — More formats:** OBJ and STL export through three.js exporters.
 - **Stage 11 — Richer assets:** textures and UV; possibly a Blender or generator integration (needs a new ADR).
-- **Stage 12 — Comfort:** macOS notifications when the agent waits for an answer; deleting conversations.
 
 ## 8. Key decisions
 One line each; the full ADRs live in the local vault (`vault/ADR/`).
@@ -282,7 +289,7 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
 | Question | Decide before | Notes |
 |---|---|---|
 | Subscription login or API key? | End of Stage 1 | Spike 1.1 decides; ADR-004 updated |
-| Delete conversations from the UI in the MVP? | Stage 3 | Currently after the MVP |
+| Delete conversations from the UI in the MVP? | Stage 3 | Done after the MVP in 12.1 |
 | macOS notifications when the agent waits | After the MVP (Stage 12) | Not requested for the MVP |
 | OBJ / STL export | After the MVP (Stage 9) | |
 

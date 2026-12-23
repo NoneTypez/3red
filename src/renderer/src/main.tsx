@@ -53,6 +53,9 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
             onOpen={(id) =>
               void store.getState().switchTo(() => window.threeRed.openConversation(id))
             }
+            onDelete={(id) =>
+              void store.getState().switchTo(() => window.threeRed.deleteConversation(id))
+            }
           />
           <div className="mt-auto">
             <LanguageSwitch i18n={i18n} t={t} language={language} onChange={changeLanguage} />

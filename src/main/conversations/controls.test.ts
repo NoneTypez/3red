@@ -16,6 +16,7 @@ function fakeSession() {
     list: vi.fn(() => []),
     newChat: vi.fn(async () => {}),
     open: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
     addMessage: vi.fn(),
     setScene: vi.fn(),
     setPrompt: vi.fn(),
@@ -70,6 +71,15 @@ describe('conversation controls', () => {
     await controls.openConversation(ID)
     expect(session.newChat).toHaveBeenCalledOnce()
     expect(session.open).toHaveBeenCalledWith(ID)
+  })
+
+  it('deletes a conversation when no run is going, and not during one (12.1)', async () => {
+    const { session, controls } = setup()
+    await controls.deleteConversation(ID)
+    expect(session.remove).toHaveBeenCalledWith(ID)
+    const busy = setup(true)
+    await expect(busy.controls.deleteConversation(ID)).rejects.toThrow(/run/)
+    expect(busy.session.remove).not.toHaveBeenCalled()
   })
 
   it('refuses to switch during a run', async () => {
