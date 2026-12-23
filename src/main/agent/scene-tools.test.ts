@@ -1103,13 +1103,10 @@ describe('render_view', () => {
 describe('compare_reference', () => {
   const args = { verdict: 'differs' as const, notes: 'The lid is too flat.' }
 
-  it('refuses when the request has no reference picture', async () => {
-    const { tools } = setup()
-    const result = await tools.compareReference.handler(args, {})
-    expect(result).toMatchObject({ isError: true })
-    expect(result.content[0]).toMatchObject({
-      text: expect.stringContaining('no reference picture')
-    })
+  it('is served only when the request has a reference picture', () => {
+    expect(setup().tools.served).not.toContain('compare_reference')
+    const withReference = createSceneTools({ emit: () => {}, reference: true })
+    expect(withReference.served.at(-1)).toBe('compare_reference')
   })
 
   it('notes the verdict when there is a reference and changes nothing', async () => {

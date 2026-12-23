@@ -48,7 +48,10 @@ export interface SceneToolsDeps {
   snapshot?: (angle: ViewAngle, document: SceneDocument) => Promise<string>
   newId?: () => string
   initial?: SceneDocument
-  /** The run's request came with a reference picture (8.1); compare_reference refuses without one. */
+  /**
+   * The run's request came with a reference picture (8.1). Without one the server has no
+   * compare_reference: a refused call would still show its verdict in the feed (review, 8.2).
+   */
   reference?: boolean
 }
 
@@ -580,11 +583,7 @@ export function createSceneTools({
           'What matches and what differs, in one or two short sentences, in the language of the request'
         )
     },
-    async (args) => {
-      if (!reference)
-        return failure('This request has no reference picture, so there is nothing to compare.')
-      return text(`Noted: ${args.verdict}.`)
-    }
+    async (args) => text(`Noted: ${args.verdict}.`)
   )
 
   const tools = [
@@ -598,7 +597,7 @@ export function createSceneTools({
     setParent,
     booleanTool,
     renderView,
-    compareReference
+    ...(reference ? [compareReference] : [])
   ]
   return {
     addPrimitive,
@@ -612,6 +611,8 @@ export function createSceneTools({
     boolean: booleanTool,
     renderView,
     compareReference,
+    /** The names of the tools the server offers (8.2: compare_reference only with a reference). */
+    served: tools.map((t) => t.name),
     server: createSdkMcpServer({ name: SCENE_SERVER, version: '0.1.0', tools }),
     scene: (): SceneDocument => doc
   }
