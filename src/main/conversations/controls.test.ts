@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '../../shared/ipc'
-import { emptyScene } from '../../shared/scene'
+import { emptyScene, type SceneDocument } from '../../shared/scene'
 import { createConversationControls, recordAgentEvent } from './controls'
 import type { ConversationSession } from './session'
 
@@ -9,7 +9,9 @@ const ID = '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f'
 function fakeSession() {
   return {
     start: vi.fn(async () => {}),
-    current: vi.fn(() => ({ id: ID }) as ReturnType<ConversationSession['current']>),
+    current: vi.fn(
+      () => ({ id: ID, messages: [] }) as unknown as ReturnType<ConversationSession['current']>
+    ),
     list: vi.fn(() => []),
     newChat: vi.fn(async () => {}),
     open: vi.fn(async () => {}),
@@ -211,13 +213,14 @@ describe('conversation controls writing the action log', () => {
       [
         {
           kind: 'tool',
+          after: 0,
           runMs: 120,
           name: 'mcp__scene__add_primitive',
           target: 'Crate',
           shape: 'box'
         }
       ],
-      [{ kind: 'tool', runMs: 450, name: 'mcp__scene__render_view', angle: 'top' }]
+      [{ kind: 'tool', after: 0, runMs: 450, name: 'mcp__scene__render_view', angle: 'top' }]
     ])
   })
 
@@ -235,6 +238,7 @@ describe('conversation controls writing the action log', () => {
       [
         {
           kind: 'tool',
+          after: 0,
           runMs: 700,
           name: 'mcp__scene__compare_reference',
           verdict: 'differs',
@@ -242,6 +246,64 @@ describe('conversation controls writing the action log', () => {
         }
       ]
     ])
+  })
+
+  describe('the scene after each step (10.1)', () => {
+    const scene = (name: string): SceneDocument =>
+      ({
+        ...emptyScene,
+        objects: [
+          {
+            id: name,
+            name,
+            geometry: { kind: 'box', width: 1, height: 1, depth: 1 },
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            color: '#cccccc'
+          }
+        ]
+      }) as SceneDocument
+    const tool = (toolUseId: string): AgentEvent => ({ ...add, toolUseId })
+
+    it('keeps the scene a call made in its entry, in call order, whichever comes first', () => {
+      const { session, controls } = started()
+      controls.record(tool('toolu_a'))
+      controls.record(tool('toolu_b'))
+      controls.record({ type: 'scene', scene: scene('A'), toolUseId: 'toolu_a' })
+      controls.record({ type: 'scene', scene: scene('B'), toolUseId: 'toolu_b' })
+      // b's result first: a still waits, so nothing is written.
+      controls.record({ type: 'toolResult', toolUseId: 'toolu_b', isError: false } as AgentEvent)
+      expect(session.addLog).not.toHaveBeenCalled()
+      controls.record({ type: 'toolResult', toolUseId: 'toolu_a', isError: false } as AgentEvent)
+      expect(
+        session.addLog.mock.calls.map(([e]) => (e as { scene?: SceneDocument }).scene)
+      ).toEqual([scene('A'), scene('B')])
+    })
+
+    it('logs a refused call and a call cut off by the run end without a scene', () => {
+      const { session, controls } = started()
+      controls.record(tool('toolu_a'))
+      controls.record({ type: 'toolResult', toolUseId: 'toolu_a', isError: true } as AgentEvent)
+      controls.record(tool('toolu_b'))
+      controls.record({ type: 'status', status: 'stopped' })
+      expect(session.addLog.mock.calls.map(([e]) => e.kind)).toEqual(['tool', 'tool', 'stopped'])
+      expect(session.addLog.mock.calls.some(([e]) => 'scene' in e)).toBe(false)
+    })
+
+    it('writes a call that changes nothing at once, behind a waiting edit', () => {
+      const { session, controls } = started()
+      controls.record({ type: 'tool', name: 'mcp__scene__list_objects', toolUseId: 'toolu_l' })
+      expect(session.addLog).toHaveBeenCalledTimes(1)
+      controls.record(tool('toolu_a'))
+      controls.record({
+        type: 'tool',
+        name: 'mcp__scene__render_view',
+        angle: 'top',
+        toolUseId: 'toolu_r'
+      })
+      expect(session.addLog).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('logs a stopped run with its time', () => {

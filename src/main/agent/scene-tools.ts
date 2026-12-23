@@ -225,7 +225,7 @@ export function createSceneTools({
   let doc = initial
 
   /** Applies the action and announces the new scene; a SceneActionError message is returned. */
-  function commit(action: SceneAction): string | null {
+  function commit(action: SceneAction, extra: unknown): string | null {
     try {
       doc = applySceneAction(doc, action)
     } catch (error) {
@@ -233,7 +233,9 @@ export function createSceneTools({
       throw error
     }
     try {
-      emit({ type: 'scene', scene: doc })
+      // The call's id ties the new scene to its step in the action log (10.1).
+      const toolUseId = toolUseIdOf(extra)
+      emit({ type: 'scene', scene: doc, ...(toolUseId ? { toolUseId } : {}) })
     } catch (error) {
       // The scene did change; a closed window must not make the agent retry the action.
       console.error('3red: could not emit the scene event', error)
@@ -258,7 +260,7 @@ export function createSceneTools({
     'add_primitive',
     `Add a primitive shape (${primitiveKinds.join(', ')}) to the 3D scene. Names are unique in the scene; other tools refer to the object by its name.`,
     addPrimitiveShape,
-    async (args) => {
+    async (args, extra) => {
       const geometry = resolveGeometry(args.geometry)
       const added: SceneObject = {
         id: newId(),
@@ -274,7 +276,7 @@ export function createSceneTools({
         metalness: args.metalness ?? DEFAULT_METALNESS,
         flatShading: args.flatShading ?? DEFAULT_FLAT_SHADING
       }
-      const error = commit({ type: 'add', object: added })
+      const error = commit({ type: 'add', object: added }, extra)
       if (error) return failure(error)
       return text(`Added ${geometry.kind} "${added.name}".`)
     }
@@ -286,19 +288,22 @@ export function createSceneTools({
       "Rotation and scale are about the object's centre: an object resting on the grid sinks into it or lifts off unless you also set position. " +
       'A group carries the objects inside it along.',
     transformObjectShape,
-    async (args) => {
+    async (args, extra) => {
       if (!args.position && !args.rotation && !args.scale) {
         return failure('Give at least one of position, rotation or scale.')
       }
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
-      const error = commit({
-        type: 'transform',
-        id: target.id,
-        ...(args.position ? { position: args.position } : {}),
-        ...(args.rotation ? { rotation: args.rotation } : {}),
-        ...(args.scale ? { scale: args.scale } : {})
-      })
+      const error = commit(
+        {
+          type: 'transform',
+          id: target.id,
+          ...(args.position ? { position: args.position } : {}),
+          ...(args.rotation ? { rotation: args.rotation } : {}),
+          ...(args.scale ? { scale: args.scale } : {})
+        },
+        extra
+      )
       if (error) return failure(error)
       return text(`Transformed "${target.name}".`)
     }
@@ -308,11 +313,11 @@ export function createSceneTools({
     'remove_object',
     'Remove an object or a group from the 3D scene, with everything inside it. To keep what is inside a group, use ungroup.',
     { name: nameField },
-    async (args) => {
+    async (args, extra) => {
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
       const inside = subtreeIds(doc, target.id).size - 1
-      const error = commit({ type: 'remove', id: target.id })
+      const error = commit({ type: 'remove', id: target.id }, extra)
       if (error) return failure(error)
       if (inside === 0) return text(`Removed "${target.name}".`)
       return text(
@@ -351,7 +356,7 @@ export function createSceneTools({
       color: object.color.optional().describe('New sRGB hex colour, e.g. #8a9a5b'),
       ...materialFields('set')
     },
-    async (args) => {
+    async (args, extra) => {
       const changes = {
         ...(args.color !== undefined ? { color: args.color } : {}),
         ...(args.roughness !== undefined ? { roughness: args.roughness } : {}),
@@ -363,7 +368,7 @@ export function createSceneTools({
       }
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
-      const error = commit({ type: 'material', id: target.id, ...changes })
+      const error = commit({ type: 'material', id: target.id, ...changes }, extra)
       if (error) return failure(error)
       return text(`Set the material of "${target.name}".`)
     }
@@ -377,7 +382,7 @@ export function createSceneTools({
       name: object.name.describe('Name of the new group, unique in the scene, e.g. "Wheel"'),
       objects: z.array(nameField).min(1).describe('Names of the objects or groups to put into it')
     },
-    async (args) => {
+    async (args, extra) => {
       const members: SceneObject[] = []
       for (const memberName of args.objects) {
         const member = named(memberName)
@@ -412,13 +417,16 @@ export function createSceneTools({
         scale: [1, 1, 1],
         ...(shared !== undefined ? { parent: shared } : {})
       }
-      const error = commit({
-        type: 'batch',
-        actions: [
-          { type: 'add', object: created },
-          ...members.map((m) => ({ type: 'parent' as const, id: m.id, parent: created.id }))
-        ]
-      })
+      const error = commit(
+        {
+          type: 'batch',
+          actions: [
+            { type: 'add', object: created },
+            ...members.map((m) => ({ type: 'parent' as const, id: m.id, parent: created.id }))
+          ]
+        },
+        extra
+      )
       if (error) return failure(error)
       return text(`Grouped ${members.length} into "${created.name}".`)
     }
@@ -428,22 +436,25 @@ export function createSceneTools({
     'ungroup',
     "Dissolve a group: the objects inside it move up to the group's parent and stay where they are; the group is removed.",
     { name: nameField.describe('Name of a group in the scene') },
-    async (args) => {
+    async (args, extra) => {
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
       if (!isGroup(target)) return failure(`"${target.name}" is not a group.`)
       const children = doc.objects.filter((o) => o.parent === target.id)
-      const error = commit({
-        type: 'batch',
-        actions: [
-          ...children.map((c) => ({
-            type: 'parent' as const,
-            id: c.id,
-            parent: target.parent ?? null
-          })),
-          { type: 'remove', id: target.id }
-        ]
-      })
+      const error = commit(
+        {
+          type: 'batch',
+          actions: [
+            ...children.map((c) => ({
+              type: 'parent' as const,
+              id: c.id,
+              parent: target.parent ?? null
+            })),
+            { type: 'remove', id: target.id }
+          ]
+        },
+        extra
+      )
       if (error) return failure(error)
       return text(`Ungrouped "${target.name}".`)
     }
@@ -459,7 +470,7 @@ export function createSceneTools({
         .optional()
         .describe('Name of the new parent; leave out to put the object back into the scene itself')
     },
-    async (args) => {
+    async (args, extra) => {
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
       let parent: SceneObject | null = null
@@ -468,7 +479,7 @@ export function createSceneTools({
         if (typeof found === 'string') return failure(found)
         parent = found
       }
-      const error = commit({ type: 'parent', id: target.id, parent: parent?.id ?? null })
+      const error = commit({ type: 'parent', id: target.id, parent: parent?.id ?? null }, extra)
       if (error) return failure(error)
       return text(
         parent
@@ -491,7 +502,7 @@ export function createSceneTools({
         .enum(booleanOperations)
         .describe('union = add the tool, subtract = cut the tool out, intersect = keep the overlap')
     },
-    async (args) => {
+    async (args, extra) => {
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
       const used = named(args.tool)
@@ -515,7 +526,7 @@ export function createSceneTools({
         console.error('3red: boolean failed', error)
         return failure('The boolean operation failed on these shapes. Nothing changed.')
       }
-      const error = commit(action)
+      const error = commit(action, extra)
       if (error) return failure(error)
       const verb = { union: 'Joined', subtract: 'Cut', intersect: 'Intersected' }[args.operation]
       const preposition = { union: 'into', subtract: 'out of', intersect: 'with' }[args.operation]

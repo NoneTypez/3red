@@ -86,7 +86,9 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
     operation: z.enum(booleanOperations).optional(),
     angle: z.enum(viewAngles).optional(),
     verdict: z.enum(compareVerdicts).optional(),
-    notes: z.string().min(1).max(NOTES_LENGTH).optional()
+    notes: z.string().min(1).max(NOTES_LENGTH).optional(),
+    /** The scene right after a call that changed it (10.1); left out for calls that did not. */
+    scene: sceneDocumentSchema.optional()
   }),
   z.strictObject({ kind: z.literal('stopped'), ...logPlace }),
   z.strictObject({ kind: z.literal('failed'), ...logPlace, reason: z.string() }),

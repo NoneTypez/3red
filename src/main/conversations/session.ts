@@ -24,10 +24,10 @@ export function titleFrom(text: string): string {
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…` : line
 }
 
-/** A log entry before the session places it after the current messages: all but `after`. */
+/** A log entry before the session places it: `after` optional, the current message count by default. */
 export type NewLogEntry = LogEntry extends infer Entry
   ? Entry extends LogEntry
-    ? Omit<Entry, 'after'>
+    ? Omit<Entry, 'after'> & { after?: number }
     : never
   : never
 
@@ -64,7 +64,10 @@ export interface ConversationSession {
   setPrompt(prompt: string): void
   /** The open conversation's action log (4.9); already set when onConversation fires. */
   log(): readonly LogEntry[]
-  /** Appends to the action log, after the messages so far; the file write queues behind saves. */
+  /**
+   * Appends to the action log, after the messages so far unless the entry names its place; the file
+   * write queues behind saves.
+   */
   addLog(entry: NewLogEntry): void
   /** Resolves once every save started so far has finished. */
   idle(): Promise<void>
@@ -192,7 +195,7 @@ export function createConversationSession(deps: ConversationSessionDeps): Conver
     log: () => log,
 
     addLog(entry) {
-      const placed = { ...entry, after: current.messages.length } as LogEntry
+      const placed = { after: current.messages.length, ...entry } as LogEntry
       log = [...log, placed]
       const { id } = current
       saving = saving.then(() => store.appendLog(id, placed)).catch(deps.onSaveError)

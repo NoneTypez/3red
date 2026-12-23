@@ -1,8 +1,11 @@
 // Ties the open conversation to the agent (task 3.5): prompts and agent text become messages,
 // scene changes become the conversation's scene, and switching waits for the run to end.
 
+import type { LogEntry } from '../../shared/conversation'
 import type { PromptImage } from '../../shared/image'
 import { type AgentEvent, inRun } from '../../shared/ipc'
+import type { SceneDocument } from '../../shared/scene'
+import { SCENE_EDIT_TOOL_NAMES } from '../agent/permissions'
 import type { ConversationSession } from './session'
 
 /** Stores what a conversation keeps of an agent event: text replies and the scene. */
@@ -29,6 +32,24 @@ export function createConversationControls(deps: {
   let runErrors: string[] = []
   // The reset time of the run's last limit event: a run the limit refused logs it (5.7).
   let runResetsAt: number | undefined
+  // Tool entries in call order. A scene edit waits for its call's result, so its entry can carry the
+  // scene after it (10.1); the scene may come before or after the tool line, and results of several
+  // calls can come together, so the scene is matched by the call's id. Entries behind a waiting one wait.
+  const pending: {
+    entry: Extract<LogEntry, { kind: 'tool' }>
+    toolUseId?: string
+    waiting: boolean
+  }[] = []
+  const scenes = new Map<string, SceneDocument>()
+  /** Writes the entries no longer waiting, from the front; `all` writes every one (end of run). */
+  const flush = (all = false) => {
+    while (pending[0] && (all || !pending[0].waiting)) {
+      const { entry, toolUseId } = pending.shift() as (typeof pending)[number]
+      const scene = toolUseId === undefined ? undefined : scenes.get(toolUseId)
+      session.addLog(scene ? { ...entry, scene } : entry)
+    }
+    if (all) scenes.clear()
+  }
 
   /** Turns a run event into an action log entry: tool calls and how a stopped or failed run ended. */
   const log = (event: AgentEvent) => {
@@ -43,13 +64,26 @@ export function createConversationControls(deps: {
     if (runStartedAt === null) return
     const runMs = Math.max(0, Math.round(deps.now() - runStartedAt))
     if (event.type === 'tool') {
-      const { type: _, toolUseId: __, parentToolUseId: ___, ...call } = event
-      session.addLog({ kind: 'tool', runMs, ...call })
+      const { type: _, toolUseId, parentToolUseId: __, ...call } = event
+      pending.push({
+        // Placed after the messages so far, even if a reply comes before it is written.
+        entry: { kind: 'tool', after: session.current().messages.length, runMs, ...call },
+        toolUseId,
+        waiting: toolUseId !== undefined && SCENE_EDIT_TOOL_NAMES.includes(event.name)
+      })
+      flush()
+    } else if (event.type === 'scene') {
+      if (event.toolUseId !== undefined) scenes.set(event.toolUseId, event.scene)
+    } else if (event.type === 'toolResult') {
+      for (const item of pending) if (item.toolUseId === event.toolUseId) item.waiting = false
+      flush()
     } else if (event.type === 'error') {
       runErrors.push(event.message)
     } else if (event.type === 'limit') {
       runResetsAt = event.resetsAt
     } else if (event.type === 'status') {
+      // A call cut off by the end of the run is logged without a scene.
+      flush(true)
       if (event.status === 'stopped') session.addLog({ kind: 'stopped', runMs })
       else if (event.status === 'limit' && runResetsAt !== undefined) {
         session.addLog({ kind: 'limit', runMs, resetsAt: runResetsAt })

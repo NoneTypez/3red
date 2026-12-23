@@ -36,7 +36,8 @@ function feedOf(
       return { kind: 'limit', text: '', runMs: entry.runMs, resetsAt: entry.resetsAt }
     if (entry.kind === 'export')
       return { kind: 'export', text: entry.name, errors: entry.errors, warnings: entry.warnings }
-    const { kind: _, after: __, name, ...call } = entry
+    // The scene after the step (10.1) stays in the log; the feed does not use it yet.
+    const { kind: _, after: __, name, scene: ___, ...call } = entry
     return { kind: 'tool', text: name, ...call }
   }
   // Message i sorts at i; an entry after n messages sorts just before message n. sort() is stable.

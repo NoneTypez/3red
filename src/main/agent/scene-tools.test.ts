@@ -50,6 +50,14 @@ describe('add_primitive', () => {
     expect(result.content).toEqual([{ type: 'text', text: 'Added box "Crate".' }])
   })
 
+  it("names the call in the scene event, so the step's log entry can keep the scene (10.1)", async () => {
+    const { tools, events } = setup()
+    await tools.addPrimitive.handler(box, {
+      _meta: { 'claudecode/toolUseId': 'toolu_9' }
+    } as never)
+    expect(events).toEqual([expect.objectContaining({ type: 'scene', toolUseId: 'toolu_9' })])
+  })
+
   // One case per primitive: the stored geometry (default segments filled in) and the resting height.
   it.each([
     [{ kind: 'sphere', radius: 0.5 }, { kind: 'sphere', radius: 0.5, segments: 12 }, 0.5],
