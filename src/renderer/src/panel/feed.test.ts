@@ -20,6 +20,15 @@ describe('feed rows', () => {
       0
     )
     expect(rows[1]).toEqual({ id: 1, kind: 'export', name: 'crate.glb', errors: 0, warnings: 2 })
+    // An OBJ or STL carries no counts (9.1): none is made up.
+    const [plain] = feedRows([line(0, 'export', 'crate.obj')], null)
+    expect(plain).toEqual({
+      id: 0,
+      kind: 'export',
+      name: 'crate.obj',
+      errors: undefined,
+      warnings: undefined
+    })
     expect(rows[0]).toMatchObject({ kind: 'tool', current: true })
   })
 

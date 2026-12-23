@@ -470,9 +470,11 @@ describe('limit meter in the status card (5.5)', () => {
   })
 })
 
-describe('Export GLB button (7.1)', () => {
+describe('Export button (7.1, 9.1)', () => {
   const exportButton = (html: string) =>
-    card(html, 'scene').match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*Export GLB<\/button>/)?.[0]
+    card(html, 'scene').match(
+      /<button[^>]*>(?:(?!<\/button>)[\s\S])*Export<svg(?:(?!<\/button>)[\s\S])*<\/button>/
+    )?.[0]
   const onExport = async () => 'scene.glb'
 
   it('is disabled while the scene has no shapes, groups included', () => {
@@ -498,6 +500,15 @@ describe('Export GLB button (7.1)', () => {
     expect(exportButton(panel({ onExport, scene, status: 'running' }))).not.toContain('disabled=""')
   })
 
+  it('opens a format menu, closed at first', () => {
+    const button = exportButton(panel({ onExport, scene: { objects: [box('a')] } }))
+    expect(button).toContain('aria-haspopup="menu"')
+    expect(button).toContain('aria-expanded="false"')
+    expect(card(panel({ onExport, scene: { objects: [box('a')] } }), 'scene')).not.toContain(
+      'role="menu"'
+    )
+  })
+
   it('is absent without an export handler', () => {
     expect(exportButton(panel({ scene: { objects: [box('a')] } }))).toBeUndefined()
   })
@@ -521,6 +532,15 @@ describe('export row in the feed (7.2)', () => {
     expect(html).toContain(text)
     // Red only when the validator found errors.
     expect(html.includes('bg-red/10')).toBe(errors !== null && errors > 0)
+  })
+
+  it('says only the name for an OBJ or STL, which nothing checks (9.1)', () => {
+    const html =
+      card(panel({ lines: [{ id: 0, kind: 'export', text: 'crate.stl' }] }), 'feed').match(
+        /<li data-row="export"[\s\S]*?<\/li>/
+      )?.[0] ?? ''
+    expect(html).toContain('>Exported crate.stl<')
+    expect(html).not.toContain('bg-red/10')
   })
 
   it('is no step in the step count', () => {

@@ -131,14 +131,15 @@ describe('createThreeRedApi', () => {
     expect(ipc.invoke).not.toHaveBeenCalled()
   })
 
-  it('sends GLB bytes and returns the saved name; rejects other bytes without calling main (7.1)', async () => {
+  it('sends export bytes and returns the saved name; rejects other bytes without calling main (7.1, 9.1)', async () => {
     const { api, ipc } = setup()
     const bytes = new TextEncoder().encode('glTF....')
     ipc.invoke.mockResolvedValueOnce('Chest.glb')
-    await expect(api.exportGlb(bytes)).resolves.toBe('Chest.glb')
-    expect(ipc.invoke).toHaveBeenCalledWith(IPC.exportGlb, { bytes })
+    await expect(api.exportScene('glb', bytes)).resolves.toBe('Chest.glb')
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.exportScene, { format: 'glb', bytes })
     ipc.invoke.mockClear()
-    await expect(api.exportGlb(new Uint8Array(8))).rejects.toThrow()
+    await expect(api.exportScene('glb', new Uint8Array(8))).rejects.toThrow()
+    await expect(api.exportScene('obj', bytes)).rejects.toThrow()
     expect(ipc.invoke).not.toHaveBeenCalled()
   })
 

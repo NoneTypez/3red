@@ -1,7 +1,8 @@
 import { validateBytes } from 'gltf-validator'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { isExportFile } from '../../../shared/ipc'
 import type { Geometry, SceneDocument } from '../../../shared/scene'
-import { exportGlb } from './export'
+import { exportGlb, exportScene } from './export'
 
 // GLTFExporter reads blobs with FileReader, which the renderer (Chromium) has and Node does not.
 class BlobReader {
@@ -208,3 +209,52 @@ function firstNormals(bytes: Uint8Array): { indexed: boolean; values: number[] }
     values: Array.from(new Float32Array(bytes.buffer.slice(start, start + 36)))
   }
 }
+
+describe('exportScene OBJ and STL (9.1)', () => {
+  // A box inside a group moved 1 to the right: the files hold world coordinates, groups flattened.
+  const grouped: SceneDocument = {
+    objects: [
+      {
+        id: 'g',
+        name: 'Chest',
+        kind: 'group',
+        position: [1, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1]
+      },
+      { ...doc.objects[0], name: 'Tower\nleft', parent: 'g' } as SceneDocument['objects'][number],
+      doc.objects[1] as SceneDocument['objects'][number]
+    ]
+  }
+
+  it('writes an OBJ with one object per mesh in world coordinates and no colours', async () => {
+    const bytes = await exportScene(grouped, 'obj')
+    expect(isExportFile('obj', bytes)).toBe(true)
+    const text = new TextDecoder().decode(bytes)
+    const lines = text.split('\n')
+    // A line break in a name would split the `o` line.
+    expect(lines.filter((line) => line.startsWith('o '))).toEqual(['o Tower left', 'o Wall'])
+    expect(text).not.toContain('mtl')
+    // Faceted (flat-shaded) box: 6 faces x 2 triangles x 3 unshared vertices.
+    const vertices = lines
+      .filter((line) => line.startsWith('v '))
+      .map((line) => line.split(' ').slice(1).map(Number))
+    expect(vertices).toHaveLength(72)
+    const towerX = vertices.slice(0, 36).map(([x]) => x as number)
+    expect(Math.max(...towerX)).toBeCloseTo(1.5)
+    expect(Math.min(...towerX)).toBeCloseTo(0.5)
+  })
+
+  it('writes a binary STL with every triangle in world coordinates', async () => {
+    const bytes = await exportScene(grouped, 'stl')
+    expect(isExportFile('stl', bytes)).toBe(true)
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    expect(view.getUint32(80, true)).toBe(24)
+    // Each triangle: normal (12 bytes), three vertices (36 bytes), attribute (2 bytes).
+    const towerX: number[] = []
+    for (let i = 0; i < 12; i++)
+      for (let v = 0; v < 3; v++) towerX.push(view.getFloat32(84 + i * 50 + 12 + v * 12, true))
+    expect(Math.max(...towerX)).toBeCloseTo(1.5)
+    expect(Math.min(...towerX)).toBeCloseTo(0.5)
+  })
+})

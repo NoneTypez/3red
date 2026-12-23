@@ -63,12 +63,12 @@ const logPlace = {
 
 /**
  * A saved export (7.2): the file name and gltf-validator's error and warning counts; null counts
- * when the validator could not run.
+ * when the validator could not run, no counts for an OBJ or STL file, which nothing checks (9.1).
  */
 export const exportResultSchema = {
   name: z.string().min(1).max(255),
-  errors: z.int().min(0).nullable(),
-  warnings: z.int().min(0).nullable()
+  errors: z.int().min(0).nullable().optional(),
+  warnings: z.int().min(0).nullable().optional()
 }
 
 /** Longest SDK tool_use id a tool or snapshot event carries. */

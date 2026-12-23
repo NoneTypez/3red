@@ -60,7 +60,7 @@
     "title_one": "Scene · {{count}} object",
     "title_other": "Scene · {{count}} objects",
     "empty": "The scene is empty. Objects appear here as the agent adds them.",
-    "export": "Export GLB",
+    "export": "Export",
     "exported": "Saved {{name}}",
     "exportFailed": "Could not save the file"
   },
@@ -123,6 +123,7 @@
     },
     "export": {
       "line": "Exported {{name}} · {{result}}",
+      "plain": "Exported {{name}}",
       "valid": "valid",
       "errors_one": "{{count}} error",
       "errors_other": "{{count}} errors",

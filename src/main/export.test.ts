@@ -3,26 +3,31 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateBytes } from 'gltf-validator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkGlb, exportToChat, glbFileName, saveGlb } from './export'
+import { checkGlb, exportFileName, exportToChat, saveExport } from './export'
 
 vi.mock('gltf-validator', async (original) => ({
   validateBytes: vi.fn((await original<typeof import('gltf-validator')>()).validateBytes)
 }))
 
-describe('glbFileName', () => {
+describe('exportFileName', () => {
   it('names the file after the chat, without characters a file name cannot hold', () => {
-    expect(glbFileName('Treasure chest')).toBe('Treasure chest.glb')
-    expect(glbFileName('a/b: c?\n"d"')).toBe('a b c d.glb')
-    expect(glbFileName('..hidden')).toBe('hidden.glb')
+    expect(exportFileName('Treasure chest', 'glb')).toBe('Treasure chest.glb')
+    expect(exportFileName('a/b: c?\n"d"', 'glb')).toBe('a b c d.glb')
+    expect(exportFileName('..hidden', 'glb')).toBe('hidden.glb')
+  })
+
+  it('ends in the format (9.1)', () => {
+    expect(exportFileName('Chest', 'obj')).toBe('Chest.obj')
+    expect(exportFileName('', 'stl')).toBe('scene.stl')
   })
 
   it('falls back to "scene" for a chat with no usable title', () => {
-    expect(glbFileName('')).toBe('scene.glb')
-    expect(glbFileName(' /:. ')).toBe('scene.glb')
+    expect(exportFileName('', 'glb')).toBe('scene.glb')
+    expect(exportFileName(' /:. ', 'glb')).toBe('scene.glb')
   })
 })
 
-describe('saveGlb', () => {
+describe('saveExport', () => {
   let dir: string
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), '3red-export-'))
@@ -35,7 +40,7 @@ describe('saveGlb', () => {
   it('writes the bytes at the chosen path, offered under the chat title', async () => {
     const path = join(dir, 'chest.glb')
     let offered = ''
-    const name = await saveGlb(bytes, 'Chest', async (defaultName) => {
+    const name = await saveExport(bytes, 'Chest', 'glb', async (defaultName) => {
       offered = defaultName
       return path
     })
@@ -48,20 +53,20 @@ describe('saveGlb', () => {
   it('replaces an older export and returns null when the owner cancels', async () => {
     const path = join(dir, 'chest.glb')
     await writeFile(path, 'old')
-    await saveGlb(bytes, 'Chest', async () => path)
+    await saveExport(bytes, 'Chest', 'glb', async () => path)
     expect(await readFile(path, 'utf8')).toBe('glTF data')
-    expect(await saveGlb(bytes, 'Chest', async () => undefined)).toBeNull()
+    expect(await saveExport(bytes, 'Chest', 'glb', async () => undefined)).toBeNull()
   })
 
   it('saves under a name at the 255-byte limit', async () => {
     const path = join(dir, `${'a'.repeat(251)}.glb`)
-    await saveGlb(bytes, 'Chest', async () => path)
+    await saveExport(bytes, 'Chest', 'glb', async () => path)
     expect(await readFile(path, 'utf8')).toBe('glTF data')
   })
 
   it('throws and leaves no temp file when the folder cannot be written', async () => {
     await expect(
-      saveGlb(bytes, 'Chest', async () => join(dir, 'missing', 'chest.glb'))
+      saveExport(bytes, 'Chest', 'glb', async () => join(dir, 'missing', 'chest.glb'))
     ).rejects.toThrow()
     expect(await readdir(dir)).toEqual([])
   })
@@ -111,16 +116,25 @@ describe('exportToChat (7.2)', () => {
 
   it('logs and broadcasts the check in the chat it came from', async () => {
     const { deps } = setup(async () => 'Chest.glb')
-    expect(await exportToChat(minimalGlb(), deps)).toBe('Chest.glb')
+    expect(await exportToChat('glb', minimalGlb(), deps)).toBe('Chest.glb')
     expect(deps.save).toHaveBeenCalledWith('Chest')
     const check = { name: 'Chest.glb', errors: 0, warnings: 0 }
     expect(deps.addLog).toHaveBeenCalledWith({ kind: 'export', ...check })
     expect(deps.broadcast).toHaveBeenCalledWith({ type: 'export', ...check })
   })
 
+  it('logs an OBJ or STL without counts: nothing checks them (9.1)', async () => {
+    vi.mocked(validateBytes).mockClear()
+    const { deps } = setup(async () => 'Chest.stl')
+    expect(await exportToChat('stl', new Uint8Array(134), deps)).toBe('Chest.stl')
+    expect(validateBytes).not.toHaveBeenCalled()
+    expect(deps.addLog).toHaveBeenCalledWith({ kind: 'export', name: 'Chest.stl' })
+    expect(deps.broadcast).toHaveBeenCalledWith({ type: 'export', name: 'Chest.stl' })
+  })
+
   it('logs nothing when the dialog was cancelled', async () => {
     const { deps } = setup(async () => null)
-    expect(await exportToChat(minimalGlb(), deps)).toBeNull()
+    expect(await exportToChat('glb', minimalGlb(), deps)).toBeNull()
     expect(deps.addLog).not.toHaveBeenCalled()
     expect(deps.broadcast).not.toHaveBeenCalled()
   })
@@ -130,7 +144,7 @@ describe('exportToChat (7.2)', () => {
       switchTo('b')
       return 'Chest.glb'
     })
-    expect(await exportToChat(minimalGlb(), deps)).toBe('Chest.glb')
+    expect(await exportToChat('glb', minimalGlb(), deps)).toBe('Chest.glb')
     expect(deps.addLog).not.toHaveBeenCalled()
     expect(deps.broadcast).not.toHaveBeenCalled()
   })

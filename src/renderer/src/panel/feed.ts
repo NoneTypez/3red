@@ -81,8 +81,9 @@ export type FeedRow =
       kind: 'export'
       runMs?: undefined
       name: string
-      errors: number | null
-      warnings: number | null
+      /** gltf-validator's counts, null when it could not run; none for an OBJ or STL (9.1). */
+      errors?: number | null
+      warnings?: number | null
     }
   /** The owner rolled the scene back to `step`, the row of that call; null if it is not shown (10.2). */
   | { id: number; kind: 'rollback'; runMs?: undefined; step: ToolRow | null }
@@ -134,8 +135,8 @@ export function feedRows(
         id: line.id,
         kind: 'export',
         name: line.text,
-        errors: line.errors ?? null,
-        warnings: line.warnings ?? null
+        errors: line.errors,
+        warnings: line.warnings
       })
     }
   }

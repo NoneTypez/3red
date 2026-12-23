@@ -52,6 +52,7 @@ describe('logEntrySchema', () => {
     ['a failed run', { kind: 'failed', after: 1, runMs: 900, reason: '' }],
     ['a run refused by the limit', { kind: 'limit', after: 1, runMs: 900, resetsAt: 1797801000 }],
     ['a checked export', { kind: 'export', after: 2, name: 'Chest.glb', errors: 0, warnings: 3 }],
+    ['an unchecked OBJ export (9.1)', { kind: 'export', after: 2, name: 'Chest.obj' }],
     [
       'an unchecked export',
       { kind: 'export', after: 0, name: 'a.glb', errors: null, warnings: null }

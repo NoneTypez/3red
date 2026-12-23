@@ -1,18 +1,33 @@
 import type { TFunction } from 'i18next'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { useStore } from 'zustand'
-import { type AgentStatus, busy, type LimitEvent, type ThreeRedApi } from '../../../shared/ipc'
+import {
+  type AgentStatus,
+  busy,
+  EXPORT_FORMATS,
+  type ExportFormat,
+  type LimitEvent,
+  type ThreeRedApi
+} from '../../../shared/ipc'
 import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
 import type { AgentStore, FeedLine, SubagentRow } from '../agent/store'
 import { formatRunTime } from '../chat/blocks'
-import { exportGlb } from '../scene/export'
+import { exportScene } from '../scene/export'
 import { SceneView } from '../scene/SceneView'
 import {
   AlertIcon,
   AskIcon,
   BoxIcon,
   CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   CloseIcon,
   DownloadIcon,
@@ -61,7 +76,9 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       meter={meter}
       costUsd={beforeRun ? null : costUsd}
       onRenderRequest={window.threeRed.onRenderRequest}
-      onExport={async (doc) => window.threeRed.exportGlb(await exportGlb(doc))}
+      onExport={async (doc, format) =>
+        window.threeRed.exportScene(format, await exportScene(doc, format))
+      }
       onRollback={(toolUseId) =>
         window.threeRed.rollback(toolUseId).catch((error: unknown) => {
           store.getState().addError(error instanceof Error ? error.message : String(error))
@@ -75,8 +92,9 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
 const EXPORT_NOTE_MS = 3000
 
 /**
- * The 3D card's Export GLB button (7.1): saves what is on screen, also during a run; a note says
- * where it went, or that it failed, for 3 s. One export at a time.
+ * The 3D card's Export button (7.1) and its format menu (9.1): saves what is on screen, also during
+ * a run; a note says where it went, or that it failed, for 3 s. One export at a time. The menu opens
+ * on the first item, arrows move, Esc closes it back to the button, a click outside or Tab closes it.
  */
 function ExportButton({
   t,
@@ -87,20 +105,53 @@ function ExportButton({
   t: TFunction
   scene: SceneDocument
   disabled: boolean
-  onExport: (scene: SceneDocument) => Promise<string | null>
+  onExport: (scene: SceneDocument, format: ExportFormat) => Promise<string | null>
 }) {
   const [exporting, setExporting] = useState(false)
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  // The scene can lose its last shape while the menu is open (a run goes on): close it then.
+  useEffect(() => {
+    if (disabled) setOpen(false)
+  }, [disabled])
+  useEffect(() => {
+    if (!open) return
+    box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const close = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      // Esc also clears the 3D selection (4.8); here it only closes the menu.
+      event.stopPropagation()
+      setOpen(false)
+      button.current?.focus()
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      items[(at + step + items.length) % items.length]?.focus()
+    } else if (event.key === 'Tab') setOpen(false)
+  }
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null)
   useEffect(() => {
     if (note === null) return
     const timer = setTimeout(() => setNote(null), EXPORT_NOTE_MS)
     return () => clearTimeout(timer)
   }, [note])
-  const run = async () => {
+  const run = async (format: ExportFormat) => {
+    setOpen(false)
+    button.current?.focus()
     setExporting(true)
     setNote(null)
     try {
-      const name = await onExport(scene)
+      const name = await onExport(scene, format)
       if (name !== null) setNote({ text: t('scene.exported', { name }), failed: false })
     } catch (error) {
       console.error('3red: export failed', error)
@@ -117,15 +168,44 @@ function ExportButton({
       >
         {note?.text}
       </span>
-      <button
-        type="button"
-        disabled={disabled || exporting}
-        onClick={() => void run()}
-        className="flex h-7 items-center gap-1.5 rounded-control border border-hairline bg-surface/80 px-2.5 text-label font-medium text-text transition-colors duration-150 ease-[ease-out] enabled:cursor-pointer enabled:hover:bg-surface-raised disabled:cursor-not-allowed disabled:text-text-muted motion-reduce:transition-none"
-      >
-        <DownloadIcon />
-        {t('scene.export')}
-      </button>
+      <div ref={box} className="relative">
+        <button
+          ref={button}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          disabled={disabled || exporting}
+          onClick={() => setOpen((was) => !was)}
+          className="flex h-7 items-center gap-1.5 rounded-control border border-hairline bg-surface/80 px-2.5 text-label font-medium text-text transition-colors duration-150 ease-[ease-out] enabled:cursor-pointer enabled:hover:bg-surface-raised enabled:active:bg-surface disabled:cursor-not-allowed disabled:text-text-muted motion-reduce:transition-none"
+        >
+          <DownloadIcon />
+          {t('scene.export')}
+          <ChevronDownIcon
+            className={`text-text-muted transition-transform duration-150 ease-[ease-out] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+        {open && (
+          <div
+            role="menu"
+            aria-label={t('scene.export')}
+            onKeyDown={onMenuKey}
+            className="absolute top-full right-0 z-10 mt-1 flex min-w-full flex-col rounded-control border border-hairline bg-surface p-1"
+          >
+            {EXPORT_FORMATS.map((format) => (
+              <button
+                key={format}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                onClick={() => void run(format)}
+                className="flex h-7 cursor-pointer items-center rounded-row px-2 text-left text-label font-medium text-text transition-colors duration-150 ease-[ease-out] outline-none hover:bg-surface-raised focus-visible:bg-surface-raised active:bg-ground motion-reduce:transition-none"
+              >
+                {format.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -192,7 +272,7 @@ export interface PanelViewProps {
   /** Answers main's snapshot requests with the 3D view (render_view, 4.6). */
   onRenderRequest?: ThreeRedApi['onRenderRequest']
   /** Saves the scene as GLB (7.1): the saved file's name, or null when the owner cancelled. */
-  onExport?: (scene: SceneDocument) => Promise<string | null>
+  onExport?: (scene: SceneDocument, format: ExportFormat) => Promise<string | null>
   /** Sets the scene back to the one after the step of this call (10.2). */
   onRollback?: (toolUseId: string) => void
 }
@@ -692,16 +772,26 @@ function FeedRowView({
       </li>
     )
   if (row.kind === 'export') {
-    const failed = row.errors !== null && row.errors > 0
+    const failed = typeof row.errors === 'number' && row.errors > 0
+    // An OBJ or STL has no validator (9.1): its row only says the file was saved.
+    const unchecked = row.errors === undefined
     return (
       <li
         data-row="export"
         className={`${base} ${failed ? 'bg-red/10 text-red-text' : 'text-text-muted'}`}
       >
         {time}
-        {failed || row.errors === null ? <AlertIcon /> : <CheckIcon />}
+        {unchecked ? (
+          <DownloadIcon />
+        ) : failed || row.errors === null ? (
+          <AlertIcon />
+        ) : (
+          <CheckIcon />
+        )}
         <span className="truncate">
-          {t('feed.export.line', { name: row.name, result: exportResult(t, row) })}
+          {unchecked
+            ? t('feed.export.plain', { name: row.name })
+            : t('feed.export.line', { name: row.name, result: exportResult(t, row) })}
         </span>
       </li>
     )
@@ -803,7 +893,7 @@ function FeedRowView({
 
 /** The check part of an export row (7.2): valid or the error count, then any warnings. */
 function exportResult(t: TFunction, row: Extract<FeedRow, { kind: 'export' }>): string {
-  if (row.errors === null || row.warnings === null) return t('feed.export.notChecked')
+  if (row.errors == null || row.warnings == null) return t('feed.export.notChecked')
   const head =
     row.errors > 0 ? t('feed.export.errors', { count: row.errors }) : t('feed.export.valid')
   return row.warnings > 0 ? `${head}, ${t('feed.export.warnings', { count: row.warnings })}` : head

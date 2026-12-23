@@ -3,8 +3,8 @@ import {
   agentEventSchema,
   answerSchema,
   confirmPromptSchema,
-  exportGlbResultSchema,
-  exportGlbSchema,
+  exportSceneResultSchema,
+  exportSceneSchema,
   IPC,
   loadImageResultSchema,
   loadImageSchema,
@@ -52,9 +52,9 @@ export function createThreeRedApi(
     async confirmPrompt(id, text) {
       await ipc.invoke(IPC.confirmPrompt, confirmPromptSchema.parse({ id, text }))
     },
-    async exportGlb(bytes) {
-      return exportGlbResultSchema.parse(
-        await ipc.invoke(IPC.exportGlb, exportGlbSchema.parse({ bytes }))
+    async exportScene(format, bytes) {
+      return exportSceneResultSchema.parse(
+        await ipc.invoke(IPC.exportScene, exportSceneSchema.parse({ format, bytes }))
       )
     },
     async loadImage(file) {

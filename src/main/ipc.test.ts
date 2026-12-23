@@ -36,7 +36,7 @@ function setup(senderFrame: unknown = appFrame) {
     deleteConversation: vi.fn(),
     answer: vi.fn(),
     confirmPrompt: vi.fn(),
-    exportGlb: vi.fn(async () => 'Chest.glb'),
+    exportScene: vi.fn(async () => 'Chest.glb'),
     loadImage: vi.fn(async () => Uint8Array.from([1])),
     rollback: vi.fn(),
     notify: vi.fn()
@@ -208,23 +208,38 @@ describe('registerAgentIpc confirmPrompt (6.2)', () => {
   })
 })
 
-describe('registerAgentIpc exportGlb (7.1)', () => {
+describe('registerAgentIpc exportScene (7.1, 9.1)', () => {
   const glb = new TextEncoder().encode('glTF\u0002\u0000\u0000\u0000')
+  const obj = new TextEncoder().encode('o Crate\nv 0 0 0\n')
+  const stl = new Uint8Array(84 + 50)
+  new DataView(stl.buffer).setUint32(80, 1, true)
 
-  it('hands GLB bytes from the app page to main and returns the saved name', async () => {
+  it('hands each format from the app page to main and returns the saved name', async () => {
     const { agent, call } = setup()
-    await expect(call(IPC.exportGlb, { bytes: glb })).resolves.toBe('Chest.glb')
-    expect(agent.exportGlb).toHaveBeenCalledWith(glb)
+    await expect(call(IPC.exportScene, { format: 'glb', bytes: glb })).resolves.toBe('Chest.glb')
+    expect(agent.exportScene).toHaveBeenCalledWith('glb', glb)
+    await call(IPC.exportScene, { format: 'obj', bytes: obj })
+    expect(agent.exportScene).toHaveBeenCalledWith('obj', obj)
+    await call(IPC.exportScene, { format: 'stl', bytes: stl })
+    expect(agent.exportScene).toHaveBeenCalledWith('stl', stl)
   })
 
-  it('rejects bytes that are not GLB, and bytes from another page', async () => {
+  it('rejects bytes that are not of the format, other formats, and bytes from another page', async () => {
     const { agent, call } = setup()
-    await expect(call(IPC.exportGlb, { bytes: new Uint8Array([1, 2, 3, 4]) })).rejects.toThrow()
-    await expect(call(IPC.exportGlb, { bytes: 'glTF' })).rejects.toThrow()
+    const reject = (payload: unknown) => expect(call(IPC.exportScene, payload)).rejects.toThrow()
+    await reject({ format: 'glb', bytes: new Uint8Array([1, 2, 3, 4]) })
+    await reject({ format: 'glb', bytes: 'glTF' })
+    await reject({ format: 'obj', bytes: glb })
+    await reject({ format: 'stl', bytes: stl.subarray(0, 120) })
+    await reject({ format: 'stl', bytes: new Uint8Array(84) })
+    await reject({ format: 'fbx', bytes: glb })
+    await reject({ bytes: glb })
     const other = setup({ url: 'https://example.com/', parent: null })
-    await expect(other.call(IPC.exportGlb, { bytes: glb })).rejects.toThrow(/sender/)
-    expect(agent.exportGlb).not.toHaveBeenCalled()
-    expect(other.agent.exportGlb).not.toHaveBeenCalled()
+    await expect(other.call(IPC.exportScene, { format: 'glb', bytes: glb })).rejects.toThrow(
+      /sender/
+    )
+    expect(agent.exportScene).not.toHaveBeenCalled()
+    expect(other.agent.exportScene).not.toHaveBeenCalled()
   })
 })
 

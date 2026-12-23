@@ -36,8 +36,8 @@ export const IPC = {
   answer: '3red:agent:answer',
   /** renderer → main (invoke): run the agent with the prompt card's text, as shown or edited (6.2) */
   confirmPrompt: '3red:prompt:confirm',
-  /** renderer → main (invoke): save the scene's GLB bytes where the owner picks (7.1) */
-  exportGlb: '3red:scene:export',
+  /** renderer → main (invoke): save the scene's GLB, OBJ or STL bytes where the owner picks (7.1, 9.1) */
+  exportScene: '3red:scene:export',
   /** renderer → main (invoke): the bytes of a stored reference image of the open chat (8.1) */
   loadImage: '3red:conversations:image',
   /** renderer → main (invoke): set the scene back to the one after a logged step (10.2) */
@@ -64,15 +64,31 @@ export const loadImageResultSchema = z.instanceof(Uint8Array)
 
 export const openConversationSchema = z.strictObject({ id: conversationIdSchema })
 
-/** GLB bytes to save (7.1): binary glTF starts with the magic `glTF`. */
-export const exportGlbSchema = z.strictObject({
-  bytes: z
-    .instanceof(Uint8Array)
-    .refine((bytes) => new TextDecoder().decode(bytes.subarray(0, 4)) === 'glTF', 'Not a GLB file')
-})
+/** The file formats the scene exports to (9.1): GLB keeps colours, OBJ and STL only the shape. */
+export const EXPORT_FORMATS = ['glb', 'obj', 'stl'] as const
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
+
+/** Whether the bytes look like a file of the format, so main never saves something else under its name. */
+export function isExportFile(format: ExportFormat, bytes: Uint8Array): boolean {
+  if (format === 'glb') return new TextDecoder().decode(bytes.subarray(0, 4)) === 'glTF'
+  // three's OBJExporter starts every mesh with an `o <name>` line.
+  if (format === 'obj') return new TextDecoder().decode(bytes.subarray(0, 2)) === 'o '
+  // Binary STL: an 80-byte header, the triangle count, then 50 bytes per triangle.
+  if (bytes.length < 84) return false
+  const triangles = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(
+    80,
+    true
+  )
+  return triangles > 0 && bytes.length === 84 + 50 * triangles
+}
+
+/** A file to save (7.1, 9.1): its format and bytes. */
+export const exportSceneSchema = z
+  .strictObject({ format: z.enum(EXPORT_FORMATS), bytes: z.instanceof(Uint8Array) })
+  .refine(({ format, bytes }) => isExportFile(format, bytes), 'Not a file of that format')
 
 /** Main's answer to an export: the saved file's name, or null when the owner cancelled. */
-export const exportGlbResultSchema = z.string().min(1).nullable()
+export const exportSceneResultSchema = z.string().min(1).nullable()
 
 /** A step to roll the scene back to (10.2): the tool call that made that scene. */
 export const rollbackSchema = z.strictObject({ toolUseId: toolUseIdSchema })
@@ -297,8 +313,11 @@ export interface ThreeRedApi {
   answer(id: string, answers: string[]): Promise<void>
   /** Runs the agent with the prompt card `id`'s text, as shown or edited (6.2). */
   confirmPrompt(id: string, text: string): Promise<void>
-  /** Saves GLB bytes where the owner picks (7.1); the saved file's name, or null when cancelled. */
-  exportGlb(bytes: Uint8Array): Promise<string | null>
+  /**
+   * Saves the scene's file where the owner picks (7.1, 9.1); the saved file's name, or null when
+   * cancelled.
+   */
+  exportScene(format: ExportFormat, bytes: Uint8Array): Promise<string | null>
   /** The bytes of a reference image stored in the open chat (8.1). */
   loadImage(file: string): Promise<Uint8Array>
   /** Sets the scene back to the one after the step of this call (10.2). */

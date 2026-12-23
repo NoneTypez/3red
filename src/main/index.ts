@@ -19,7 +19,7 @@ import {
   shouldShowWindow,
   userDataOverride
 } from './dev-flags'
-import { exportToChat, saveGlb } from './export'
+import { exportToChat, saveExport } from './export'
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
@@ -200,13 +200,13 @@ app.whenReady().then(async () => {
         broadcast({ type: 'rollback', toolUseId })
         broadcast({ type: 'scene', scene })
       },
-      exportGlb: (bytes) =>
-        exportToChat(bytes, {
+      exportScene: (format, bytes) =>
+        exportToChat(format, bytes, {
           current: session.current,
           addLog: session.addLog,
           broadcast,
           save: (title) =>
-            saveGlb(bytes, title, async (defaultName) => {
+            saveExport(bytes, title, format, async (defaultName) => {
               const override = exportPathOverride({
                 isPackaged: app.isPackaged,
                 path: process.env.THREERED_EXPORT_PATH
@@ -214,7 +214,9 @@ app.whenReady().then(async () => {
               if (override) return override
               const options = {
                 defaultPath: defaultName,
-                filters: [{ name: 'glTF', extensions: ['glb'] }]
+                filters: [
+                  { name: { glb: 'glTF', obj: 'OBJ', stl: 'STL' }[format], extensions: [format] }
+                ]
               }
               const window = BrowserWindow.getFocusedWindow()
               const result = await (window

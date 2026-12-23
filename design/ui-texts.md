@@ -62,7 +62,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `scene.label` | Accessible name of the 3D view canvas (owner-approved 2026-12-19) | all | — |
 | `scene.title_*` | 3D view header, `{{count}}` objects | all | 257 |
 | `scene.empty` | Centre of the empty 3D view | idle | 258 |
-| `scene.export` | 3D view header button, right; disabled while the scene has no shapes (all three texts owner-approved 2026-12-22) | all | — |
+| `scene.export` | 3D view header button, right, opening the format menu GLB / OBJ / STL (format names not translated); also the menu's accessible name; disabled while the scene has no shapes (all three texts owner-approved 2026-12-22; "Export" without GLB owner-approved 2026-12-23, 9.1) | all | — |
 | `scene.exported` | Note left of the export button for 3 s, `{{name}}` = saved file name | after export | — |
 | `scene.exportFailed` | Same place, red, when the file could not be saved | after export | — |
 | `feed.tab` | Feed tab | all | 270 |
@@ -100,6 +100,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.rollback.action` | Title and accessible name of the undo button at the end of a feed step that changed the scene; shown on row hover or focus, hidden while the agent runs or a prompt card waits; one click, no confirmation (owner-approved 2026-12-23) | feed step | — |
 | `feed.rollback.line` | Feed row after a rollback (no step, not counted), followed by the rolled-back step's own text (action + bold target); undo icon, muted | after rollback | — |
 | `feed.export.line` | Feed row after a saved export (no step, not counted): `{{name}}` = file name, `{{result}}` = the check below; check icon, red with an alert icon when errors > 0 (all export row texts owner-approved 2026-12-23) | after export | — |
+| `feed.export.plain` | Feed row after a saved OBJ or STL export, which nothing checks: `{{name}}` = file name; download icon (owner-approved 2026-12-23, 9.1) | after export | — |
 | `feed.export.valid` | `{{result}}` with no errors, then `, ` + `feed.export.warnings_*` when there are warnings | after export | — |
 | `feed.export.errors_*` | `{{result}}` when gltf-validator found errors, then `, ` + `feed.export.warnings_*` when there are warnings | after export | — |
 | `feed.export.warnings_*` | Warning count after `valid` or the error count | after export | — |

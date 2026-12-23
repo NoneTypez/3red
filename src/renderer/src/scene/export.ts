@@ -3,6 +3,9 @@
 
 import { Group, Mesh, type MeshStandardMaterial } from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js'
+import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js'
+import type { ExportFormat } from '../../../shared/ipc'
 import type { SceneDocument } from '../../../shared/scene'
 import { disposeTree, syncScene } from './sync'
 
@@ -19,6 +22,32 @@ export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
     const result = await new GLTFExporter().parseAsync(root.children, { binary: true, trs: true })
     if (!(result instanceof ArrayBuffer)) throw new Error('GLTFExporter did not return GLB bytes')
     return new Uint8Array(result)
+  } finally {
+    disposeTree(root)
+  }
+}
+
+/**
+ * The scene's file in the format (9.1). OBJ and STL keep only the shape: every mesh in world
+ * coordinates, groups flattened, no colours (owner, 2026-12-23).
+ */
+export async function exportScene(doc: SceneDocument, format: ExportFormat): Promise<Uint8Array> {
+  if (format === 'glb') return exportGlb(doc)
+  const root = new Group()
+  syncScene(root, doc)
+  prepareMeshes(root)
+  // Neither exporter updates matrices: they read matrixWorld as it is.
+  root.updateMatrixWorld(true)
+  try {
+    if (format === 'stl') {
+      const view = new STLExporter().parse(root, { binary: true })
+      return new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
+    }
+    // An `o <name>` line ends at a line break, so a name must not hold one.
+    root.traverse((node) => {
+      node.name = node.name.replace(/[\r\n]+/g, ' ')
+    })
+    return new TextEncoder().encode(new OBJExporter().parse(root))
   } finally {
     disposeTree(root)
   }
