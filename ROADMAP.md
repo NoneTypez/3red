@@ -237,8 +237,14 @@ criterion checked end to end.
 | 12.1 | A trash button on a chat row deletes the chat and its files after a second click | Chats can be deleted | Store, session, list tests; live | 3.5 | — | 40 | done (#109) |
 | 12.2 | A macOS notification when the agent waits for an answer or a prompt confirmation and the window is not focused | Owner is told | Renderer test; live | 5.4, 6.2 | — | 30 | done (#110) |
 
+### Stage 9 — More formats
+**Result:** the owner exports the scene as GLB, OBJ or STL; OBJ and STL carry the shape only (owner, 2026-12-23).
+
+| # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
+|---|---|---|---|---|---|---|---|
+| 9.1 | The Export button opens a GLB / OBJ / STL menu; OBJ and STL through three.js exporters, geometry only, logged in the feed without a check | Three formats | Renderer, IPC, main tests; e2e | 7.2 | taste | 40 | done (#111) |
+
 ### After the MVP (coarse)
-- **Stage 9 — More formats:** OBJ and STL export through three.js exporters.
 - **Stage 11 — Richer assets:** textures and UV; possibly a Blender or generator integration (needs a new ADR).
 
 ## 8. Key decisions
@@ -291,7 +297,7 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
 | Subscription login or API key? | End of Stage 1 | Spike 1.1 decides; ADR-004 updated |
 | Delete conversations from the UI in the MVP? | Stage 3 | Done after the MVP in 12.1 |
 | macOS notifications when the agent waits | After the MVP (Stage 12) | Done in 12.2 |
-| OBJ / STL export | After the MVP (Stage 9) | |
+| OBJ / STL export | After the MVP (Stage 9) | Done in 9.1 |
 
 ## 12. Where to start
 First task: **0.1 Scaffold electron-vite (React + TS)**. Create the issue, branch `feat/<issue>-scaffold`,

@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { freshUserData, launchApp, removeUserData, send } from './app'
 
-// Export GLB (7.1): the button saves the scene on screen; THREERED_EXPORT_PATH stands in for the
-// native save dialog, which a test cannot click.
+// Export (7.1, 9.1): the button's menu saves the scene on screen as GLB, OBJ or STL;
+// THREERED_EXPORT_PATH stands in for the native save dialog, which a test cannot click.
 
 const box = {
   id: 'box',
@@ -16,17 +16,19 @@ const box = {
   color: '#c0392b'
 }
 
-test('Export GLB writes the scene as a GLB file, says where and shows its check in the feed', async () => {
+test('Export > GLB writes the scene as a GLB file, says where and shows its check in the feed', async () => {
   const userData = freshUserData()
   const file = join(userData, 'crate.glb')
   try {
     const { app, page } = await launchApp(userData, { THREERED_EXPORT_PATH: file })
     try {
-      const button = page.getByRole('button', { name: 'Export GLB' })
+      const button = page.getByRole('button', { name: 'Export' })
       await expect(button).toBeDisabled()
       await send(app, [{ type: 'scene', scene: { objects: [box] } }])
       await expect(button).toBeEnabled()
       await button.click()
+      await page.getByRole('menuitem', { name: 'GLB' }).click()
+      await expect(page.getByRole('menu')).toHaveCount(0)
 
       await expect(page.getByRole('status').filter({ hasText: 'Saved crate.glb' })).toBeVisible()
       expect(existsSync(file)).toBe(true)
@@ -52,13 +54,81 @@ test('a failed save shows the error note', async () => {
       THREERED_EXPORT_PATH: join(userData, 'missing', 'crate.glb')
     })
     try {
-      const button = page.getByRole('button', { name: 'Export GLB' })
+      const button = page.getByRole('button', { name: 'Export' })
       await expect(button).toBeDisabled()
       await send(app, [{ type: 'scene', scene: { objects: [box] } }])
       await button.click()
+      await page.getByRole('menuitem', { name: 'GLB' }).click()
       await expect(page.getByText('Could not save the file')).toBeVisible()
       // Nothing was saved, so nothing was checked.
       await expect(page.locator('[data-row="export"]')).toHaveCount(0)
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})
+
+test('the menu works from the keyboard and Export > OBJ writes the shape only (9.1)', async () => {
+  const userData = freshUserData()
+  const file = join(userData, 'crate.obj')
+  try {
+    const { app, page } = await launchApp(userData, { THREERED_EXPORT_PATH: file })
+    try {
+      const button = page.getByRole('button', { name: 'Export' })
+      // The page is up (it renders the button) before the scene is sent, or the event is lost.
+      await expect(button).toBeDisabled()
+      await send(app, [{ type: 'scene', scene: { objects: [box] } }])
+      await expect(button).toBeEnabled()
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('menuitem', { name: 'GLB' })).toBeFocused()
+      // Esc closes the menu back to the button.
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      await expect(button).toBeFocused()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
+      await expect(page.getByRole('menuitem', { name: 'OBJ' })).toBeFocused()
+      await page.keyboard.press('Enter')
+
+      await expect(page.getByRole('status').filter({ hasText: 'Saved crate.obj' })).toBeVisible()
+      const text = readFileSync(file, 'utf8')
+      expect(text.startsWith('o Crate\n')).toBe(true)
+      expect(text).toContain('\nv ')
+      await expect(page.locator('[data-row="export"]')).toHaveText(/Exported crate\.obj$/)
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})
+
+test('Export > STL writes a binary STL and a click outside closes the menu (9.1)', async () => {
+  const userData = freshUserData()
+  const file = join(userData, 'crate.stl')
+  try {
+    const { app, page } = await launchApp(userData, { THREERED_EXPORT_PATH: file })
+    try {
+      const button = page.getByRole('button', { name: 'Export' })
+      // The page is up (it renders the button) before the scene is sent, or the event is lost.
+      await expect(button).toBeDisabled()
+      await send(app, [{ type: 'scene', scene: { objects: [box] } }])
+      await expect(button).toBeEnabled()
+      await button.click()
+      await page.locator('[data-card="feed"]').click({ position: { x: 5, y: 5 } })
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      await button.click()
+      await page.getByRole('menuitem', { name: 'STL' }).click()
+
+      await expect(page.getByRole('status').filter({ hasText: 'Saved crate.stl' })).toBeVisible()
+      const bytes = readFileSync(file)
+      // A box: 12 triangles of 50 bytes after the 84-byte header.
+      expect(bytes.readUInt32LE(80)).toBe(12)
+      expect(bytes.length).toBe(84 + 12 * 50)
+      await expect(page.locator('[data-row="export"]')).toHaveText(/Exported crate\.stl$/)
     } finally {
       await app.close()
     }

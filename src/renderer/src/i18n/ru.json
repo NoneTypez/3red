@@ -62,7 +62,7 @@
     "title_many": "Сцена · {{count}} объектов",
     "title_other": "Сцена · {{count}} объекта",
     "empty": "Сцена пуста. Объекты появятся здесь, когда агент их добавит.",
-    "export": "Экспорт GLB",
+    "export": "Экспорт",
     "exported": "Сохранено: {{name}}",
     "exportFailed": "Не удалось сохранить файл"
   },
@@ -127,6 +127,7 @@
     },
     "export": {
       "line": "Экспорт {{name}} · {{result}}",
+      "plain": "Экспорт {{name}}",
       "valid": "без ошибок",
       "errors_one": "{{count}} ошибка",
       "errors_few": "{{count}} ошибки",

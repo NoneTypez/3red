@@ -109,6 +109,15 @@ export function DownloadIcon({ className }: { className?: string }) {
   )
 }
 
+/** Opens a menu (9.1): a small arrow pointing down. */
+export function ChevronDownIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className} size="size-3">
+      <path d="M4 6l4 4 4-4" />
+    </Icon>
+  )
+}
+
 /** Roll the scene back (10.2): an arrow turning back to the left. */
 export function UndoIcon({ className }: { className?: string }) {
   return (

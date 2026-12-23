@@ -5,7 +5,8 @@ import {
   type AgentEvent,
   type AgentStatus,
   agentEventSchema,
-  exportGlbSchema,
+  type ExportFormat,
+  exportSceneSchema,
   IPC,
   loadImageSchema,
   notifySchema,
@@ -29,7 +30,7 @@ export interface AgentControls {
   /** The prompt card's confirm (6.2), checked by the prompt gate. */
   confirmPrompt(payload: unknown): void
   /** Saves the scene's GLB bytes where the owner picks (7.1): the file's name, or null when cancelled. */
-  exportGlb(bytes: Uint8Array): Promise<string | null>
+  exportScene(format: ExportFormat, bytes: Uint8Array): Promise<string | null>
   /** The bytes of a reference image stored in the open conversation (8.1). */
   loadImage(file: string): Promise<Uint8Array>
   /** Sets the open conversation's scene back to the one after the step of this call (10.2). */
@@ -113,10 +114,10 @@ export function registerAgentIpc(
     checkSender(event)
     agent.confirmPrompt(payload)
   })
-  ipcMain.handle(IPC.exportGlb, async (event, payload: unknown) => {
+  ipcMain.handle(IPC.exportScene, async (event, payload: unknown) => {
     checkSender(event)
-    const { bytes } = exportGlbSchema.parse(payload)
-    return agent.exportGlb(bytes)
+    const { format, bytes } = exportSceneSchema.parse(payload)
+    return agent.exportScene(format, bytes)
   })
   ipcMain.handle(IPC.loadImage, async (event, payload: unknown) => {
     checkSender(event)

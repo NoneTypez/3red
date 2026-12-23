@@ -36,6 +36,11 @@ describe('agent store', () => {
     expect(store.getState().lines).toEqual([
       expect.objectContaining({ kind: 'export', text: 'crate.glb', errors: 2, warnings: null })
     ])
+    // An OBJ or STL export has no counts (9.1).
+    apply({ type: 'export', name: 'crate.obj' })
+    expect(store.getState().lines[1]).toEqual(
+      expect.objectContaining({ kind: 'export', text: 'crate.obj', errors: undefined })
+    )
   })
 
   it('applies status, text, tool, error and scene events', () => {
