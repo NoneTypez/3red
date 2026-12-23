@@ -10,6 +10,7 @@ import {
   loadImageSchema,
   openConversationSchema,
   promptSchema,
+  rollbackSchema,
   type ViewRenderRequest,
   viewRenderRequestSchema
 } from '../shared/ipc'
@@ -29,6 +30,8 @@ export interface AgentControls {
   exportGlb(bytes: Uint8Array): Promise<string | null>
   /** The bytes of a reference image stored in the open conversation (8.1). */
   loadImage(file: string): Promise<Uint8Array>
+  /** Sets the open conversation's scene back to the one after the step of this call (10.2). */
+  rollback(toolUseId: string): void
 }
 
 /** The parts of an Electron WebFrameMain the sender check reads. */
@@ -110,6 +113,11 @@ export function registerAgentIpc(
     checkSender(event)
     const { file } = loadImageSchema.parse(payload)
     return agent.loadImage(file)
+  })
+  ipcMain.handle(IPC.rollback, async (event, payload: unknown) => {
+    checkSender(event)
+    const { toolUseId } = rollbackSchema.parse(payload)
+    agent.rollback(toolUseId)
   })
   ipcMain.handle(IPC.viewRendered, async (event, payload: unknown) => {
     checkSender(event)

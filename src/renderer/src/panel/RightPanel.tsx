@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import type { AgentStatus, LimitEvent, ThreeRedApi } from '../../../shared/ipc'
+import { type AgentStatus, busy, type LimitEvent, type ThreeRedApi } from '../../../shared/ipc'
 import { isGroup, type SceneDocument } from '../../../shared/scene'
 import type { ViewAngle } from '../../../shared/view'
 import type { AgentStore, FeedLine, SubagentRow } from '../agent/store'
@@ -18,7 +18,8 @@ import {
   DownloadIcon,
   MoveIcon,
   PaintIcon,
-  SquareIcon
+  SquareIcon,
+  UndoIcon
 } from '../ui/Icon'
 import { type FeedRow, feedRows, objectOfRow, type ToolIconName } from './feed'
 import { clockOf, type LimitMeter, limitMeter, weekClockOf } from './limit'
@@ -61,6 +62,11 @@ export function RightPanel({ store, t }: { store: AgentStore; t: TFunction }) {
       costUsd={beforeRun ? null : costUsd}
       onRenderRequest={window.threeRed.onRenderRequest}
       onExport={async (doc) => window.threeRed.exportGlb(await exportGlb(doc))}
+      onRollback={(toolUseId) =>
+        window.threeRed.rollback(toolUseId).catch((error: unknown) => {
+          store.getState().addError(error instanceof Error ? error.message : String(error))
+        })
+      }
     />
   )
 }
@@ -187,6 +193,8 @@ export interface PanelViewProps {
   onRenderRequest?: ThreeRedApi['onRenderRequest']
   /** Saves the scene as GLB (7.1): the saved file's name, or null when the owner cancelled. */
   onExport?: (scene: SceneDocument) => Promise<string | null>
+  /** Sets the scene back to the one after the step of this call (10.2). */
+  onRollback?: (toolUseId: string) => void
 }
 
 /** The panel as a pure view of its props. */
@@ -205,7 +213,8 @@ export function PanelView({
   meter = null,
   costUsd = null,
   onRenderRequest,
-  onExport
+  onExport,
+  onRollback
 }: PanelViewProps) {
   const rows = useMemo(
     () => feedRows(lines, runFirstLineId, doneFirstLineId),
@@ -293,6 +302,8 @@ export function PanelView({
         now={now}
         initialTab={feedTab}
         waiting={status === 'waiting'}
+        // No rollback while the agent or the prompt card holds the scene (10.2).
+        onRollback={busy(status) ? undefined : onRollback}
       />
     </>
   )
@@ -460,7 +471,8 @@ function FeedCard({
   subagents,
   now,
   initialTab,
-  waiting
+  waiting,
+  onRollback
 }: {
   t: TFunction
   rows: readonly FeedRow[]
@@ -475,11 +487,13 @@ function FeedCard({
   initialTab: FeedTab
   /** The agent waits for the owner's answer: its current step is the question, in amber (5.4). */
   waiting: boolean
+  /** Rolls the scene back to a step (10.2); undefined while that is not allowed. */
+  onRollback?: (toolUseId: string) => void
 }) {
   const [tab, setTab] = useState(initialTab)
   const running = subagents.filter((row) => row.status === 'running').length
-  // A saved export is a feed row but no step of the agent (7.2).
-  const steps = rows.filter((row) => row.kind !== 'export').length
+  // A saved export (7.2) or a rollback (10.2) is a feed row but no step of the agent.
+  const steps = rows.filter((row) => row.kind !== 'export' && row.kind !== 'rollback').length
   const listRef = useRef<HTMLOListElement>(null)
   // The newest step stays in sight, as in a log, also when the Feed tab is opened again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the rows or the tab change.
@@ -538,6 +552,7 @@ function FeedCard({
               dimLast={selectedRow !== null}
               onSelect={onSelect}
               waiting={waiting}
+              onRollback={onRollback}
             />
           ))}
         </ol>
@@ -630,7 +645,8 @@ function FeedRowView({
   selected,
   dimLast,
   onSelect,
-  waiting
+  waiting,
+  onRollback
 }: {
   t: TFunction
   row: FeedRow
@@ -644,6 +660,7 @@ function FeedRowView({
   dimLast: boolean
   onSelect: (id: number) => void
   waiting: boolean
+  onRollback?: (toolUseId: string) => void
 }) {
   // compare_reference's notes wrap onto a second line under the row (8.2).
   const notes = row.kind === 'tool' ? row.notes : undefined
@@ -689,6 +706,22 @@ function FeedRowView({
       </li>
     )
   }
+  if (row.kind === 'rollback')
+    return (
+      <li data-row="rollback" className={`${base} text-text-muted`}>
+        {time}
+        <UndoIcon />
+        <span className="min-w-0 truncate">
+          {t('feed.rollback.line')}
+          {row.step && (
+            <>
+              {' '}
+              <ToolText t={t} row={row.step} />
+            </>
+          )}
+        </span>
+      </li>
+    )
   if (row.kind === 'limit')
     return (
       <li data-row="limit" className={`${base} bg-red/10 text-red-text`}>
@@ -699,12 +732,25 @@ function FeedRowView({
     )
   // Mockup B `li.amb`: the question the agent waits on, amber and without the now mark.
   const asking = row.current && waiting
+  const { toolUseId } = row
+  const rollback = onRollback && row.restorable && toolUseId !== undefined && (
+    // Shown on hover or keyboard focus of the row; one click, no confirmation (10.2, owner).
+    <button
+      type="button"
+      title={t('feed.rollback.action')}
+      aria-label={t('feed.rollback.action')}
+      onClick={() => onRollback(toolUseId)}
+      className="ml-auto flex size-5 flex-none items-center justify-center rounded-[4px] text-text-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-surface-raised hover:text-text"
+    >
+      <UndoIcon />
+    </button>
+  )
   return (
     <li
       data-row="tool"
       aria-current={row.current ? 'step' : undefined}
       data-last={row.last || undefined}
-      className={`${base} ${
+      className={`group ${base} ${
         asking
           ? 'bg-amber/10 text-text'
           : row.current
@@ -744,6 +790,7 @@ function FeedRowView({
           />
         </button>
       )}
+      {rollback}
       {notes !== undefined && (
         // Indented past the time (40px) and icon (16px) columns and their gaps, under the action.
         <p title={notes} className="m-0 line-clamp-2 basis-full pl-[76px] text-text-muted">

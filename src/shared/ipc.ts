@@ -8,7 +8,8 @@ import {
   conversationSummarySchema,
   exportResultSchema,
   logEntrySchema,
-  TARGET_LENGTH
+  TARGET_LENGTH,
+  toolUseIdSchema
 } from './conversation'
 import { imageFileSchema, type PromptImage, promptImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
@@ -36,7 +37,9 @@ export const IPC = {
   /** renderer → main (invoke): save the scene's GLB bytes where the owner picks (7.1) */
   exportGlb: '3red:scene:export',
   /** renderer → main (invoke): the bytes of a stored reference image of the open chat (8.1) */
-  loadImage: '3red:conversations:image'
+  loadImage: '3red:conversations:image',
+  /** renderer → main (invoke): set the scene back to the one after a logged step (10.2) */
+  rollback: '3red:scene:rollback'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
@@ -67,9 +70,8 @@ export const exportGlbSchema = z.strictObject({
 /** Main's answer to an export: the saved file's name, or null when the owner cancelled. */
 export const exportGlbResultSchema = z.string().min(1).nullable()
 
-/** Longest SDK tool_use id a tool or snapshot event carries. */
-const TOOL_USE_ID_LENGTH = 200
-const toolUseIdSchema = z.string().min(1).max(TOOL_USE_ID_LENGTH)
+/** A step to roll the scene back to (10.2): the tool call that made that scene. */
+export const rollbackSchema = z.strictObject({ toolUseId: toolUseIdSchema })
 
 /**
  * A snapshot request: the angle and main's current scene, which the window shows before it renders,
@@ -259,7 +261,9 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     list: z.array(conversationSummarySchema).readonly()
   }),
   /** The owner saved an export (7.2): the file name and gltf-validator's counts. */
-  z.strictObject({ type: z.literal('export'), ...exportResultSchema })
+  z.strictObject({ type: z.literal('export'), ...exportResultSchema }),
+  /** The owner rolled the scene back to the step of this call (10.2); the scene follows as `scene`. */
+  z.strictObject({ type: z.literal('rollback'), toolUseId: toolUseIdSchema })
 ])
 
 export type PromptRequest = z.infer<typeof promptSchema>
@@ -285,6 +289,8 @@ export interface ThreeRedApi {
   exportGlb(bytes: Uint8Array): Promise<string | null>
   /** The bytes of a reference image stored in the open chat (8.1). */
   loadImage(file: string): Promise<Uint8Array>
+  /** Sets the scene back to the one after the step of this call (10.2). */
+  rollback(toolUseId: string): Promise<void>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
   /**

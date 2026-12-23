@@ -108,3 +108,12 @@ export function DownloadIcon({ className }: { className?: string }) {
     </Icon>
   )
 }
+
+/** Roll the scene back (10.2): an arrow turning back to the left. */
+export function UndoIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M5.5 3.5 3 6l2.5 2.5M3 6h6.5a3.5 3.5 0 0 1 0 7H6" />
+    </Icon>
+  )
+}
