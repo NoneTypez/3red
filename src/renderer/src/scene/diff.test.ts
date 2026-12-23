@@ -49,19 +49,20 @@ describe('diffScene (4.7)', () => {
   })
 
   it('finds moved, reparented, restyled and reshaped objects', () => {
-    const before = doc(group('g'), box('a'), box('b'), box('c'), box('d'), box('e'))
+    const before = doc(group('g'), box('a'), box('b'), box('c'), box('d'), box('e'), box('f'))
     const after = doc(
       group('g'),
       box('a', { position: [2, 0.5, 0] }),
       box('b', { parent: 'g', position: [5, 5, 5] }),
       box('c', { color: '#00ff00' }),
       box('d', { geometry: { kind: 'box', width: 2, height: 1, depth: 1 } }),
-      box('e', { roughness: 0.2 })
+      box('e', { roughness: 0.2 }),
+      box('f', { texture: { pattern: 'noise', color2: '#000000', scale: 1 } })
     )
     const diff = diffScene(before, after)
     expect(ids(diff.moved)).toEqual(['a'])
     expect(ids(diff.reparented)).toEqual(['b'])
-    expect(ids(diff.restyled)).toEqual(['c', 'e'])
+    expect(ids(diff.restyled)).toEqual(['c', 'e', 'f'])
     expect(ids(diff.reshaped)).toEqual(['d'])
   })
 

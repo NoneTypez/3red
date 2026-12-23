@@ -413,8 +413,22 @@ describe('set_material', () => {
     color: undefined,
     roughness: undefined,
     metalness: undefined,
-    flatShading: undefined
+    flatShading: undefined,
+    texture: undefined
   }
+
+  it('sets a texture, keeps it on a colour change and removes it with null', async () => {
+    const { tools } = await built()
+    const texture = { pattern: 'noise', color2: '#3a2a1a', scale: 0.5 } as const
+    expect(
+      (await tools.setMaterial.handler({ ...none, texture }, undefined)).isError
+    ).toBeUndefined()
+    expect(tools.scene().objects[0]).toMatchObject({ texture })
+    await tools.setMaterial.handler({ ...none, color: '#c0c0c0' }, undefined)
+    expect(tools.scene().objects[0]).toMatchObject({ color: '#c0c0c0', texture })
+    await tools.setMaterial.handler({ ...none, texture: null }, undefined)
+    expect(tools.scene().objects[0]).not.toHaveProperty('texture')
+  })
 
   it('sets the given fields by name, keeps the rest and emits the new scene', async () => {
     const { tools, events } = await built()
@@ -434,7 +448,16 @@ describe('set_material', () => {
   })
 
   it.each([
-    ['nothing to change', none, 'Give at least one of color, roughness, metalness or flatShading.'],
+    [
+      'nothing to change',
+      none,
+      'Give at least one of color, roughness, metalness, flatShading or texture.'
+    ],
+    [
+      'a texture with a zero scale',
+      { ...none, texture: { pattern: 'noise', color2: '#000000', scale: 0 } },
+      'Invalid object'
+    ],
     [
       'an unknown name',
       { ...none, name: 'Chest', roughness: 0.5 },
@@ -680,7 +703,8 @@ describe('hierarchy in the other tools', () => {
         color: '#000000',
         roughness: undefined,
         metalness: undefined,
-        flatShading: undefined
+        flatShading: undefined,
+        texture: undefined
       },
       undefined
     )

@@ -156,6 +156,18 @@ describe('animator: glides (4.7)', () => {
     animator.tick(250)
     expect(mesh('a').material.color.getHexString()).toBe('ffffff')
   })
+
+  it('switches the tint at once when a texture comes or goes (11.1)', () => {
+    const { animator, mesh } = setup()
+    const texture = { pattern: 'noise', color2: '#000000', scale: 1 } as const
+    animator.apply(doc(box('a')), false, 0)
+    animator.apply(doc(box('a', { texture })), true, 0)
+    expect(mesh('a').material.map).not.toBeNull()
+    expect(mesh('a').material.color.getHexString()).toBe('ffffff')
+    animator.apply(doc(box('a')), true, 300)
+    expect(mesh('a').material.map).toBeNull()
+    expect(mesh('a').material.color.getHexString()).toBe('ff0000')
+  })
 })
 
 describe('animator: glow (4.7)', () => {

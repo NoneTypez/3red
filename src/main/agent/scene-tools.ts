@@ -36,6 +36,8 @@ import {
   SEGMENTS_MIN,
   sphereGeometrySchema,
   subtreeIds,
+  texturePatterns,
+  textureSchema,
   torusGeometrySchema
 } from '../../shared/scene'
 import { vec, worldPosition } from '../../shared/transform'
@@ -328,7 +330,7 @@ export function createSceneTools({
 
   const listObjects = tool(
     'list_objects',
-    'List the objects and groups in the 3D scene with their shape, size, position, rotation, scale, colour and parent. ' +
+    'List the objects and groups in the 3D scene with their shape, size, position, rotation, scale, colour, texture and parent. ' +
       'Position, rotation and scale are relative to the parent; an object without a parent sits in the scene itself.',
     {},
     async () => {
@@ -350,21 +352,37 @@ export function createSceneTools({
 
   const setMaterial = tool(
     'set_material',
-    'Change the material of an object in the 3D scene: colour, roughness, metalness, flat shading. A field left out keeps its value.',
+    'Change the material of an object in the 3D scene: colour, roughness, metalness, flat shading, texture. A field left out keeps its value.',
     {
       name: nameField,
       color: object.color.optional().describe('New sRGB hex colour, e.g. #8a9a5b'),
-      ...materialFields('set')
+      ...materialFields('set'),
+      texture: textureSchema
+        .extend({
+          pattern: textureSchema.shape.pattern.describe(
+            `Procedural pattern; one of ${texturePatterns.join(', ')}`
+          ),
+          color2: textureSchema.shape.color2.describe(
+            'Second sRGB hex colour of the pattern; the first is the object colour'
+          ),
+          scale: textureSchema.shape.scale.describe(
+            'Size of one pattern tile in world units, e.g. 0.5'
+          )
+        })
+        .nullable()
+        .optional()
+        .describe('Pixel texture in two colours, the same size on every face; null removes it')
     },
     async (args, extra) => {
       const changes = {
         ...(args.color !== undefined ? { color: args.color } : {}),
         ...(args.roughness !== undefined ? { roughness: args.roughness } : {}),
         ...(args.metalness !== undefined ? { metalness: args.metalness } : {}),
-        ...(args.flatShading !== undefined ? { flatShading: args.flatShading } : {})
+        ...(args.flatShading !== undefined ? { flatShading: args.flatShading } : {}),
+        ...(args.texture !== undefined ? { texture: args.texture } : {})
       }
       if (Object.keys(changes).length === 0) {
-        return failure('Give at least one of color, roughness, metalness or flatShading.')
+        return failure('Give at least one of color, roughness, metalness, flatShading or texture.')
       }
       const target = named(args.name)
       if (typeof target === 'string') return failure(target)
