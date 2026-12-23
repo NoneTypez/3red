@@ -63,6 +63,17 @@ describe('createThreeRedApi', () => {
     expect(ipc.invoke).toHaveBeenCalledOnce()
   })
 
+  it('asks main for a notification (12.2)', async () => {
+    const { api, ipc } = setup()
+    await api.notify('The agent asks', 'What kind of lock?')
+    expect(ipc.invoke).toHaveBeenLastCalledWith(IPC.notify, {
+      title: 'The agent asks',
+      body: 'What kind of lock?'
+    })
+    await expect(api.notify('', 'x')).rejects.toThrow()
+    expect(ipc.invoke).toHaveBeenCalledOnce()
+  })
+
   it('asks main to roll back to a step by its tool_use id (10.2)', async () => {
     const { api, ipc } = setup()
     await api.rollback('toolu_a')

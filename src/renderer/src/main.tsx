@@ -92,11 +92,7 @@ document.documentElement.lang = i18n.language
 notifyWaits(
   store,
   () => i18n.t,
-  ({ title, body }) => {
-    const notification = new Notification(title, { body })
-    notification.onclick = () => window.focus()
-  },
-  () => document.hasFocus()
+  ({ title, body }) => void window.threeRed.notify(title, body)
 )
 
 createRoot(root).render(

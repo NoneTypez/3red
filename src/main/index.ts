@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification } from 'electron'
 import { type AgentEvent, busy } from '../shared/ipc'
 import { claudeExecutable } from './agent/executable'
 import { agentOptions } from './agent/options'
@@ -23,6 +23,7 @@ import { exportToChat, saveGlb } from './export'
 import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState } from './ipc'
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
+import { createNotifier } from './notify'
 import { formatPrompt } from './prompt/format'
 import { createPromptGate } from './prompt/gate'
 import { createViewRequests } from './view-requests'
@@ -185,6 +186,15 @@ app.whenReady().then(async () => {
       answer: questions.answer,
       confirmPrompt: prompts.confirm,
       loadImage: (file) => store.loadImage(session.current().id, file),
+      notify: createNotifier({
+        window: () => BrowserWindow.getAllWindows()[0],
+        shown: shouldShowWindow({
+          isPackaged: app.isPackaged,
+          hideFlag: process.env.THREERED_HIDE_WINDOW
+        }),
+        create: (options) => new Notification(options),
+        activate: () => app.focus({ steal: true })
+      }),
       rollback: (toolUseId) => {
         const scene = controls.rollback(toolUseId)
         broadcast({ type: 'rollback', toolUseId })

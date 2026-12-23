@@ -41,7 +41,9 @@ export const IPC = {
   /** renderer → main (invoke): the bytes of a stored reference image of the open chat (8.1) */
   loadImage: '3red:conversations:image',
   /** renderer → main (invoke): set the scene back to the one after a logged step (10.2) */
-  rollback: '3red:scene:rollback'
+  rollback: '3red:scene:rollback',
+  /** renderer → main (invoke): a system notification that the agent waits (12.2) */
+  notify: '3red:window:notify'
 } as const
 
 // Assumption: 20 000 characters is a generous cap for one prompt; revisit with the chat UI.
@@ -95,6 +97,12 @@ export { TARGET_LENGTH }
 
 /** Longest text from the SDK (refusal, task description or summary) an event carries. */
 export const SDK_TEXT_LENGTH = 500
+
+/** A notification's texts (12.2): the window picks them in its language. */
+export const notifySchema = z.strictObject({
+  title: z.string().min(1).max(200),
+  body: z.string().max(SDK_TEXT_LENGTH)
+})
 
 /**
  * The SDK's AskUserQuestion questions (5.4): 1-4, each with 2-4 options. Not strict: an option's
@@ -295,6 +303,8 @@ export interface ThreeRedApi {
   loadImage(file: string): Promise<Uint8Array>
   /** Sets the scene back to the one after the step of this call (10.2). */
   rollback(toolUseId: string): Promise<void>
+  /** A system notification unless the window has focus (12.2). */
+  notify(title: string, body: string): Promise<void>
   /** Subscribes to agent events; returns a function that unsubscribes. */
   onAgentEvent(listener: (event: AgentEvent) => void): () => void
   /**

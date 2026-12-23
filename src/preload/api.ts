@@ -8,6 +8,7 @@ import {
   IPC,
   loadImageResultSchema,
   loadImageSchema,
+  notifySchema,
   openConversationSchema,
   promptSchema,
   rollbackSchema,
@@ -63,6 +64,9 @@ export function createThreeRedApi(
     },
     async rollback(toolUseId) {
       await ipc.invoke(IPC.rollback, rollbackSchema.parse({ toolUseId }))
+    },
+    async notify(title, body) {
+      await ipc.invoke(IPC.notify, notifySchema.parse({ title, body }))
     },
     onAgentEvent(listener) {
       const handler = (_event: IpcRendererEvent, payload: unknown) => {

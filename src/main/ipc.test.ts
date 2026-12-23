@@ -38,7 +38,8 @@ function setup(senderFrame: unknown = appFrame) {
     confirmPrompt: vi.fn(),
     exportGlb: vi.fn(async () => 'Chest.glb'),
     loadImage: vi.fn(async () => Uint8Array.from([1])),
-    rollback: vi.fn()
+    rollback: vi.fn(),
+    notify: vi.fn()
   }
   const onViewRendered = vi.fn()
   registerAgentIpc(ipcMain, agent, APP_URL, onViewRendered)
@@ -91,6 +92,15 @@ describe('registerAgentIpc', () => {
     await expect(call(IPC.rollback, { toolUseId: '' })).rejects.toThrow()
     await expect(call(IPC.rollback, { toolUseId: 'toolu_1', scene: {} })).rejects.toThrow()
     expect(agent.rollback).toHaveBeenCalledOnce()
+  })
+
+  it('passes a notification with a title and a body of at most 500 characters (12.2)', async () => {
+    const { agent, call } = setup()
+    await call(IPC.notify, { title: 'Prompt ready', body: 'Confirm it to start the run.' })
+    expect(agent.notify).toHaveBeenCalledWith('Prompt ready', 'Confirm it to start the run.')
+    await expect(call(IPC.notify, { title: '', body: '' })).rejects.toThrow()
+    await expect(call(IPC.notify, { title: 'T', body: 'x'.repeat(501) })).rejects.toThrow()
+    expect(agent.notify).toHaveBeenCalledOnce()
   })
 
   it('stops the agent and accepts no payload', async () => {
@@ -147,6 +157,8 @@ describe('registerAgentIpc sender check', () => {
       })
     ).rejects.toThrow(/sender/)
     await expect(call(IPC.rollback, { toolUseId: 'toolu_1' })).rejects.toThrow(/sender/)
+    await expect(call(IPC.notify, { title: 'T', body: '' })).rejects.toThrow(/sender/)
+    expect(agent.notify).not.toHaveBeenCalled()
     await expect(
       call(IPC.deleteConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
     ).rejects.toThrow(/sender/)

@@ -1,4 +1,4 @@
-// macOS notifications while the window is in the background (12.2): the agent waits for the owner.
+// The notices of the agent's waits (12.2): main shows them while the window has no focus.
 
 import type { TFunction } from 'i18next'
 import type { AgentState, AgentStore } from './agent/store'
@@ -22,17 +22,15 @@ export function waitNotice(prev: AgentState, next: AgentState, t: TFunction): Wa
 }
 
 /**
- * Shows a system notification for each new wait while the window has no focus; a click brings
- * the window forward. Returns the unsubscribe function.
+ * Passes each new wait to `show`; main shows it only while the window has no focus (12.2).
+ * Returns the unsubscribe function.
  */
 export function notifyWaits(
   store: AgentStore,
   t: () => TFunction,
-  show: (notice: WaitNotice) => void,
-  focused: () => boolean
+  show: (notice: WaitNotice) => void
 ): () => void {
   return store.subscribe((next, prev) => {
-    if (focused()) return
     const notice = waitNotice(prev, next, t())
     if (notice) show(notice)
   })
