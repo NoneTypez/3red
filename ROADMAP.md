@@ -84,7 +84,7 @@ The Agent SDK is pre-1.0 and released almost daily: versions are pinned exactly 
 | all | byte-grill-review | Review every PR before merge, until `VERDICT: SATISFIED` | installed |
 | 1, 4, 5, 6 | claude-api | Agent SDK reference | installed |
 | 2, 3 | impeccable, frontend-design | Mockup variants, then UI built to the mockup | installed |
-| 1, 4, 7 | threejs-skills (CloudAI-X) | Current three.js API (geometry, materials, loaders, asset pipeline) | install: `npx skills add cloudai-x/threejs-skills` (github.com/CloudAI-X/threejs-skills) |
+| 1, 4, 7, 11 | threejs-skills (CloudAI-X) | Current three.js API (geometry, materials, textures, loaders, asset pipeline) | install: `npx skills add cloudai-x/threejs-skills` (github.com/CloudAI-X/threejs-skills) |
 | 5 | dataviz | Limit meter | installed |
 | all | run | Launch the app and check changes live | installed |
 
@@ -251,9 +251,9 @@ stay shape only (owner, 2026-12-23).
 
 | # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
 |---|---|---|---|---|---|---|---|
-| 11.1 | Optional material `texture` {pattern, color2, scale}; `set_material` sets or clears it; box-projection UV in world units; first pattern `noise` drawn as 64x64 pixels, nearest filter, repeat | One texture on any shape | Shared pixel + UV tests, tool test; `render_view` live | 4.3 | threejs-textures | 60 | in progress |
+| 11.1 | Optional material `texture` {pattern, color2, scale}; `set_material` sets or clears it; first pattern `noise` drawn by a pure deterministic function as 64x64 RGBA pixels into a `DataTexture`, nearest filter, repeat; box-projection UV per face normal on a non-indexed geometry (`toNonIndexed()`), in world units: the object's world scale (parent groups included) is part of the geometry cache key, so a scale change rebuilds the UV; meshes free the texture with the material; the scene diff counts a texture change; OBJ export drops the UV (shape only) | One texture on any shape | Shared pixel + UV tests (box and sphere, scale and parent-scale change), tool test, OBJ has no `vt`; `render_view` live | 4.3 | threejs-textures | 60 | in progress |
 | 11.2 | Patterns `wood`, `planks`, `stone`, `brick` | Five patterns | Pixel tests; `render_view` per pattern | 11.1 | threejs-textures | 50 | todo |
-| 11.3 | GLB export embeds the textures as PNG; validator 0 errors; OBJ/STL unchanged | Textured GLB | Export tests; Blender import | 11.1, 9.1 | threejs-loaders | 40 | todo |
+| 11.3 | GLB export embeds the textures as PNG (GLTFExporter needs a canvas, so after 11.1 a textured GLB may already carry an unchecked image; this task makes it right); validator 0 errors | Textured GLB | e2e export of a textured scene + main validator 0 errors; Blender import | 11.1, 9.1 | threejs-loaders | 40 | todo |
 | 11.4 | Agent prompt: when and how to texture; live check on a textured asset | Agent uses textures | Prompt test; live chest | 11.2 | — | 30 | todo |
 
 ## 8. Key decisions
@@ -276,7 +276,8 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
 - ADR-011 — Theater-style process: no GitHub Actions CI, `npm run check` locally before a PR, one coherent
   PR per task (issue optional), one `byte-grill-review` loop until `VERDICT: SATISFIED`; changes ADR-008.
 - ADR-012 — Procedural textures in three.js only (five patterns, two colours, 64x64 px, nearest filter), box-projection
-  UV in world units, embedded PNG in GLB, OBJ/STL shape only; no Blender, generators or image textures.
+  UV in world units, patterns drawn by pure deterministic functions, embedded PNG in GLB, OBJ/STL shape only; no Blender,
+  generators or image textures.
 
 ## 9. Risks
 | Risk | Probability | Impact | Mitigation | Task |
