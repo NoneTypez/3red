@@ -13,8 +13,9 @@ function setup({ focused = false, minimized = true, shown = true } = {}) {
   const notification = { on: vi.fn((_event, listener) => clicks.push(listener)), show: vi.fn() }
   const create = vi.fn(() => notification)
   const activate = vi.fn()
-  const notify = createNotifier({ window: () => window, shown, create, activate })
-  return { window, notification, create, activate, notify, click: () => clicks[0]?.() }
+  const open = { window: window as NotifyWindow | undefined }
+  const notify = createNotifier({ window: () => open.window, shown, create, activate })
+  return { window, open, notification, create, activate, notify, click: () => clicks[0]?.() }
 }
 
 describe('createNotifier (12.2)', () => {
@@ -32,6 +33,15 @@ describe('createNotifier (12.2)', () => {
     expect(window.restore).toHaveBeenCalledOnce()
     expect(window.show).toHaveBeenCalledOnce()
     expect(window.focus).toHaveBeenCalledOnce()
+    expect(activate).toHaveBeenCalledOnce()
+  })
+
+  it('only activates the app when the window was closed before the click', () => {
+    const { notify, window, open, activate, click } = setup()
+    notify('Prompt ready', 'Confirm it to start the run.')
+    open.window = undefined
+    click()
+    expect(window.show).not.toHaveBeenCalled()
     expect(activate).toHaveBeenCalledOnce()
   })
 

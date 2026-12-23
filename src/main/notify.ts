@@ -38,9 +38,13 @@ export function createNotifier(deps: NotifyDeps): (title: string, body: string) 
     if (!deps.shown || !window || window.isFocused()) return
     last = deps.create({ title, body })
     last.on('click', () => {
-      if (window.isMinimized()) window.restore()
-      window.show()
-      window.focus()
+      // Read again: on macOS the window may be closed (and destroyed) before the click.
+      const current = deps.window()
+      if (current) {
+        if (current.isMinimized()) current.restore()
+        current.show()
+        current.focus()
+      }
       deps.activate()
     })
     last.show()
