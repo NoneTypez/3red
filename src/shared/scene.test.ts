@@ -14,7 +14,8 @@ import {
   SceneActionError,
   type SceneDocument,
   sceneDocumentSchema,
-  subtreeIds
+  subtreeIds,
+  texturePatterns
 } from './scene'
 
 function box(id: string, overrides: Partial<MeshObject> = {}): MeshObject {
@@ -184,6 +185,16 @@ describe('applySceneAction: texture (11.1)', () => {
     const plain = applySceneAction(recoloured, { type: 'material', id: 'a', texture: null })
     expect(plain.objects[0]).toEqual(box('a', { color: '#000000' }))
     expect(plain.objects[0]).not.toHaveProperty('texture')
+  })
+
+  it.each(texturePatterns)('takes the %s pattern (11.2)', (pattern) => {
+    const doc: SceneDocument = { objects: [box('a')] }
+    const next = applySceneAction(doc, {
+      type: 'material',
+      id: 'a',
+      texture: { ...texture, pattern }
+    })
+    expect(next.objects[0]).toMatchObject({ texture: { pattern } })
   })
 
   it('rejects an unknown pattern, a bad colour and a scale that is not positive', () => {
