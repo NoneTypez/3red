@@ -168,6 +168,7 @@ export function ChatView({
   // The reference image to send with the next request (8.1) and its preview URL; one at a time.
   const [attached, setAttached] = useState<{ image: PromptImage; url: string } | null>(null)
   const [dragging, setDragging] = useState(false)
+  const attachTurn = useRef(0)
   const logRef = useRef<HTMLDivElement>(null)
 
   // A request being formatted or confirmed counts as a run: Stop cancels it (6.2).
@@ -230,12 +231,16 @@ export function ChatView({
   }
   const attach = async (file: File | undefined) => {
     if (!file || closed) return
+    // Only the latest drop or paste counts: an earlier, slower read must not win.
+    const turn = ++attachTurn.current
     const image = await readAttachment(file)
+    if (turn !== attachTurn.current) return
     if (!image) return onRefuseImage()
     // A second image replaces the first.
+    const url = URL.createObjectURL(file)
     setAttached((previous) => {
-      if (previous) URL.revokeObjectURL(previous.url)
-      return { image, url: URL.createObjectURL(file) }
+      if (previous && previous.url !== url) URL.revokeObjectURL(previous.url)
+      return { image, url }
     })
   }
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')

@@ -121,7 +121,13 @@ describe('registerAgentIpc sender check', () => {
     await expect(
       call(IPC.openConversation, { id: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f' })
     ).rejects.toThrow(/sender/)
+    await expect(
+      call(IPC.loadImage, {
+        file: '0b6f4c3e-8f1a-4d2b-9c5e-1a2b3c4d5e6f.7d9e2f10-3b4c-4a5d-8e6f-7a8b9c0d1e2f.png'
+      })
+    ).rejects.toThrow(/sender/)
     expect(agent.sendPrompt).not.toHaveBeenCalled()
+    expect(agent.loadImage).not.toHaveBeenCalled()
     expect(agent.stop).not.toHaveBeenCalled()
     expect(agent.newConversation).not.toHaveBeenCalled()
     expect(agent.openConversation).not.toHaveBeenCalled()
