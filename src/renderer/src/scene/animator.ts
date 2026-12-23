@@ -61,6 +61,8 @@ interface Saved {
   rotation: Euler
   scale: Vector3
   color?: Color
+  /** Whether the mesh had a texture map (11.1) */
+  textured?: boolean
   roughness?: number
   metalness?: number
   opacity?: number
@@ -264,7 +266,8 @@ export function createAnimator(
       styles.set(node, {
         start: now,
         duration: duration(sceneMotion.move),
-        fromColor: from.color,
+        // A texture comes or goes at once (white tint under a map): gliding the tint would flash.
+        fromColor: from.textured === (material.map !== null) ? from.color : material.color.clone(),
         toColor: material.color.clone(),
         fromRoughness: from.roughness ?? material.roughness,
         toRoughness: material.roughness,
@@ -303,6 +306,7 @@ export function createAnimator(
     }
     if (isSceneMesh(node)) {
       saved.color = node.material.color.clone()
+      saved.textured = node.material.map !== null
       saved.roughness = node.material.roughness
       saved.metalness = node.material.metalness
       saved.opacity = node.material.opacity
