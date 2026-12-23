@@ -111,6 +111,10 @@ function ExportButton({
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  // The scene can lose its last shape while the menu is open (a run goes on): close it then.
+  useEffect(() => {
+    if (disabled) setOpen(false)
+  }, [disabled])
   useEffect(() => {
     if (!open) return
     box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
@@ -180,7 +184,7 @@ function ExportButton({
             className={`text-text-muted transition-transform duration-150 ease-[ease-out] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           />
         </button>
-        {open && !disabled && (
+        {open && (
           <div
             role="menu"
             aria-label={t('scene.export')}

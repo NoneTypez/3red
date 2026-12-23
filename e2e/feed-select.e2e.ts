@@ -124,3 +124,27 @@ test('removing the selected object clears the selection', async () => {
     removeUserData(userData)
   }
 })
+
+test('Esc in the export menu closes only the menu, the selection stays (9.1)', async () => {
+  const userData = freshUserData()
+  try {
+    const { app, page } = await launchApp(userData)
+    try {
+      await finishedRun(app, page, true)
+      const canvas = page.locator('[data-card="scene"] canvas')
+      await page.getByTitle('Select in scene').click()
+      await expect(canvas).toHaveAttribute('data-selected', 'box')
+
+      await page.getByRole('button', { name: 'Export' }).click()
+      await expect(page.getByRole('menuitem', { name: 'GLB' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      await expect(canvas).toHaveAttribute('data-selected', 'box')
+      await expect(page.getByTitle('Clear selection')).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})
