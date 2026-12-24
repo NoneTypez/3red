@@ -10,7 +10,7 @@ Planning. See [ROADMAP.md](ROADMAP.md) (added via the "Approve project roadmap" 
 ## Getting started
 - `npm install`, then `npm run dev` for the app with hot reload.
 - `npm run check`: lint, type check and unit tests; `npm run e2e`: Electron tests on a fresh build.
-- `npm run package`: `dist/mac-arm64/3red.app` (arm64, unsigned, default icon); copy it to `/Applications`.
+- `npm run package`: `dist/mac-arm64/3red.app` (arm64, ad-hoc signed, own icon from `resources/icon.png`); copy it to `/Applications`.
   It uses the Claude subscription login of the Mac's user, like the dev app.
 
 ## Development process
