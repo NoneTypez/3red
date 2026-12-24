@@ -129,6 +129,20 @@ export function createConversationControls(deps: {
       }
     },
     /**
+     * The action log with the steps still waiting for their call's result (10.1), so a window that
+     * loads mid-run shows them: their tool events came before the load and are gone with the page.
+     * Each keeps its call id (and the scene, if it came), so the window's later scene and snapshot
+     * events still find its row and the row gets its undo button (10.2).
+     */
+    log: (): readonly LogEntry[] => [
+      ...session.log(),
+      ...pending.map(({ entry, toolUseId }) => {
+        if (toolUseId === undefined) return entry
+        const scene = scenes.get(toolUseId)
+        return { ...entry, toolUseId, ...(scene ? { scene } : {}) }
+      })
+    ],
+    /**
      * Sets the scene back to the one after the logged step of this call and logs the rollback (10.2);
      * returns that scene. Refused during a run, the prompt card and a chat switch.
      */
