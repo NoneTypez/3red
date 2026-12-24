@@ -47,6 +47,39 @@ test('Export > GLB writes the scene as a GLB file, says where and shows its chec
   }
 })
 
+test('Export > GLB embeds a texture as PNG and passes the check (11.3)', async () => {
+  const userData = freshUserData()
+  const file = join(userData, 'chest.glb')
+  const chest = { ...box, texture: { pattern: 'planks', color2: '#5a3a1e', scale: 0.5 } }
+  try {
+    const { app, page } = await launchApp(userData, { THREERED_EXPORT_PATH: file })
+    try {
+      const button = page.getByRole('button', { name: 'Export' })
+      await expect(button).toBeDisabled()
+      await send(app, [{ type: 'scene', scene: { objects: [chest] } }])
+      await button.click()
+      await page.getByRole('menuitem', { name: 'GLB' }).click()
+      // 0 errors and 0 warnings from gltf-validator in main (7.2).
+      await expect(page.locator('[data-row="export"]')).toHaveText(/Exported chest\.glb · valid$/)
+
+      // GLB: 12-byte header, then the JSON chunk (length, type, data).
+      const bytes = readFileSync(file)
+      const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8'))
+      expect(gltf.images).toEqual([expect.objectContaining({ mimeType: 'image/png' })])
+      const pbr = gltf.materials[0].pbrMetallicRoughness
+      expect(pbr.baseColorTexture.index).toBe(0)
+      // repeat = 1 / scale (11.1) travels as KHR_texture_transform.
+      expect(pbr.baseColorTexture.extensions.KHR_texture_transform.scale).toEqual([2, 2])
+      // The texture holds both colours, so the material colour is white (glTF default when left out).
+      expect(pbr.baseColorFactor).toBeUndefined()
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})
+
 test('a failed save shows the error note', async () => {
   const userData = freshUserData()
   try {

@@ -12,7 +12,8 @@ import { disposeTree, syncScene } from './sync'
 /**
  * GLB bytes for the document: one node per object, nested as in the scene (groups are empty nodes,
  * task 4.4), with translation, rotation and scale (not a matrix). Flat-shaded meshes get faceted
- * normals (7.1). Uses FileReader, so it runs in the renderer, not in main.
+ * normals (7.1). Textures go in as PNG through a canvas, their repeat as KHR_texture_transform (11.3).
+ * Uses FileReader and a canvas, so it runs in the renderer, not in main.
  */
 export async function exportGlb(doc: SceneDocument): Promise<Uint8Array> {
   const root = new Group()
