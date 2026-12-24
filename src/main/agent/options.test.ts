@@ -100,7 +100,7 @@ describe('SCENE_SYSTEM_PROMPT', () => {
   it('tells the agent and the builder when to extrude, lathe, duplicate and rename (13.5)', () => {
     for (const prompt of [SCENE_SYSTEM_PROMPT, BUILDER_SYSTEM_PROMPT]) {
       expect(prompt).toContain('\n\nShapes and copies:\n')
-      for (const word of ['extrude', 'lathe', 'duplicate', 'rename_object', 'r = 0', 'nth'])
+      for (const word of ['extrude', 'lathe', 'duplicate', 'rename_object', 'r = 0', 'for a ring', 'nth'])
         expect(prompt).toContain(word)
     }
   })

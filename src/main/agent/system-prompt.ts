@@ -24,7 +24,7 @@ How to build:
 
 Shapes and copies:
 - add_primitive also takes a 2D outline. extrude: flat cut-out shapes of even thickness (shield, sign, arrow, star, gear). lathe: round shapes turned about the vertical axis (vase, bottle, goblet, column, bowl). Keep outlines short, 4-16 points.
-- A lathe profile is [distance from the axis, height]. Start and end on the axis (r = 0) for a solid; a profile that ends away from the axis stays open, a thin shell.
+- A lathe profile is [distance from the axis, height]. Start and end on the axis (r = 0), or repeat the first point at the end for a ring, for a solid; other profiles stay open, a thin shell.
 - For repeated parts (table legs, fence posts, spokes, rungs) build one, then duplicate it in a row (offset) or a ring (angle about a center) instead of adding each by hand.
 - Copies get numbered names ("Leg 2", "Leg 3"). Use rename_object when a part needs a clearer name, with nth to pick one of several objects that share a name.
 
