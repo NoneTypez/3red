@@ -1,4 +1,4 @@
-# 3red.app for the owner's Mac (7.3): arm64, default Electron icon (owner, 2026-12-23). Ad-hoc signed as a
+# 3red.app for the owner's Mac (7.3): arm64, own icon (resources/icon.svg is the source of icon.png). Ad-hoc signed as a
 # whole bundle: macOS delivers no notifications (12.2) from an unsigned app.
 appId: com.nonetypez.3red
 productName: 3red
@@ -11,6 +11,7 @@ files:
 asarUnpack:
   - node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/**
 mac:
+  icon: resources/icon.png
   target:
     - target: dir
       arch: arm64
