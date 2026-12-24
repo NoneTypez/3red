@@ -26,8 +26,9 @@ function tolerance(points: readonly Point2[]): number {
   const ys = points.map((p) => p[1])
   const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
   const far = Math.max(...points.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))))
-  const m = Math.max(size, far)
-  return 1e-6 * m * m
+  // float32 moves a point by about 6e-8 of its distance from the origin: a cross product by that
+  // times the profile size. Scaling by size x far keeps small detail far out acceptable.
+  return 1e-6 * size * Math.max(size, far)
 }
 
 const dot = (o: Point2, a: Point2, b: Point2) =>

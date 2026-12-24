@@ -109,9 +109,11 @@ describe('extrudeProblem (13.3)', () => {
     ).toMatch(/cross or touch/)
   })
 
-  it('works the same at any size', () => {
+  it('works the same at any size, and for small detail far from the origin', () => {
     const tiny = square.map(([x, y]) => [x * 1e-4, y * 1e-4] as const)
     expect(extrudeProblem(tiny)).toBeNull()
+    const far = square.map(([x, y]) => [100 + x * 0.1, 100 + y * 0.1] as const)
+    expect(extrudeProblem(far)).toBeNull()
   })
 })
 
