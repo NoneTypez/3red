@@ -72,6 +72,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.now` | Mark on the current feed row | running, warning | 281 |
 | `feed.tools.add.box` | Action in a feed row (`add_primitive`, box); current step of a subagent | all but idle | 276-284, 291 |
 | `feed.tools.add.sphere`, `.cylinder`, `.cone`, `.torus`, `.plane` | Action in a feed row (`add_primitive` with that shape; approved in 4.1) | all but idle | — |
+| `feed.tools.add.extrude` | Action in a feed row (`add_primitive` with an extruded outline; 13.3) | all but idle | — |
 | `feed.tools.setMaterial` | Action in a feed row | all but idle | 277, 285 |
 | `feed.tools.transform` | Action in a feed row (`transform_object` since 4.2) | all but idle | 279 |
 | `feed.tools.remove` | Action in a feed row (`remove_object`; approved in 4.2, no mockup icon) | all but idle | — |

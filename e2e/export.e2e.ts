@@ -169,3 +169,85 @@ test('Export > STL writes a binary STL and a click outside closes the menu (9.1)
     removeUserData(userData)
   }
 })
+
+test('an extruded shape, plain, textured and as a boolean tool, exports as GLB, OBJ and STL (13.3)', async () => {
+  const userData = freshUserData()
+  const file = join(userData, 'arrow.glb')
+  // An arrow outline, clockwise on purpose: three turns it.
+  const arrow = [
+    [0, 1],
+    [1, 0],
+    [0.5, 0],
+    [0.5, -1],
+    [-0.5, -1],
+    [-0.5, 0],
+    [-1, 0]
+  ]
+  const objects = [
+    {
+      ...box,
+      id: 'arrow',
+      name: 'Arrow',
+      geometry: { kind: 'extrude', points: arrow, depth: 0.2 },
+      position: [0, 1, 0],
+      texture: { pattern: 'wood', color2: '#5a3a1e', scale: 0.5 }
+    },
+    {
+      ...box,
+      id: 'plate',
+      name: 'Plate',
+      position: [3, 0.5, 0],
+      geometry: {
+        kind: 'boolean',
+        base: { kind: 'box', width: 2, height: 1, depth: 2 },
+        steps: [
+          {
+            operation: 'subtract',
+            geometry: { kind: 'extrude', points: arrow, depth: 0.5 },
+            position: [0, 0.5, 0],
+            rotation: [Math.PI / 2, 0, 0],
+            scale: [0.5, 0.5, 1]
+          }
+        ]
+      }
+    }
+  ]
+  try {
+    const { app, page } = await launchApp(userData, { THREERED_EXPORT_PATH: file })
+    try {
+      const button = page.getByRole('button', { name: 'Export' })
+      await expect(button).toBeDisabled()
+      await send(app, [{ type: 'scene', scene: { objects } }])
+      await expect(button).toBeEnabled()
+      const exportAs = async (format: string) => {
+        await button.click()
+        await page.getByRole('menuitem', { name: format }).click()
+        await expect(page.getByRole('status').filter({ hasText: 'Saved arrow.glb' })).toBeVisible()
+        // The note goes after 3 s; the next export shows it again.
+        await expect(page.getByText('Saved arrow.glb')).toHaveCount(0, { timeout: 5000 })
+      }
+
+      await exportAs('GLB')
+      // 0 errors and 0 warnings from gltf-validator in main (7.2).
+      await expect(page.locator('[data-row="export"]')).toHaveText(/Exported arrow\.glb · valid$/)
+      expect(readFileSync(file).subarray(0, 4).toString('latin1')).toBe('glTF')
+
+      // The test path keeps its name; the bytes are the chosen format.
+      await exportAs('OBJ')
+      const obj = readFileSync(file, 'utf8')
+      expect(obj).toContain('o Arrow\n')
+      expect(obj).toContain('o Plate\n')
+
+      await exportAs('STL')
+      const stl = readFileSync(file)
+      const triangles = stl.readUInt32LE(80)
+      // The arrow alone: 7 points -> 2 caps of 5 triangles + 7 sides of 2.
+      expect(triangles).toBeGreaterThan(24)
+      expect(stl.length).toBe(84 + triangles * 50)
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})

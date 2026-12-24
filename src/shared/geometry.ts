@@ -7,9 +7,12 @@ import {
   type BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
+  ExtrudeGeometry,
   PlaneGeometry,
+  Shape,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
   Vector3
 } from 'three'
 import { ADDITION, Brush, Evaluator, INTERSECTION, SUBTRACTION } from 'three-bvh-csg'
@@ -57,6 +60,13 @@ function buildPrimitive(geometry: PrimitiveGeometry): BufferGeometry {
     case 'plane':
       // Lies flat on the ground plane, facing up: the object's own rotation stays the agent's.
       return new PlaneGeometry(geometry.width, geometry.depth).rotateX(-Math.PI / 2)
+    case 'extrude': {
+      // three turns a clockwise outline around itself; no bevel, flat caps, one draw range.
+      const shape = new Shape(geometry.points.map(([x, y]) => new Vector2(x, y)))
+      const made = new ExtrudeGeometry(shape, { depth: geometry.depth, bevelEnabled: false })
+      made.clearGroups()
+      return made.center()
+    }
   }
 }
 

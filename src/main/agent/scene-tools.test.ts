@@ -76,7 +76,28 @@ describe('add_primitive', () => {
       { kind: 'torus', radius: 1, tube: 0.25, segments: 12 },
       1.25
     ],
-    [{ kind: 'plane', width: 4, depth: 2 }, { kind: 'plane', width: 4, depth: 2 }, 0.01]
+    [{ kind: 'plane', width: 4, depth: 2 }, { kind: 'plane', width: 4, depth: 2 }, 0.01],
+    [
+      {
+        kind: 'extrude',
+        points: [
+          [0, 0],
+          [2, 0],
+          [1, 3]
+        ],
+        depth: 0.2
+      },
+      {
+        kind: 'extrude',
+        points: [
+          [0, 0],
+          [2, 0],
+          [1, 3]
+        ],
+        depth: 0.2
+      },
+      1.5
+    ]
   ] as const)('adds a %o resting on the grid', async (input, stored, y) => {
     const { tools } = setup()
     const result = await tools.addPrimitive.handler(
@@ -88,6 +109,36 @@ describe('add_primitive', () => {
     const [object] = tools.scene().objects
     expect(object && 'geometry' in object ? object.geometry : undefined).toEqual(stored)
     expect(object?.position).toEqual([0, y, 0])
+  })
+
+  it('refuses an outline that crosses itself and says why (13.3)', async () => {
+    const { tools, events } = setup()
+    const result = await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Bow',
+        geometry: {
+          kind: 'extrude',
+          points: [
+            [0, 0],
+            [1, 1],
+            [1, 0],
+            [0, 1]
+          ],
+          depth: 1
+        }
+      },
+      undefined
+    )
+    expect(result.isError).toBe(true)
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: 'Edges 1-2 and 3-4 cross or touch; the outline must not cross itself. Nothing added.'
+      }
+    ])
+    expect(tools.scene().objects).toEqual([])
+    expect(events).toEqual([])
   })
 
   it('uses the given position and rotation', async () => {
@@ -154,7 +205,7 @@ describe('add_primitive', () => {
     }
     expect(json.required).toEqual(['name', 'geometry', 'color'])
     const branches = json.properties.geometry.oneOf ?? json.properties.geometry.anyOf
-    expect(branches).toHaveLength(6)
+    expect(branches).toHaveLength(7)
   })
 
   it('validates the input against the shape of each kind', () => {
