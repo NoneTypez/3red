@@ -13,7 +13,7 @@ middle, live 3D view and status on the right.
 **Features**
 - claude.ai-style window: sidebar with saved conversations, chat in the middle, right panel with the 3D view,
   the action feed and statuses; UI in Russian and English with a switcher.
-- Every request is first formatted by the `byte-prompt` skill; the owner sees the formatted prompt, can
+- When the `byte-prompt` skill is installed, every request is first formatted by it (ADR-013); the owner sees the formatted prompt, can
   answer its questions, edit it, and confirms it before the agent starts.
 - The agent changes the three.js scene only through scene tools (add / remove / transform objects, materials,
   groups, boolean operations, a view snapshot).
@@ -292,6 +292,8 @@ One line each; the full ADRs live in the local vault (`vault/ADR/`).
 - ADR-012 — Procedural textures in three.js only (five patterns, two colours, 64x64 px, nearest filter), box-projection
   UV in world units, patterns drawn by pure deterministic functions, embedded PNG in GLB, OBJ/STL shape only; no Blender,
   generators or image textures.
+- ADR-013 — `byte-prompt` is optional: without the skill (not bundled, not public) a request goes to the agent as
+  typed, with no prompt card; with it, ADR-007 holds.
 
 ## 9. Risks
 | Risk | Probability | Impact | Mitigation | Task |

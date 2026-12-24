@@ -5,7 +5,14 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { texturePatterns } from '../../shared/scene'
 import { SCENE_TOOL_NAMES } from '../agent/permissions'
-import { ensurePlugin, formatPrompt, PROMPT_SKILL, type PromptQuery, promptOptions } from './format'
+import {
+  ensurePlugin,
+  formatPrompt,
+  hasPromptSkill,
+  PROMPT_SKILL,
+  type PromptQuery,
+  promptOptions
+} from './format'
 import { promptSystemPrompt } from './system-prompt'
 
 const context = {
@@ -117,6 +124,15 @@ describe('promptSystemPrompt', () => {
     const text = promptSystemPrompt('T')
     for (const pattern of texturePatterns) expect(text).toContain(pattern)
     expect(text).toContain('do not rule them out')
+  })
+})
+
+describe('hasPromptSkill', () => {
+  it('needs both SKILL.md and the prompt template', async () => {
+    expect(hasPromptSkill(skillDir)).toBe(true)
+    await rm(join(skillDir, 'references', 'prompt-template.md'))
+    expect(hasPromptSkill(skillDir)).toBe(false)
+    expect(hasPromptSkill(join(root, 'missing'))).toBe(false)
   })
 })
 
