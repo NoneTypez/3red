@@ -21,7 +21,7 @@ colors:
   red-card: "#352c2d"
 typography:
   empty-title: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "17px", fontWeight: 600 }
-  brand: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "16px", fontWeight: 600 }
+  brand: { fontFamily: "\"Avenir Next\", -apple-system, BlinkMacSystemFont, system-ui, sans-serif", fontSize: "18px", fontWeight: 900, letterSpacing: "-0.04em" }
   title: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "15px", fontWeight: 600 }
   body: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "14px", fontWeight: 400, lineHeight: 1.45 }
   body-small: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "13px", fontWeight: 400 }
@@ -77,8 +77,8 @@ Source of truth is `design/mockup-b.html` (mockup B, chosen by the owner on 2026
 
 **Key Characteristics:**
 - Dark tonal layering, no shadows.
-- One indigo accent for what is live or current; amber and red only for status.
-- Rounded cards (12px), pill status, system SF faces, tabular figures for times and percentages.
+- One indigo accent for what is live or current (and the brand "3"); amber and red only for status.
+- Rounded cards (12px), pill status, system SF faces (Avenir Next for the brand), tabular figures for times and percentages.
 - A fixed desktop window, not a responsive page.
 
 ## Colors
@@ -99,23 +99,23 @@ A muted graphite palette with one cool accent and two warm status hues.
 - **Text** (#ececec) and **Text Muted** (#9a9aa0): primary content and everything secondary.
 
 ### Named Rules
-**The Live Indigo Rule.** Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its "now" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome.
+**The Live Indigo Rule.** Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its "now" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome; the one exception is the "3" of the sidebar brand (owner, 2026-12-24).
 
 **The Status Colour Rule.** Amber means waiting or near limit; red means error, limit reached or stop. Tints are the hue at low alpha (pill .16, feed row .10, Stop fill .12) with a .45 to .55 alpha border; coloured text on dark always uses the text variant (#a3adfa, #e6bd6e, #f09c97), never the base hue.
 
 ## Typography
-**Font:** the system SF stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`) for everything, antialiased. A native face, as in claude.ai, Linear and Raycast; no display face, no mono.
+**Font:** the system SF stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif`) for everything but the sidebar brand (Avenir Next, a macOS system face), antialiased. A native face, as in claude.ai, Linear and Raycast; no other display face, no mono.
 
 ### Hierarchy
 - **Empty title** (600, 17px): the empty-chat headline only.
-- **Brand** (600, 16px): the app name in the sidebar.
+- **Brand** (Avenir Next Heavy 900, 18px, -0.04em): the app name in the sidebar, its "3" in Indigo (owner, 2026-12-24).
 - **Title** (600, 15px): the conversation title in the chat header.
 - **Body** (400, 14px, line-height 1.45): chat messages, buttons, sidebar items.
 - **Body small** (400, 13px): status card, feed, tabs, plan steps, system lines.
 - **Label** (500, 12px): pills, hints, captions, counts.
 - **Micro** (500, 11px): object tags in the 3D view, tab badges, the feed "now" mark.
 
-Weights stop at 400, 500 and 600. Times, durations, counts and percentages use tabular figures (`font-variant-numeric: tabular-nums`).
+Weights stop at 400, 500 and 600; the brand alone is 900. Times, durations, counts and percentages use tabular figures (`font-variant-numeric: tabular-nums`).
 
 ## Layout
 A fixed macOS window: 1512x868 CSS px visible, no mobile or tablet breakpoints. Three columns: sidebar 232px, chat 520px, right panel 760px, divided by 1px hairlines.
@@ -165,7 +165,7 @@ Soft, consistent rounding scaled to the element: cards and the agent-question ca
 - **Do** keep Stop reachable from the composer while running or waiting.
 
 ### Don't:
-- **Don't** use indigo outside the live roles named in The Live Indigo Rule.
+- **Don't** use indigo outside the live roles named in The Live Indigo Rule (and the brand "3").
 - **Don't** use amber or red for anything but status and Stop.
 - **Don't** add shadows, glows or gradients to the interface chrome.
 - **Don't** add breakpoints or a mobile layout.

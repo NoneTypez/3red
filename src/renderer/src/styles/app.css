@@ -23,11 +23,13 @@
   --color-red-card: #352c2d;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-brand: "Avenir Next", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
   --text-empty-title: 17px;
   --text-empty-title--font-weight: 600;
-  --text-brand: 16px;
-  --text-brand--font-weight: 600;
+  --text-brand: 18px;
+  --text-brand--font-weight: 900;
+  --text-brand--letter-spacing: -0.04em;
   --text-title: 15px;
   --text-title--font-weight: 600;
   --text-body: 14px;

@@ -220,15 +220,15 @@
     "overview": "The usual, done well: a dark AI chat app whose right half is a big live 3D view, read like claude.ai and finished like Linear and Raycast. It is the category standard chosen on purpose, with no invented metaphor and no quirks. The scene is the hero; everything around it is quiet, tonal and grey, so colour always means state.",
     "keyCharacteristics": [
       "Dark tonal layering, no shadows.",
-      "One indigo accent for what is live or current; amber and red only for status.",
-      "Rounded cards (12px), pill status, system SF faces, tabular figures for times and percentages.",
+      "One indigo accent for what is live or current (and the brand \"3\"); amber and red only for status.",
+      "Rounded cards (12px), pill status, system SF faces (Avenir Next for the brand), tabular figures for times and percentages.",
       "A fixed desktop window, not a responsive page."
     ],
     "rules": [
       {
         "name": "The Live Indigo Rule",
         "section": "colors",
-        "body": "Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its \"now\" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome."
+        "body": "Indigo marks only what is live or chosen now: the running state (pill, typing dot, limit track fill below warning), the current feed row and its \"now\" mark, the selected object's outline and the glow on shapes the current step changed in the 3D view, the active tab underline, the focus ring, and Send. Never use it for decoration, headings or idle chrome; the one exception is the \"3\" of the sidebar brand (owner, 2026-12-24)."
       },
       {
         "name": "The Status Colour Rule",
@@ -249,7 +249,7 @@
       "Do keep Stop reachable from the composer while running or waiting."
     ],
     "donts": [
-      "Don't use indigo outside the live roles named in The Live Indigo Rule.",
+      "Don't use indigo outside the live roles named in The Live Indigo Rule (and the brand \"3\").",
       "Don't use amber or red for anything but status and Stop.",
       "Don't add shadows, glows or gradients to the interface chrome.",
       "Don't add breakpoints or a mobile layout.",

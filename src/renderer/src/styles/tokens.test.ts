@@ -85,7 +85,7 @@ describe('Tailwind theme', () => {
     expect(declared['--container-*']).toBe('initial')
   })
 
-  it('has every DESIGN.md type size with its weight and line height, and the system font', () => {
+  it('has every DESIGN.md type size with its weight, line height and letter spacing, and the system and brand fonts', () => {
     const typography = section('typography')
     expect(Object.keys(typography)).toHaveLength(8)
     const expected: string[] = []
@@ -98,10 +98,15 @@ describe('Tailwind theme', () => {
       expect(weight, `${name} weight`).toBeDefined()
       expected.push(`--text-${name}--font-weight`)
       expect(declared[`--text-${name}--font-weight`], name).toBe(weight)
-      const lineHeight = field(entry, 'lineHeight')
-      if (lineHeight === undefined) continue
-      expected.push(`--text-${name}--line-height`)
-      expect(declared[`--text-${name}--line-height`], name).toBe(lineHeight)
+      for (const [key, css] of [
+        ['lineHeight', 'line-height'],
+        ['letterSpacing', 'letter-spacing']
+      ]) {
+        const value = field(entry, key)
+        if (value === undefined) continue
+        expected.push(`--text-${name}--${css}`)
+        expect(declared[`--text-${name}--${css}`], `${name} ${css}`).toBe(value)
+      }
     }
     // Seven sizes in DESIGN.md (figures has only a font feature); a format change must not empty this.
     expect(expected.filter((key) => !key.includes('--', 2))).toHaveLength(7)
@@ -109,6 +114,9 @@ describe('Tailwind theme', () => {
     const family = typography.body?.match(/fontFamily: "((?:[^"\\]|\\.)+)"/)?.[1]
     expect(family).toBeDefined()
     expect(declared['--font-sans']).toBe(family?.replace(/\\"/g, '"'))
+    const brand = typography.brand?.match(/fontFamily: "((?:[^"\\]|\\.)+)"/)?.[1]
+    expect(brand).toBeDefined()
+    expect(declared['--font-brand']).toBe(brand?.replace(/\\"/g, '"'))
   })
 })
 

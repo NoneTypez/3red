@@ -44,7 +44,9 @@ function App({ store, i18n }: { store: AgentStore; i18n: I18n }) {
       sidebar={
         <>
           {/* The app name is data, not a dictionary text (design/ui-texts.md). */}
-          <div className="px-sm py-xs text-brand">3red</div>
+          <div className="px-sm py-xs font-brand text-brand">
+            <span className="text-indigo">3</span>red
+          </div>
           <ConversationList
             t={t}
             conversations={conversations}
