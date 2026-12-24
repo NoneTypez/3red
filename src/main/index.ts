@@ -24,7 +24,7 @@ import { broadcastAgentEvent, registerAgentIpc, sendViewRequest, syncAgentState 
 import { createLimitStore } from './limit'
 import { guardNavigation } from './navigation'
 import { createNotifier } from './notify'
-import { formatPrompt } from './prompt/format'
+import { formatPrompt, hasPromptSkill } from './prompt/format'
 import { createPromptGate } from './prompt/gate'
 import { createViewRequests } from './view-requests'
 import { mainWindowOptions } from './window-options'
@@ -167,7 +167,9 @@ app.whenReady().then(async () => {
   const controls = createConversationControls({
     session,
     isRunning: () => busy(runner.status()),
-    run: prompts.submit,
+    // Without the byte-prompt skill (not bundled) a request runs as typed, with no prompt card (ADR-013).
+    run: (raw, image) =>
+      hasPromptSkill() ? prompts.submit(raw, image) : void runner.run(raw, image),
     now: Date.now
   })
   registerAgentIpc(

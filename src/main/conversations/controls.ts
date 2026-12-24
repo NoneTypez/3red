@@ -17,7 +17,7 @@ export function recordAgentEvent(session: ConversationSession, event: AgentEvent
 export function createConversationControls(deps: {
   session: ConversationSession
   isRunning: () => boolean
-  /** Starts a request: byte-prompt formats it, and the agent runs after the prompt card (6.2). */
+  /** Starts a request: byte-prompt formats it and the agent runs after the prompt card (6.2), or the agent runs it as typed without the skill (ADR-013). */
   run: (prompt: string, image?: PromptImage) => void
   /** Milliseconds, for run times in the action log. */
   now: () => number

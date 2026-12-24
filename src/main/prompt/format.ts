@@ -2,6 +2,7 @@
 // whose only tool is Skill. The skill reaches the run as a local plugin, never through the owner's
 // user settings, which would also load their hooks (spike 1.2).
 
+import { existsSync } from 'node:fs'
 import { access, mkdir, readFile, symlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +15,16 @@ import { promptSystemPrompt } from './system-prompt'
 const PLUGIN = 'prompt-plugin'
 /** A plugin's skill is named `<plugin folder>:<skill>`. */
 export const PROMPT_SKILL = `${PLUGIN}:byte-prompt`
+/** Where the owner keeps the byte-prompt skill; it is not bundled with the app. */
+export const PROMPT_SKILL_DIR = join(homedir(), '.claude', 'skills', 'byte-prompt')
+
+/** Both files the formatting reads; without them a request skips the prompt card (ADR-013). */
+export function hasPromptSkill(skillDir = PROMPT_SKILL_DIR): boolean {
+  return (
+    existsSync(join(skillDir, 'SKILL.md')) &&
+    existsSync(join(skillDir, 'references', 'prompt-template.md'))
+  )
+}
 
 export type FormatResult = Formatted | { kind: 'error'; message: string }
 export type PromptQuery = (args: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>
@@ -86,7 +97,7 @@ export async function formatPrompt(
 ): Promise<FormatResult> {
   const {
     root,
-    skillDir = join(homedir(), '.claude', 'skills', 'byte-prompt'),
+    skillDir = PROMPT_SKILL_DIR,
     query: run = query,
     env = agentEnv(process.env),
     signal,

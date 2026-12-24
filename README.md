@@ -24,7 +24,8 @@ spent or where it got stuck. 3red shows all of it:
 ## Features
 
 - **Prompt check before a run.** Your request is first turned into a clear, structured prompt. You confirm it,
-  edit it or cancel it before the agent starts.
+  edit it or cancel it before the agent starts. This step needs the optional byte-prompt skill (see
+  Requirements).
 - **Scene tools.** The agent works only through scene tools: primitives (box, sphere, cylinder, cone, torus,
   plane), move / rotate / scale, materials, groups and parenting, boolean operations (union, subtract,
   intersect), and procedural textures (wood, planks, stone, brick, noise).
@@ -49,9 +50,9 @@ start its builder subagent. Files are written by the app itself, never by the ag
 - [Node.js](https://nodejs.org/) 26, to build from source.
 - A Claude subscription, logged in through [Claude Code](https://code.claude.com/) on the same Mac. 3red uses
   that login; it does not ask for an API key. Runs count against your subscription limit.
-- The **byte-prompt** Claude Code skill in `~/.claude/skills/byte-prompt` (with `SKILL.md` and
-  `references/prompt-template.md`). It is not bundled with 3red and **not public yet**, so for now 3red cannot
-  run requests on anyone else's Mac: without the skill the prompt check fails and no run starts.
+- Optional: the **byte-prompt** Claude Code skill in `~/.claude/skills/byte-prompt` (with `SKILL.md` and
+  `references/prompt-template.md`) turns on the prompt check. It is not bundled with 3red and not public yet.
+  Without it, the agent runs your request exactly as you typed it.
 
 ## Install
 
@@ -70,7 +71,7 @@ so do not pass the built `.app` to other people as is.
 ## Use
 
 1. Click **New chat** and describe an asset, for example `make a low-poly wooden chest`.
-2. Read the formatted prompt, then confirm it or edit it.
+2. With the byte-prompt skill installed, read the formatted prompt, then confirm it or edit it.
 3. Watch the scene and the feed. Answer the agent if it asks you something. Press **Stop** to end a run.
 4. To undo, hover a feed step that changed the scene and click its undo button (not available during a run).
 5. Click **Export** in the 3D card and pick GLB, OBJ or STL.
