@@ -1,17 +1,95 @@
 # 3red
 
-A personal macOS desktop app where an AI agent builds low-poly game assets in a live three.js scene, with
-every action, agent status and limit usage visible and under control. The window follows the claude.ai
-layout: sidebar, conversation, live 3D view.
+**Watch an AI agent build low-poly 3D game assets, step by step, in a live scene.**
 
-## Status
-Planning. See [ROADMAP.md](ROADMAP.md) (added via the "Approve project roadmap" PR).
+3red is a macOS desktop app. You describe a game asset in plain words ("a low-poly wooden chest"), and a
+Claude agent builds it in front of you in a three.js scene. Every step shows up as a change in the 3D view and
+as a line in the action feed. You can stop the agent, answer its questions, undo a step, and export the result
+to GLB, OBJ or STL for your game engine.
 
-## Getting started
-- `npm install`, then `npm run dev` for the app with hot reload.
-- `npm run check`: lint, type check and unit tests; `npm run e2e`: Electron tests on a fresh build.
-- `npm run package`: `dist/mac-arm64/3red.app` (arm64, ad-hoc signed, own icon from `resources/icon.png`); copy it to `/Applications`.
-  It uses the Claude subscription login of the Mac's user, like the dev app.
+![3red: a conversation on the left, the 3D scene with a finished wooden chest and the action feed on the right](docs/images/screenshot.png)
 
-## Development process
-Issue → branch → pull request with tests. Commits follow Conventional Commits.
+## Why
+
+Most AI 3D tools are a black box: you wait, and a model appears. You cannot see what the AI did, how much it
+spent or where it got stuck. 3red shows all of it:
+
+- **Every action is visible.** Each tool call changes the scene with a short animation and adds a row to the
+  feed. Click a row to highlight its object.
+- **You stay in control.** Stop a run at any moment, answer the agent's questions in the chat, or undo the scene
+  back to any earlier step.
+- **You see the cost.** The status card shows the run time, an estimated cost and your Claude subscription
+  limit, with a warning before you hit it.
+
+## Features
+
+- **Prompt check before a run.** Your request is first turned into a clear, structured prompt. You confirm it,
+  edit it or cancel it before the agent starts.
+- **Scene tools.** The agent works only through scene tools: primitives (box, sphere, cylinder, cone, torus,
+  plane), move / rotate / scale, materials, groups and parenting, boolean operations (union, subtract,
+  intersect), and procedural textures (wood, planks, stone, brick, noise).
+- **The agent checks its own work.** It renders the scene from different angles and looks at the images before it
+  reports back.
+- **Reference images.** Drop or paste a picture into the chat; the agent builds from it and reports whether its
+  model matches.
+- **Subagents.** The agent can hand part of the work to a builder subagent; you see its status in a separate tab.
+- **Export.** GLB (checked with the Khronos glTF validator after saving, textures embedded), OBJ and STL.
+- **Conversations.** Every chat keeps its scene and its action log, and survives a restart.
+- **Notifications.** If the agent waits for you while the window is in the background, macOS tells you.
+- **English and Russian** interface.
+
+## Safety
+
+The agent never gets shell, file or network access. It can only call the scene tools, ask you a question and
+start its builder subagent. Files are written by the app itself, never by the agent.
+
+## Requirements
+
+- A Mac with Apple Silicon (the app is built for arm64).
+- [Node.js](https://nodejs.org/) 26, to build from source.
+- A Claude subscription, logged in through [Claude Code](https://code.claude.com/) on the same Mac. 3red uses
+  that login; it does not ask for an API key. Runs count against your subscription limit.
+- The **byte-prompt** Claude Code skill in `~/.claude/skills/byte-prompt` (with `SKILL.md` and
+  `references/prompt-template.md`). It is not bundled with 3red. Without it, the prompt check fails and no run
+  starts.
+
+## Install
+
+There are no prebuilt downloads yet. Build the app from source:
+
+```sh
+git clone https://github.com/NoneTypez/3red.git
+cd 3red
+npm install
+npm run package
+```
+
+Then copy `dist/mac-arm64/3red.app` to `/Applications`. The app is signed ad-hoc and not notarised by Apple,
+so do not pass the built `.app` to other people as is.
+
+## Use
+
+1. Click **New chat** and describe an asset, for example `make a low-poly wooden chest`.
+2. Read the formatted prompt, then confirm it or edit it.
+3. Watch the scene and the feed. Answer the agent if it asks you something. Press **Stop** to end a run.
+4. Hover a feed step to undo the scene back to it.
+5. Click **Export** in the 3D card and pick GLB, OBJ or STL.
+
+Your conversations live in `~/Library/Application Support/3red`.
+
+## Development
+
+```sh
+npm run dev        # the app with hot reload
+npm run check      # lint, type check and unit tests
+npm run e2e        # Electron end-to-end tests on a fresh build
+npm run package    # dist/mac-arm64/3red.app
+```
+
+Built with Electron, React, Tailwind CSS, three.js, three-bvh-csg and the Claude Agent SDK. The plan and its
+history are in [ROADMAP.md](ROADMAP.md); the visual design is in [DESIGN.md](DESIGN.md).
+
+## Licence
+
+3red is released under the [MIT licence](LICENSE). It depends on the Claude Agent SDK, which is proprietary
+Anthropic software under its own terms; see [docs/licences.md](docs/licences.md) for every package in the app.
