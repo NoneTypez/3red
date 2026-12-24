@@ -251,3 +251,87 @@ test('an extruded shape, plain, textured and as a boolean tool, exports as GLB, 
     removeUserData(userData)
   }
 })
+
+test('turned shapes, closed, open and as a boolean tool, export as valid GLB and STL (13.4)', async () => {
+  const userData = freshUserData()
+  const file = join(userData, 'vase.glb')
+  const vase = [
+    [0, 0],
+    [0.6, 0.1],
+    [0.4, 0.8],
+    [0.5, 1.2],
+    [0, 1.2]
+  ]
+  const objects = [
+    {
+      ...box,
+      id: 'vase',
+      name: 'Vase',
+      geometry: { kind: 'lathe', points: vase, segments: 12 },
+      position: [0, 0.6, 0],
+      texture: { pattern: 'stone', color2: '#6b6b6b', scale: 0.3 }
+    },
+    {
+      ...box,
+      id: 'shade',
+      name: 'Shade',
+      // Open at both ends: a shell drawn from both sides.
+      geometry: {
+        kind: 'lathe',
+        points: [
+          [0.8, 0],
+          [0.4, 0.6]
+        ],
+        segments: 8
+      },
+      position: [2, 0.3, 0]
+    },
+    {
+      ...box,
+      id: 'cup',
+      name: 'Cup',
+      position: [-2, 0.5, 0],
+      geometry: {
+        kind: 'boolean',
+        base: { kind: 'box', width: 1, height: 1, depth: 1 },
+        steps: [
+          {
+            operation: 'subtract',
+            geometry: { kind: 'lathe', points: vase, segments: 12 },
+            position: [0, 0.4, 0],
+            rotation: [0, 0, 0],
+            scale: [0.5, 0.5, 0.5]
+          }
+        ]
+      }
+    }
+  ]
+  try {
+    const { app, page } = await launchApp(userData, { THREERED_EXPORT_PATH: file })
+    try {
+      const button = page.getByRole('button', { name: 'Export' })
+      await expect(button).toBeDisabled()
+      await send(app, [{ type: 'scene', scene: { objects } }])
+      await expect(button).toBeEnabled()
+
+      await button.click()
+      await page.getByRole('menuitem', { name: 'GLB' }).click()
+      // 0 errors and 0 warnings: no zero-area triangles where the profile meets the axis.
+      await expect(page.locator('[data-row="export"]')).toHaveText(/Exported vase\.glb · valid$/)
+      await expect(page.getByText('Saved vase.glb')).toHaveCount(0, { timeout: 5000 })
+
+      await button.click()
+      await page.getByRole('menuitem', { name: 'STL' }).click()
+      await expect(page.getByRole('status').filter({ hasText: 'Saved vase.glb' })).toBeVisible()
+      const stl = readFileSync(file)
+      const triangles = stl.readUInt32LE(80)
+      // The vase alone: 4 profile segments x 12 x 2, less 12 at each end on the axis.
+      expect(triangles).toBeGreaterThan(72)
+      expect(stl.length).toBe(84 + triangles * 50)
+    } finally {
+      await app.close()
+    }
+  } finally {
+    removeUserData(userData)
+  }
+})

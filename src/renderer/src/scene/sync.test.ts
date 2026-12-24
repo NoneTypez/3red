@@ -165,6 +165,32 @@ describe('syncScene', () => {
     expect(mesh.geometry.type).toBe('BoxGeometry')
   })
 
+  it('shows an open lathe from both sides and a closed one from the front (13.4)', () => {
+    const root = new Group()
+    const lathe = (points: [number, number][]) =>
+      box('a', { geometry: { kind: 'lathe', points, segments: 8 } })
+    syncScene(root, {
+      objects: [
+        lathe([
+          [0.5, 0],
+          [1, 1]
+        ])
+      ]
+    })
+    const mesh = meshes(root)[0] as unknown as Mesh<BoxGeometry, MeshStandardMaterial>
+    expect(mesh.material.side).toBe(DoubleSide)
+    syncScene(root, {
+      objects: [
+        lathe([
+          [0, 0],
+          [1, 1],
+          [0, 2]
+        ])
+      ]
+    })
+    expect(mesh.material.side).toBe(FrontSide)
+  })
+
   it('replaces the geometry when the shape changes, and only then', () => {
     const root = new Group()
     syncScene(root, {

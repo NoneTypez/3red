@@ -63,6 +63,106 @@ describe('extrude geometry (13.3)', () => {
   })
 })
 
+describe('lathe geometry (13.4)', () => {
+  // A cylinder of radius 1 and height 2: its 12-sided cross-section is 3 r^2 = 3.
+  const can = [
+    [0, 0],
+    [1, 0],
+    [1, 2],
+    [0, 2]
+  ] as const
+
+  function zeroAreaTriangles(geometry: ReturnType<typeof buildGeometry>): number {
+    const position = geometry.getAttribute('position')
+    let count = 0
+    for (let v = 0; v < position.count; v += 3) {
+      const [a, b, c] = [v, v + 1, v + 2].map((i) => [
+        position.getX(i),
+        position.getY(i),
+        position.getZ(i)
+      ])
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+      const w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+      if (n[0] === 0 && n[1] === 0 && n[2] === 0) count++
+    }
+    return count
+  }
+
+  it('turns the profile about Y, centred along Y only, without the triangles at the axis', () => {
+    const built = buildGeometry({ kind: 'lathe', points: can, segments: 12 })
+    // 3 profile segments x 12 x 2 triangles, less the 12 flat ones on each end at the axis.
+    expect(triangleCount(built)).toBe(3 * 12 * 2 - 2 * 12)
+    expect(zeroAreaTriangles(built)).toBe(0)
+    built.computeBoundingBox()
+    expect(built.boundingBox?.min.y).toBeCloseTo(-1, 6)
+    expect(built.boundingBox?.max.y).toBeCloseTo(1, 6)
+    expect(built.boundingBox?.max.x).toBeCloseTo(1, 6)
+    expect(volume(built)).toBeCloseTo(6, 5)
+  })
+
+  it('keeps the axis where it is: an off-centre profile is not moved sideways', () => {
+    const ring = buildGeometry({
+      kind: 'lathe',
+      points: [
+        [1, 0],
+        [2, 0],
+        [2, 1],
+        [1, 1],
+        [1, 0]
+      ],
+      segments: 12
+    })
+    ring.computeBoundingBox()
+    expect(ring.boundingBox?.max.x).toBeCloseTo(2, 6)
+    expect(ring.boundingBox?.min.x).toBeCloseTo(-2, 6)
+    // 12-gon areas 3 x (4 - 1), height 1.
+    expect(volume(ring)).toBeCloseTo(9, 5)
+  })
+
+  it('keeps the axis on the origin with odd segments, though x/z bounds come out uneven', () => {
+    const five = buildGeometry({ kind: 'lathe', points: can, segments: 5 })
+    five.computeBoundingBox()
+    // three puts the first slice on +Z; with 5 the far side reaches only cos 144 deg.
+    expect(five.boundingBox?.max.z).toBeCloseTo(1, 6)
+    expect(five.boundingBox?.min.z).toBeCloseTo(Math.cos((4 * Math.PI) / 5), 6)
+  })
+
+  it('faces outward whichever way the profile runs', () => {
+    const reversed = buildGeometry({ kind: 'lathe', points: [...can].reverse(), segments: 12 })
+    expect(volume(reversed)).toBeCloseTo(6, 5)
+  })
+
+  it('builds an open profile as a shell without flat triangles', () => {
+    const vase = buildGeometry({
+      kind: 'lathe',
+      points: [
+        [0, 0],
+        [1, 0.2],
+        [0.6, 1],
+        [0.8, 1.6]
+      ],
+      segments: 8
+    })
+    expect(triangleCount(vase)).toBe(3 * 8 * 2 - 8)
+    expect(zeroAreaTriangles(vase)).toBe(0)
+  })
+
+  it('works as a boolean target and as its tool', () => {
+    const lathe: Geometry = { kind: 'lathe', points: can, segments: 12 }
+    const cut = buildGeometry({ kind: 'boolean', base: lathe, steps: [step('subtract')] })
+    // The rod (cross-section 0.27) runs through the can along Y for its whole height 2.
+    expect(volume(cut)).toBeCloseTo(6 - 0.54, 3)
+    const carved = buildGeometry({
+      kind: 'boolean',
+      base: cube,
+      steps: [step('subtract', { geometry: lathe, scale: [0.2, 1, 0.2] })]
+    })
+    // The can, scaled to radius 0.2, height 2, cuts through the cube: 3 x 0.04 x 1.
+    expect(volume(carved)).toBeCloseTo(1 - 0.12, 3)
+  })
+})
+
 describe('boolean geometry (4.5)', () => {
   it('cuts a cylinder out of a box into a valid closed mesh', () => {
     const built = buildGeometry(recipe(step('subtract')))

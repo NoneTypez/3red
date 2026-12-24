@@ -302,6 +302,18 @@ describe('primitives', () => {
         depth: 0.5
       },
       2
+    ],
+    [
+      {
+        kind: 'lathe',
+        points: [
+          [0, -1],
+          [1, 0],
+          [0, 2]
+        ],
+        segments: 12
+      },
+      1.5
     ]
   ] as const)('adds a %o and rests it on the grid', (geometry: PrimitiveGeometry, y) => {
     const next = applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
@@ -319,6 +331,23 @@ describe('primitives', () => {
         [0, 1]
       ],
       depth: 1
+    } as const
+    expect(sceneDocumentSchema.safeParse({ objects: [box('a', { geometry })] }).success).toBe(false)
+    expect(() =>
+      applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
+    ).toThrow(SceneActionError)
+  })
+
+  it('refuses a lathe profile that crosses itself, saved or added (13.4)', () => {
+    const geometry = {
+      kind: 'lathe',
+      points: [
+        [0, 0],
+        [1, 1],
+        [1, 0],
+        [0, 1]
+      ],
+      segments: 12
     } as const
     expect(sceneDocumentSchema.safeParse({ objects: [box('a', { geometry })] }).success).toBe(false)
     expect(() =>

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { extrudeProblem, type Point2, signedArea2 } from './profile'
+import {
+  extrudeProblem,
+  latheClosed,
+  latheOrder,
+  latheProblem,
+  type Point2,
+  signedArea2
+} from './profile'
 
 const square: Point2[] = [
   [0, 0],
@@ -121,5 +128,124 @@ describe('signedArea2', () => {
   it('is twice the area, positive counter-clockwise', () => {
     expect(signedArea2(square)).toBe(2)
     expect(signedArea2([...square].reverse())).toBe(-2)
+  })
+})
+
+describe('latheProblem (13.4)', () => {
+  it('accepts closed, open and ring profiles, S-shapes and a point on the axis in the middle', () => {
+    const ok: Point2[][] = [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 2],
+        [0, 2]
+      ],
+      [
+        [0.5, 0],
+        [1, 1]
+      ],
+      [
+        [0, 0],
+        [1, 0.5],
+        [0.4, 1],
+        [0.8, 1.6]
+      ],
+      [
+        [1, 0],
+        [2, 0],
+        [2, 1],
+        [1, 1],
+        [1, 0]
+      ],
+      [
+        [0, 0],
+        [1, 1],
+        [1, 2],
+        [1, 3]
+      ]
+    ]
+    for (const points of ok) expect(latheProblem(points)).toBeNull()
+  })
+
+  it('refuses a profile all on the axis, or with a repeated neighbouring point', () => {
+    expect(
+      latheProblem([
+        [0, 0],
+        [0, 1]
+      ])
+    ).toBe('The profile lies on the axis; move points off it.')
+    expect(
+      latheProblem([
+        [0, 0],
+        [1, 0],
+        [1, 0],
+        [0, 1]
+      ])
+    ).toBe('Points 2 and 3 are the same; remove one.')
+    expect(
+      latheProblem([
+        [0, 0],
+        [1, 0],
+        [1, 1e-9],
+        [0, 1]
+      ])
+    ).toBe('Points 2 and 3 are the same; remove one.')
+  })
+
+  it('refuses segments that cross, touch or fold back on each other', () => {
+    expect(
+      latheProblem([
+        [0, 0],
+        [1, 1],
+        [1, 0],
+        [0, 1]
+      ])
+    ).toBe('Segments 1-2 and 3-4 cross or touch; the profile must not cross itself.')
+    // Touches an earlier segment with its end.
+    expect(
+      latheProblem([
+        [0, 0],
+        [2, 0],
+        [2, 1],
+        [1, 0]
+      ])
+    ).toMatch(/^Segments 1-2 and 3-4/)
+    // Folds back along its neighbour.
+    expect(
+      latheProblem([
+        [0, 0],
+        [2, 0],
+        [1, 0]
+      ])
+    ).toMatch(/^Segments 1-2 and 2-3/)
+    // A ring whose last segment folds back over its first.
+    expect(
+      latheProblem([
+        [1, 0],
+        [2, 0],
+        [2, 1],
+        [3, 0],
+        [1, 0]
+      ])
+    ).toMatch(/^Segments/)
+  })
+})
+
+describe('latheOrder and latheClosed (13.4)', () => {
+  const can: Point2[] = [
+    [0, 0],
+    [1, 0],
+    [1, 2],
+    [0, 2]
+  ]
+
+  it('keeps a profile that runs up the outside and turns one that runs down', () => {
+    expect(latheOrder(can)).toBe(can)
+    expect(latheOrder([...can].reverse())).toEqual(can)
+  })
+
+  it('is closed only when both ends sit on the axis', () => {
+    expect(latheClosed(can)).toBe(true)
+    expect(latheClosed(can.slice(1))).toBe(false)
   })
 })

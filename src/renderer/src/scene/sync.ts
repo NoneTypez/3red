@@ -12,6 +12,7 @@ import {
   SRGBColorSpace
 } from 'three'
 import { buildGeometry, geometryKey } from '../../../shared/geometry'
+import { latheClosed } from '../../../shared/profile'
 import { isGroup, type MeshObject, materialOf, type SceneDocument } from '../../../shared/scene'
 import { axisScale, boxUv, TEXTURE_SIZE, texturePixels } from '../../../shared/texture'
 import { worldMatrix } from '../../../shared/transform'
@@ -102,8 +103,11 @@ function updateMesh(mesh: SceneMesh, object: MeshObject, doc: SceneDocument, bui
     mesh.geometry.dispose()
     mesh.geometry = meshGeometry(object, doc, built)
   }
-  // A plane has one face; it stays visible from below.
-  const side = object.geometry.kind === 'plane' ? DoubleSide : FrontSide
+  // A plane has one face, an open lathe an inside wall: both stay visible from behind.
+  const open =
+    object.geometry.kind === 'plane' ||
+    (object.geometry.kind === 'lathe' && !latheClosed(object.geometry.points))
+  const side = open ? DoubleSide : FrontSide
   if (mesh.material.side !== side) {
     mesh.material.side = side
     mesh.material.needsUpdate = true
