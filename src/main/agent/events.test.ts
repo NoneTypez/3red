@@ -56,6 +56,26 @@ describe('toEvents on recorded runs', () => {
     expect(agentCall?.target).toBe('Add Crate cube')
   })
 
+  it('names a rename by its new name, so the feed row selects the object (13.1)', () => {
+    const events = eventsOf({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'mcp__scene__rename_object',
+            input: { name: 'Cube', newName: ' Chest ' }
+          }
+        ]
+      }
+    })
+    expect(events).toEqual([
+      { type: 'tool', name: 'mcp__scene__rename_object', target: 'Chest', toolUseId: 'toolu_1' }
+    ])
+  })
+
   it("drops a subagent's text: it is not the agent's reply", () => {
     const events = eventsOf({
       type: 'assistant',

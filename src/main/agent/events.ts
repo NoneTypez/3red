@@ -54,6 +54,7 @@ export function angleOf(input: unknown): ViewAngle | undefined {
 }
 
 const RENDER_VIEW = 'mcp__scene__render_view'
+const RENAME_OBJECT = 'mcp__scene__rename_object'
 
 /** The verdict and notes of a compare_reference input (8.2); each left out when it is not valid. */
 export function comparisonOf(input: unknown): { verdict?: CompareVerdict; notes?: string } {
@@ -152,11 +153,14 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
       if (block.type === 'text' && block.text.trim() && !parent)
         events.push({ type: 'text', text: block.text })
       if (block.type === 'tool_use') {
-        // An Agent call is named by its task description in the feed (5.3).
+        // An Agent call is named by its task description in the feed (5.3); a rename by the new
+        // name, so its row selects the object (13.1).
         const target = targetOf(
           block.name === 'Agent'
             ? { name: (block.input as { description?: unknown }).description }
-            : block.input
+            : block.name === RENAME_OBJECT
+              ? { name: (block.input as { newName?: unknown }).newName }
+              : block.input
         )
         const shape = shapeOf(block.input)
         const operation = operationOf(block.input)

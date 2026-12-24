@@ -9,6 +9,7 @@ import {
   type MeshObject,
   materialOf,
   minorSegments,
+  objectsNamed,
   type PrimitiveGeometry,
   restingHeight,
   SceneActionError,
@@ -97,6 +98,43 @@ describe('applySceneAction: unique names', () => {
   it('refuses to guess between objects that share a name (scenes saved before 4.2)', () => {
     const doc: SceneDocument = { objects: [box('a', { name: 'Cube' }), box('b', { name: 'Cube' })] }
     expect(() => findObjectByName(doc, 'Cube')).toThrow(SceneActionError)
+  })
+})
+
+describe('applySceneAction: rename (13.1)', () => {
+  const doc: SceneDocument = { objects: [box('a', { name: 'Crate' }), box('b', { name: 'Lid' })] }
+
+  it('gives the object a new trimmed name and keeps everything else', () => {
+    const next = applySceneAction(doc, { type: 'rename', id: 'a', name: ' Chest ' })
+    expect(next.objects[0]).toEqual({ ...doc.objects[0], name: 'Chest' })
+    expect(next.objects[1]).toBe(doc.objects[1])
+  })
+
+  it('allows a change of case: the object itself does not count', () => {
+    const next = applySceneAction(doc, { type: 'rename', id: 'a', name: 'crate' })
+    expect(next.objects[0].name).toBe('crate')
+  })
+
+  it("refuses another object's name, case and spaces aside", () => {
+    expect(() => applySceneAction(doc, { type: 'rename', id: 'a', name: ' lid' })).toThrow(
+      'An object named "Lid" already exists; pick another name.'
+    )
+  })
+
+  it('refuses an empty name and an unknown id', () => {
+    expect(() => applySceneAction(doc, { type: 'rename', id: 'a', name: '  ' })).toThrow(
+      SceneActionError
+    )
+    expect(() => applySceneAction(doc, { type: 'rename', id: 'x', name: 'Box' })).toThrow(
+      'No object with id "x".'
+    )
+  })
+
+  it('lists every object of a shared name in scene order', () => {
+    const shared: SceneDocument = {
+      objects: [box('a', { name: 'Cube' }), box('b', { name: 'Lid' }), box('c', { name: 'cube' })]
+    }
+    expect(objectsNamed(shared, ' CUBE').map((o) => o.id)).toEqual(['a', 'c'])
   })
 })
 

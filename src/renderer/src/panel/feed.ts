@@ -18,6 +18,7 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__set_material: { key: 'setMaterial', icon: 'paint' },
   mcp__scene__transform_object: { key: 'transform', icon: 'move' },
   mcp__scene__remove_object: { key: 'remove' },
+  mcp__scene__rename_object: { key: 'rename' },
   mcp__scene__list_objects: { key: 'list' },
   mcp__scene__group: { key: 'group' },
   mcp__scene__ungroup: { key: 'ungroup' },
