@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>3red</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2c31"/>
+      <stop offset="1" stop-color="#17181a"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".10"/>
+      <stop offset=".35" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <!-- light from the upper left: top face brightest, left mid, right darkest -->
+    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="420" y1="300" x2="600" y2="510">
+      <stop offset="0" stop-color="#c9cffd"/>
+      <stop offset="1" stop-color="#a1abf9"/>
+    </linearGradient>
+    <linearGradient id="left" gradientUnits="userSpaceOnUse" x1="330" y1="420" x2="500" y2="750">
+      <stop offset="0" stop-color="#8493f9"/>
+      <stop offset="1" stop-color="#5d6be0"/>
+    </linearGradient>
+    <linearGradient id="right" gradientUnits="userSpaceOnUse" x1="540" y1="640" x2="716" y2="700">
+      <stop offset="0" stop-color="#3f4aa8"/>
+      <stop offset="1" stop-color="#4c58c4"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <g clip-path="url(#clip)">
+    <!-- contact shadow -->
+    <ellipse cx="512" cy="770" rx="230" ry="34" fill="#000" opacity=".55" filter="url(#soft)"/>
+
+    <!-- built faces -->
+    <polygon points="512,280 716,398 512,516 308,398" fill="url(#top)"/>
+    <polygon points="308,398 512,516 512,752 308,634" fill="url(#left)"/>
+    <!-- right face: one triangle built, the other still a wire -->
+    <polygon points="512,516 716,634 512,752" fill="url(#right)"/>
+    <polygon points="512,516 716,398 716,634" fill="#7c8cf8" opacity=".07"/>
+
+    <!-- lit edges where faces meet -->
+    <g stroke-linecap="round" fill="none">
+      <path d="M308,398 L512,516" stroke="#e4e7ff" stroke-width="4" opacity=".75"/>
+      <path d="M512,280 L308,398" stroke="#eef0ff" stroke-width="4" opacity=".55"/>
+      <path d="M512,516 L512,752" stroke="#2c3480" stroke-width="3" opacity=".6"/>
+    </g>
+
+    <!-- wire of the unbuilt triangle -->
+    <g stroke="#a3adfa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".6">
+      <path d="M512,516 L716,398 L716,634 Z"/>
+    </g>
+
+    <!-- the vertex the agent places next -->
+    <circle cx="716" cy="398" r="34" fill="#7c8cf8" opacity=".18"/>
+    <circle cx="716" cy="398" r="17" fill="#c9cffd"/>
+  </g>
+</svg>
