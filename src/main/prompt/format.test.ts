@@ -125,6 +125,12 @@ describe('promptSystemPrompt', () => {
     for (const pattern of texturePatterns) expect(text).toContain(pattern)
     expect(text).toContain('do not rule them out')
   })
+
+  it('says add_primitive extrudes and lathes and leaves shapes to the agent (13.5)', () => {
+    const text = promptSystemPrompt('T')
+    expect(text).toContain('extrude a 2D outline and turn a profile (lathe)')
+    expect(text).toContain('leave the choice of shapes to the agent')
+  })
 })
 
 describe('hasPromptSkill', () => {

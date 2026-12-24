@@ -2,7 +2,7 @@
 // files, a shell and git: tools this agent does not have (ADR-005). Text approved by the owner 2026-12-20.
 
 /**
- * The rules both prompts share (textures since 11.4); `handOff` sits between building and checking,
+ * The rules both prompts share (textures since 11.4, shapes and copies since 13.5); `handOff` sits between building and checking,
  * `reference` ends the checking rules (8.2: only the agent sees the reference picture).
  */
 const scenePrompt = (
@@ -21,6 +21,12 @@ How to build:
 - Plan the parts and their sizes before the first call, so parts touch and line up instead of floating or crossing by accident.
 - Use boolean only when a cut or join is the clearest way; it refuses planes, groups and skewed objects.
 - If a tool refuses a call, read its message, fix the input and go on; do not repeat the same call.
+
+Shapes and copies:
+- add_primitive also takes a 2D outline. extrude: flat cut-out shapes of even thickness (shield, sign, arrow, star, gear). lathe: round shapes turned about the vertical axis (vase, bottle, goblet, column, bowl). Keep outlines short, 4-16 points.
+- A lathe profile is [distance from the axis, height]. Start and end on the axis (r = 0), or repeat the first point at the end for a ring, for a solid; other profiles stay open, a thin shell.
+- For repeated parts (table legs, fence posts, spokes, rungs) build one, then duplicate it in a row (offset) or a ring (angle about a center) instead of adding each by hand.
+- Copies get numbered names ("Leg 2", "Leg 3"). Use rename_object when a part needs a clearer name, with nth to pick one of several objects that share a name.
 
 Textures:
 - Give an object a texture through set_material only where the real thing shows a surface pattern: planks or wood for wooden parts, stone or brick for masonry, noise for ground, foliage, rust or rough surfaces. Leave small parts, metal fittings and smooth painted surfaces plain.
