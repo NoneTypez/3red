@@ -256,6 +256,20 @@ stay shape only (owner, 2026-12-23).
 | 11.3 | GLB export embeds the textures as PNG (GLTFExporter needs a canvas, so after 11.1 a textured GLB may already carry an unchecked image; this task makes it right); validator 0 errors | Textured GLB | e2e export of a textured scene + main validator 0 errors; Blender import | 11.1, 9.1 | threejs-loaders | 40 | done (#116) |
 | 11.4 | Agent prompt: when and how to texture; live check on a textured asset | Agent uses textures | Prompt test; live chest | 11.2 | — | 30 | done (#117) |
 
+### Stage 13 — More scene tools
+**Result:** the agent renames objects, copies an object or group in a row or a ring in one call, and builds two new
+shapes from a profile: an extruded polygon and a lathe (owner, 2026-12-24). Mirror is left out: a negative scale breaks
+normals and export, and symmetric parts are copies with a turn. Feed texts of every new tool are approved by the owner
+in its task.
+
+| # | Task | Result | Verify | Depends on | Skills | Est. (min) | Status |
+|---|---|---|---|---|---|---|---|
+| 13.1 | Tool `rename_object` {name, newName, nth?}: renames an object or group; newName must be free (case and outer spaces ignored, like every name lookup); when name matches several objects (scenes saved before 4.2), `nth` (1-based, list_objects order) picks one, and only this tool accepts it; feed key `feed.tools.rename` | Old scenes with repeated names become editable | Scene action tests (free name, taken name, nth); tool test on a scene with repeated names | 4.2 | — | 30 | in progress |
+| 13.2 | Tool `duplicate` {name, count 1-32, offset?, angle?, center?}: copies the object with its whole subtree into the same parent, new ids; every name in copy k gets the next free number suffix (" 2", " 3", ...), the agent renames after if needed; copy k is moved by k x offset, and with `angle` (radians) also turned by k x angle about the parent's vertical axis through `center` [x, z] (default the parent origin), its rotation composed with the shared `src/shared/transform.ts` math; one feed row `feed.tools.duplicate` with the count | Rows and rings of copies in one call | Scene action tests (subtree, ids, names, linear and ring placement, group copy keeps world placement); tool test; `render_view` live | 4.4 | — | 50 | todo |
+| 13.3 | Geometry kind `extrude` {points [x, y] 3-64, depth}: a simple polygon (self-crossing and zero-area refused with a clear message) extruded along Z, centred on its bounds, flat caps, no bevel; `add_primitive` offers it (feed `feed.tools.add.extrude`); rests on the grid by its bounds; texture box-projection works as on other shapes; boolean accepts it as target and tool (always closed) | Shields, wedges, stars, arrows | Geometry tests (vertex count, bounds, refusals); boolean test; e2e GLB / OBJ / STL export of an extruded scene, main validator 0 errors | 4.5, 11.1 | threejs-geometry | 60 | todo |
+| 13.4 | Geometry kind `lathe` {points [r, y] 2-64 with r >= 0, segments 3-64, default 12}: the profile turned about the Y axis; open ends allowed (vase); boolean accepts it only when both profile ends lie on the axis (closed), otherwise refused like a plane; `add_primitive` offers it (feed `feed.tools.add.lathe`) | Vases, bottles, columns, goblets | Geometry tests (closed/open, bounds, refusals); boolean test; e2e export validator 0 errors | 4.5, 11.1 | threejs-geometry | 50 | todo |
+| 13.5 | Agent prompt (shared with builder): when to rename, duplicate in a row or a ring, extrude a profile, lathe a profile; prompt tool names = `SCENE_TOOL_NAMES`; live check on assets that need them | Agent uses the new tools | Prompt test; live: table (legs by duplicate), vase (lathe), shield (extrude) | 13.1-13.4 | — | 30 | todo |
+
 ## 8. Key decisions
 One line each; the full ADRs live in the local vault (`vault/ADR/`).
 - ADR-001 — Electron + electron-vite, macOS only — the Agent SDK runs natively in Node; one user on a Mac.
