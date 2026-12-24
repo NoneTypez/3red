@@ -367,6 +367,27 @@ describe('conversation controls writing the action log', () => {
       })
       expect(session.addLog).toHaveBeenCalledTimes(1)
     })
+
+    it('gives a window that loads mid-run the steps still waiting for their result', () => {
+      const { session, controls } = started()
+      const written = {
+        kind: 'tool',
+        after: 1,
+        runMs: 0,
+        name: 'mcp__scene__list_objects'
+      } as const
+      session.log.mockReturnValue([written])
+      controls.record(tool('toolu_a'))
+      controls.record({ type: 'tool', name: 'mcp__scene__render_view', toolUseId: 'toolu_r' })
+      expect(controls.log()).toEqual([
+        written,
+        expect.objectContaining({ kind: 'tool', name: 'mcp__scene__add_primitive' }),
+        expect.objectContaining({ kind: 'tool', name: 'mcp__scene__render_view' })
+      ])
+      // Once written, a step comes from the session's log only.
+      controls.record({ type: 'toolResult', toolUseId: 'toolu_a', isError: false })
+      expect(controls.log()).toEqual([written])
+    })
   })
 
   it('logs a stopped run with its time', () => {

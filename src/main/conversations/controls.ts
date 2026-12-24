@@ -129,6 +129,11 @@ export function createConversationControls(deps: {
       }
     },
     /**
+     * The action log with the steps still waiting for their call's result (10.1), so a window that
+     * loads mid-run shows them: their tool events came before the load and are gone with the page.
+     */
+    log: (): readonly LogEntry[] => [...session.log(), ...pending.map((item) => item.entry)],
+    /**
      * Sets the scene back to the one after the logged step of this call and logs the rollback (10.2);
      * returns that scene. Refused during a run, the prompt card and a chat switch.
      */

@@ -244,7 +244,7 @@ app.whenReady().then(async () => {
       type: 'conversation',
       id: conversation.id,
       messages: conversation.messages,
-      log: session.log()
+      log: controls.log()
     })
     broadcastAgentEvent([window], appUrl, { type: 'conversations', list: session.list() })
     if (startError !== null) {
