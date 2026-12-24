@@ -19,6 +19,7 @@ export const sceneTools: Readonly<Record<string, { key: string; icon?: ToolIconN
   mcp__scene__transform_object: { key: 'transform', icon: 'move' },
   mcp__scene__remove_object: { key: 'remove' },
   mcp__scene__rename_object: { key: 'rename' },
+  mcp__scene__duplicate: { key: 'duplicate' },
   mcp__scene__list_objects: { key: 'list' },
   mcp__scene__group: { key: 'group' },
   mcp__scene__ungroup: { key: 'ungroup' },
@@ -59,6 +60,8 @@ export type FeedRow =
       target?: string
       /** render_view: the angle, shown as the target in the dictionary's words (4.6). */
       angle?: ViewAngle
+      /** duplicate: how many copies, part of the action's words (13.2). */
+      count?: number
       /** render_view: the snapshot as a data URL, once it came (4.6). */
       snapshot?: string
       /** compare_reference: the agent's verdict, shown as the target, and its notes (8.2). */
@@ -116,6 +119,7 @@ export function feedRows(
         name: line.text,
         target: line.target,
         ...(line.angle === undefined ? {} : { angle: line.angle }),
+        ...(line.count === undefined ? {} : { count: line.count }),
         ...(line.snapshot === undefined ? {} : { snapshot: line.snapshot }),
         ...(line.verdict === undefined ? {} : { verdict: line.verdict }),
         ...(line.notes === undefined ? {} : { notes: line.notes }),

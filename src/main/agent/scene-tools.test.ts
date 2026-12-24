@@ -414,6 +414,35 @@ describe('rename_object (13.1)', () => {
   })
 })
 
+describe('duplicate (13.2)', () => {
+  const noMove = { offset: undefined, angle: undefined, center: undefined }
+
+  it('copies in a row as one scene change and names the copies', async () => {
+    const { tools, events } = await built()
+    const result = await tools.duplicate.handler(
+      { name: 'crate', count: 2, ...noMove, offset: [2, 0, 0] },
+      undefined
+    )
+    expect(result.content).toEqual([
+      { type: 'text', text: 'Copied "Crate" as "Crate 2", "Crate 3".' }
+    ])
+    const copies = tools.scene().objects.slice(2)
+    expect(copies.map((o) => [o.name, o.position[0]])).toEqual([
+      ['Crate 2', 2],
+      ['Crate 3', 4]
+    ])
+    expect(events).toEqual([{ type: 'scene', scene: tools.scene() }])
+  })
+
+  it('makes one copy by default and refuses an unknown name', async () => {
+    const { tools } = await built()
+    await tools.duplicate.handler({ name: 'Lid', count: undefined, ...noMove }, undefined)
+    expect(tools.scene().objects.map((o) => o.name)).toEqual(['Crate', 'Lid', 'Lid 2'])
+    const missing = await tools.duplicate.handler({ name: 'Box', count: 1, ...noMove }, undefined)
+    expect(missing.isError).toBe(true)
+  })
+})
+
 describe('list_objects', () => {
   it('says when the scene is empty', async () => {
     const { tools } = setup()
@@ -449,6 +478,7 @@ describe('the scene server', () => {
       tools.transformObject,
       tools.removeObject,
       tools.renameObject,
+      tools.duplicate,
       tools.listObjects,
       tools.setMaterial,
       tools.group,

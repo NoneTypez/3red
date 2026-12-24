@@ -26,6 +26,7 @@ describe('toolPolicy', () => {
       'mcp__scene__transform_object',
       'mcp__scene__remove_object',
       'mcp__scene__rename_object',
+      'mcp__scene__duplicate',
       'mcp__scene__list_objects',
       'mcp__scene__set_material',
       'mcp__scene__group',
@@ -185,6 +186,7 @@ describe('toolPolicy AskUserQuestion (5.4)', () => {
     expect(SCENE_EDIT_TOOL_NAMES.map((n) => n.replace('mcp__scene__', '')).sort()).toEqual([
       'add_primitive',
       'boolean',
+      'duplicate',
       'group',
       'remove_object',
       'rename_object',

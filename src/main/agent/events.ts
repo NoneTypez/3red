@@ -1,6 +1,7 @@
 // Turns Agent SDK messages into app events (task 5.1): one SDK message in, the events it means out.
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { DUPLICATE_MAX } from '../../shared/duplicate'
 import { type AgentEvent, type LimitWindow, SDK_TEXT_LENGTH, TARGET_LENGTH } from '../../shared/ipc'
 import {
   type BooleanOperation,
@@ -55,6 +56,15 @@ export function angleOf(input: unknown): ViewAngle | undefined {
 
 const RENDER_VIEW = 'mcp__scene__render_view'
 const RENAME_OBJECT = 'mcp__scene__rename_object'
+const DUPLICATE = 'mcp__scene__duplicate'
+
+/** How many copies a duplicate call makes (13.2): its `count`, 1 when left out. */
+function countOf(input: unknown): number | undefined {
+  const count = (input as { count?: unknown } | null)?.count ?? 1
+  return Number.isInteger(count) && (count as number) >= 1 && (count as number) <= DUPLICATE_MAX
+    ? (count as number)
+    : undefined
+}
 
 /** The verdict and notes of a compare_reference input (8.2); each left out when it is not valid. */
 export function comparisonOf(input: unknown): { verdict?: CompareVerdict; notes?: string } {
@@ -165,6 +175,7 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
         const shape = shapeOf(block.input)
         const operation = operationOf(block.input)
         const angle = block.name === RENDER_VIEW ? angleOf(block.input) : undefined
+        const count = block.name === DUPLICATE ? countOf(block.input) : undefined
         const comparison = block.name === COMPARE_TOOL ? comparisonOf(block.input) : {}
         events.push({
           type: 'tool',
@@ -173,6 +184,7 @@ export function toEvents(message: SDKMessage): { events: AgentEvent[]; failed: b
           ...(shape ? { shape } : {}),
           ...(operation ? { operation } : {}),
           ...(angle ? { angle } : {}),
+          ...(count ? { count } : {}),
           ...comparison,
           ...(typeof block.id === 'string' && block.id ? { toolUseId: block.id } : {}),
           ...(parent ? { parentToolUseId: parent } : {})

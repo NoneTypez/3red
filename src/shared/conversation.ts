@@ -2,6 +2,7 @@
 // Plain data validated with zod, shared by the main process (storage) and the renderer.
 
 import { z } from 'zod'
+import { DUPLICATE_MAX } from './duplicate'
 import { messageImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
 import { compareVerdicts, NOTES_LENGTH, viewAngles } from './view'
@@ -90,6 +91,8 @@ export const logEntrySchema = z.discriminatedUnion('kind', [
     shape: z.enum(primitiveKinds).optional(),
     operation: z.enum(booleanOperations).optional(),
     angle: z.enum(viewAngles).optional(),
+    /** How many copies a duplicate call made (13.2). */
+    count: z.number().int().min(1).max(DUPLICATE_MAX).optional(),
     verdict: z.enum(compareVerdicts).optional(),
     notes: z.string().min(1).max(NOTES_LENGTH).optional(),
     /**

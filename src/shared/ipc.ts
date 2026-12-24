@@ -11,6 +11,7 @@ import {
   TARGET_LENGTH,
   toolUseIdSchema
 } from './conversation'
+import { DUPLICATE_MAX } from './duplicate'
 import { imageFileSchema, type PromptImage, promptImageSchema } from './image'
 import { booleanOperations, primitiveKinds, sceneDocumentSchema } from './scene'
 import { compareVerdicts, NOTES_LENGTH, viewAngles } from './view'
@@ -209,6 +210,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     shape: z.enum(primitiveKinds).optional(),
     operation: z.enum(booleanOperations).optional(),
     angle: z.enum(viewAngles).optional(),
+    /** How many copies a duplicate call makes (13.2). */
+    count: z.number().int().min(1).max(DUPLICATE_MAX).optional(),
     verdict: z.enum(compareVerdicts).optional(),
     notes: z.string().min(1).max(NOTES_LENGTH).optional(),
     toolUseId: toolUseIdSchema.optional(),

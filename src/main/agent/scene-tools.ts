@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
+import { DUPLICATE_MAX, duplicateObjects } from '../../shared/duplicate'
 import { booleanParts } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
 import {
@@ -370,6 +371,70 @@ export function createSceneTools({
     }
   )
 
+  const duplicate = tool(
+    'duplicate',
+    'Copy an object or a group with everything inside it, once or several times, into the same parent. ' +
+      'Copy k moves by k x offset and, with angle, also turns by k x angle about the vertical axis through center: a row of fence posts, a ring of chair legs or wheel spokes. ' +
+      'Copies get numbered names ("Leg" -> "Leg 2", "Leg 3"); rename them afterwards if needed.',
+    {
+      name: nameField,
+      count: z
+        .number()
+        .int()
+        .min(1)
+        .max(DUPLICATE_MAX)
+        .optional()
+        .describe(`How many copies, 1-${DUPLICATE_MAX}; default 1`),
+      offset: object.position
+        .unwrap()
+        .optional()
+        .describe(
+          "[x, y, z] each copy moves on from the previous one, relative to the object's parent"
+        ),
+      angle: z
+        .number()
+        .finite()
+        .optional()
+        .describe(
+          'Radians each copy turns on from the previous one about the vertical axis; 2*pi / n spreads n items in a full ring'
+        ),
+      center: z
+        .tuple([z.number().finite(), z.number().finite()])
+        .optional()
+        .describe("[x, z] of that vertical axis, relative to the object's parent; default [0, 0]")
+    },
+    async (args, extra) => {
+      const target = named(args.name)
+      if (typeof target === 'string') return failure(target)
+      let copies: SceneObject[]
+      try {
+        copies = duplicateObjects(
+          doc,
+          target.id,
+          {
+            count: args.count ?? 1,
+            ...(args.offset ? { offset: args.offset } : {}),
+            ...(args.angle !== undefined ? { angle: args.angle } : {}),
+            ...(args.center ? { center: args.center } : {})
+          },
+          newId
+        )
+      } catch (error) {
+        if (error instanceof SceneActionError) return failure(error.message)
+        throw error
+      }
+      const error = commit(
+        { type: 'batch', actions: copies.map((copy) => ({ type: 'add', object: copy })) },
+        extra
+      )
+      if (error) return failure(error)
+      const roots = copies
+        .filter((copy) => copy.parent === target.parent)
+        .map((copy) => `"${copy.name}"`)
+      return text(`Copied "${target.name}" as ${roots.join(', ')}.`)
+    }
+  )
+
   const listObjects = tool(
     'list_objects',
     'List the objects and groups in the 3D scene with their shape, size, position, rotation, scale, colour, texture and parent. ' +
@@ -662,6 +727,7 @@ export function createSceneTools({
     transformObject,
     removeObject,
     renameObject,
+    duplicate,
     listObjects,
     setMaterial,
     group,
@@ -676,6 +742,7 @@ export function createSceneTools({
     transformObject,
     removeObject,
     renameObject,
+    duplicate,
     listObjects,
     setMaterial,
     group,

@@ -76,6 +76,27 @@ describe('toEvents on recorded runs', () => {
     ])
   })
 
+  it('gives a duplicate call its copy count, 1 when left out (13.2)', () => {
+    const call = (id: string, input: object) => ({
+      type: 'tool_use',
+      id,
+      name: 'mcp__scene__duplicate',
+      input
+    })
+    const events = eventsOf({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          call('toolu_1', { name: 'Leg', count: 3 }),
+          call('toolu_2', { name: 'Leg' }),
+          call('toolu_3', { name: 'Leg', count: 99 })
+        ]
+      }
+    })
+    expect(events.map((e) => (e.type === 'tool' ? e.count : null))).toEqual([3, 1, undefined])
+  })
+
   it("drops a subagent's text: it is not the agent's reply", () => {
     const events = eventsOf({
       type: 'assistant',
