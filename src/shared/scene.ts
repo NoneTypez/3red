@@ -3,7 +3,7 @@
 // and agent tools produce SceneActions.
 
 import { z } from 'zod'
-import { extrudeProblem } from './profile'
+import { extrudeProblem, latheClosed, latheProblem } from './profile'
 import { keepWorldUnder, matchesWorld } from './transform'
 
 const finite = z.number().finite()
@@ -91,6 +91,29 @@ export const extrudeGeometrySchema = z
       })
   })
 
+export const latheGeometrySchema = z
+  .strictObject({
+    kind: z.literal('lathe'),
+    /** The profile [r, y] turned about the Y axis: 2 points or more, r >= 0. */
+    points: z
+      .array(z.tuple([finite.min(0), finite]).readonly())
+      .min(2)
+      .max(PROFILE_POINTS_MAX)
+      .readonly(),
+    /** Around the axis. */
+    segments
+  })
+  .check((ctx) => {
+    const problem = latheProblem(ctx.value.points)
+    if (problem)
+      ctx.issues.push({
+        code: 'custom',
+        message: problem,
+        input: ctx.value.points,
+        path: ['points']
+      })
+  })
+
 export const primitiveGeometrySchema = z.discriminatedUnion('kind', [
   boxGeometrySchema,
   sphereGeometrySchema,
@@ -98,7 +121,8 @@ export const primitiveGeometrySchema = z.discriminatedUnion('kind', [
   coneGeometrySchema,
   torusGeometrySchema,
   planeGeometrySchema,
-  extrudeGeometrySchema
+  extrudeGeometrySchema,
+  latheGeometrySchema
 ])
 
 export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
@@ -159,7 +183,8 @@ export const primitiveKinds = [
   'cone',
   'torus',
   'plane',
-  'extrude'
+  'extrude',
+  'lathe'
 ] as const
 export type PrimitiveKind = (typeof primitiveKinds)[number]
 
@@ -185,8 +210,9 @@ export function restingHeight(geometry: PrimitiveGeometry): number {
       return geometry.radius + geometry.tube
     case 'plane':
       return 0.01
-    case 'extrude': {
-      // Centred on its bounds, so it rests at half its height along Y.
+    case 'extrude':
+    case 'lathe': {
+      // Centred on its bounds along Y, so it rests at half its height.
       const ys = geometry.points.map(([, y]) => y)
       return (Math.max(...ys) - Math.min(...ys)) / 2
     }
@@ -423,6 +449,11 @@ function solid(object: SceneObject): MeshObject {
   }
   if (object.geometry.kind === 'plane') {
     throw new SceneActionError(`"${object.name}" is a plane and has no volume to cut or join.`)
+  }
+  if (object.geometry.kind === 'lathe' && !latheClosed(object.geometry.points)) {
+    throw new SceneActionError(
+      `"${object.name}" is an open lathe (its profile neither starts and ends on the axis nor ends where it starts) and has no volume to cut or join.`
+    )
   }
   return object
 }

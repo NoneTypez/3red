@@ -97,6 +97,26 @@ describe('add_primitive', () => {
         depth: 0.2
       },
       1.5
+    ],
+    [
+      {
+        kind: 'lathe',
+        points: [
+          [0, 0],
+          [0.5, 0.2],
+          [0.3, 1]
+        ]
+      },
+      {
+        kind: 'lathe',
+        points: [
+          [0, 0],
+          [0.5, 0.2],
+          [0.3, 1]
+        ],
+        segments: 12
+      },
+      0.5
     ]
   ] as const)('adds a %o resting on the grid', async (input, stored, y) => {
     const { tools } = setup()
@@ -109,6 +129,34 @@ describe('add_primitive', () => {
     const [object] = tools.scene().objects
     expect(object && 'geometry' in object ? object.geometry : undefined).toEqual(stored)
     expect(object?.position).toEqual([0, y, 0])
+  })
+
+  it('refuses a lathe profile that crosses itself and says why (13.4)', async () => {
+    const { tools } = setup()
+    const result = await tools.addPrimitive.handler(
+      {
+        ...box,
+        name: 'Vase',
+        geometry: {
+          kind: 'lathe',
+          points: [
+            [0, 0],
+            [1, 1],
+            [1, 0],
+            [0, 1]
+          ]
+        }
+      },
+      undefined
+    )
+    expect(result.isError).toBe(true)
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: 'Segments 1-2 and 3-4 cross or touch; the profile must not cross itself. Nothing added.'
+      }
+    ])
+    expect(tools.scene().objects).toEqual([])
   })
 
   it('refuses an outline that crosses itself and says why (13.3)', async () => {
@@ -205,7 +253,7 @@ describe('add_primitive', () => {
     }
     expect(json.required).toEqual(['name', 'geometry', 'color'])
     const branches = json.properties.geometry.oneOf ?? json.properties.geometry.anyOf
-    expect(branches).toHaveLength(7)
+    expect(branches).toHaveLength(8)
   })
 
   it('validates the input against the shape of each kind', () => {

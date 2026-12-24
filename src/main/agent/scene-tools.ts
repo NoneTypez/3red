@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { DUPLICATE_MAX, duplicateObjects } from '../../shared/duplicate'
 import { booleanParts } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
-import { extrudeProblem } from '../../shared/profile'
+import { extrudeProblem, latheProblem } from '../../shared/profile'
 import {
   applySceneAction,
   type BooleanOperation,
@@ -24,6 +24,7 @@ import {
   findObjectByName,
   type GroupObject,
   isGroup,
+  latheGeometrySchema,
   type MeshObject,
   materialOf,
   meshObjectSchema,
@@ -115,6 +116,19 @@ const toolGeometrySchema = z.discriminatedUnion('kind', [
     depth: extrudeGeometrySchema.shape.depth.describe(
       'Thickness along Z, world units; the shape is centred on its bounds'
     )
+  }),
+  z.strictObject({
+    kind: latheGeometrySchema.shape.kind,
+    points: z
+      .array(z.tuple([z.number().finite().min(0), z.number().finite()]))
+      .min(2)
+      .max(PROFILE_POINTS_MAX)
+      .describe(
+        `Profile [r, y] in world units, 2-${PROFILE_POINTS_MAX} points, turned about the Y axis (r = distance from the axis, >= 0). ` +
+          'Start and end on the axis (r = 0), or repeat the first point at the end for a ring, to get a closed solid that boolean can cut; ' +
+          'other ends stay open, a thin shell like a lampshade. It must not cross itself or repeat a neighbouring point'
+      ),
+    segments: segmentsField
   })
 ])
 
@@ -285,7 +299,12 @@ export function createSceneTools({
     addPrimitiveShape,
     async (args, extra) => {
       const geometry = resolveGeometry(args.geometry)
-      const problem = geometry.kind === 'extrude' ? extrudeProblem(geometry.points) : null
+      const problem =
+        geometry.kind === 'extrude'
+          ? extrudeProblem(geometry.points)
+          : geometry.kind === 'lathe'
+            ? latheProblem(geometry.points)
+            : null
       if (problem) return failure(`${problem} Nothing added.`)
       const added: SceneObject = {
         id: newId(),

@@ -4,10 +4,12 @@
 import {
   Box3,
   BoxGeometry,
+  BufferAttribute,
   type BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
+  LatheGeometry,
   PlaneGeometry,
   Shape,
   SphereGeometry,
@@ -16,6 +18,7 @@ import {
   Vector3
 } from 'three'
 import { ADDITION, Brush, Evaluator, INTERSECTION, SUBTRACTION } from 'three-bvh-csg'
+import { latheOrder } from './profile'
 import {
   type BooleanGeometry,
   type BooleanOperation,
@@ -67,7 +70,44 @@ function buildPrimitive(geometry: PrimitiveGeometry): BufferGeometry {
       made.clearGroups()
       return made.center()
     }
+    case 'lathe': {
+      const points = latheOrder(geometry.points).map(([r, y]) => new Vector2(r, y))
+      const made = withoutAxisTriangles(new LatheGeometry(points, geometry.segments))
+      // The Y axis stays the object's axis: centred along Y only.
+      made.computeBoundingBox()
+      const box = made.boundingBox as Box3
+      return made.translate(0, -(box.min.y + box.max.y) / 2, 0)
+    }
   }
+}
+
+/**
+ * The lathe's triangles without the zero-area ones three makes where the profile touches the axis:
+ * two of their corners are the same point, and a flat-shading normal of (0, 0, 0) is a glTF
+ * validator error (ACCESSOR_VECTOR3_NON_UNIT).
+ */
+function withoutAxisTriangles(lathe: LatheGeometry): BufferGeometry {
+  const flat = lathe.toNonIndexed()
+  lathe.dispose()
+  const position = flat.getAttribute('position')
+  const keep: number[] = []
+  const same = (a: number, b: number) =>
+    position.getX(a) === position.getX(b) &&
+    position.getY(a) === position.getY(b) &&
+    position.getZ(a) === position.getZ(b)
+  for (let v = 0; v < position.count; v += 3) {
+    if (!same(v, v + 1) && !same(v + 1, v + 2) && !same(v, v + 2)) keep.push(v, v + 1, v + 2)
+  }
+  for (const name of Object.keys(flat.attributes)) {
+    const attribute = flat.getAttribute(name)
+    const size = attribute.itemSize
+    const values = new Float32Array(keep.length * size)
+    keep.forEach((v, k) => {
+      for (let c = 0; c < size; c++) values[k * size + c] = attribute.array[v * size + c] as number
+    })
+    flat.setAttribute(name, new BufferAttribute(values, size))
+  }
+  return flat
 }
 
 function evaluator(): Evaluator {

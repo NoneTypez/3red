@@ -302,6 +302,18 @@ describe('primitives', () => {
         depth: 0.5
       },
       2
+    ],
+    [
+      {
+        kind: 'lathe',
+        points: [
+          [0, -1],
+          [1, 0],
+          [0, 2]
+        ],
+        segments: 12
+      },
+      1.5
     ]
   ] as const)('adds a %o and rests it on the grid', (geometry: PrimitiveGeometry, y) => {
     const next = applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
@@ -319,6 +331,23 @@ describe('primitives', () => {
         [0, 1]
       ],
       depth: 1
+    } as const
+    expect(sceneDocumentSchema.safeParse({ objects: [box('a', { geometry })] }).success).toBe(false)
+    expect(() =>
+      applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
+    ).toThrow(SceneActionError)
+  })
+
+  it('refuses a lathe profile that crosses itself, saved or added (13.4)', () => {
+    const geometry = {
+      kind: 'lathe',
+      points: [
+        [0, 0],
+        [1, 1],
+        [1, 0],
+        [0, 1]
+      ],
+      segments: 12
     } as const
     expect(sceneDocumentSchema.safeParse({ objects: [box('a', { geometry })] }).success).toBe(false)
     expect(() =>
@@ -529,14 +558,29 @@ describe('boolean (4.5)', () => {
     ).toThrow(skewMessage)
   })
 
-  it('refuses itself, a group, a plane and a tool with objects inside', () => {
+  it('refuses itself, a group, a plane, an open lathe and a tool with objects inside', () => {
     const withChild: SceneDocument = {
       objects: [...doc.objects, box('k', { name: 'Kid', parent: 'b' })]
     }
+    const shade = {
+      kind: 'lathe',
+      points: [
+        [0.8, 0],
+        [0.4, 0.6]
+      ],
+      segments: 8
+    } as const
+    const withShade: SceneDocument = {
+      objects: [...doc.objects, box('s', { name: 'Shade', geometry: shade })]
+    }
+    const openLathe =
+      '"Shade" is an open lathe (its profile neither starts and ends on the axis nor ends where it starts) and has no volume to cut or join.'
     const cases: [SceneDocument, string, string, string][] = [
       [doc, 'a', 'a', '"Box a" cannot be cut or joined with itself.'],
       [doc, 'g', 'b', '"Group g" is a group; boolean works on single objects.'],
       [doc, 'a', 'p', '"Floor" is a plane and has no volume to cut or join.'],
+      [withShade, 'a', 's', openLathe],
+      [withShade, 's', 'a', openLathe],
       [withChild, 'a', 'b', '"Rod" has objects inside it; move them out first (set_parent).']
     ]
     for (const [scene, id, tool, message] of cases) {

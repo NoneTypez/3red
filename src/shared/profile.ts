@@ -85,3 +85,61 @@ export function extrudeProblem(points: readonly Point2[]): string | null {
   if (Math.abs(signedArea2(points)) <= eps) return 'The profile has no area.'
   return null
 }
+
+/**
+ * Whether a lathe profile [r, y] turns into a closed solid: it starts and ends on the axis, or it
+ * is a ring (the last point repeats the first).
+ */
+export function latheClosed(points: readonly Point2[]): boolean {
+  const [first, last] = [points[0], points.at(-1) as Point2]
+  return (first[0] === 0 && last[0] === 0) || (first[0] === last[0] && first[1] === last[1])
+}
+
+/**
+ * The profile in the order three's LatheGeometry turns outward: the polygon closed along the axis
+ * (last -> (0, y_last) -> (0, y_first) -> first) counter-clockwise in (r, y). Zero area keeps it.
+ */
+export function latheOrder(points: readonly Point2[]): readonly Point2[] {
+  const last = points.at(-1) as Point2
+  const closed: Point2[] = [...points, [0, last[1]], [0, points[0][1]]]
+  return signedArea2(closed) < 0 ? [...points].reverse() : points
+}
+
+/**
+ * Why a lathe profile [r, y] cannot be turned, or null: all of it on the axis, a repeated
+ * neighbouring point, or two segments that cross or touch. Segments that share an end point may
+ * meet only there: neighbours, and the first and last when the last point repeats the first (a
+ * ring). An open profile is not closed in this check, so an S-shaped vase passes.
+ */
+export function latheProblem(points: readonly Point2[]): string | null {
+  if (points.every(([r]) => r === 0)) return 'The profile lies on the axis; move points off it.'
+  const n = points.length
+  const eps = tolerance(points)
+  for (let i = 0; i + 1 < n; i++) {
+    const [p, q] = [points[i], points[i + 1]]
+    // Nearly the same point makes a sliver band that float32 flattens to zero-area triangles.
+    if ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 <= eps) {
+      return `Points ${i + 1} and ${i + 2} are the same; remove one.`
+    }
+  }
+  const segments = n - 1
+  const ring = n > 3 && points[0][0] === points[n - 1][0] && points[0][1] === points[n - 1][1]
+  // Two segments that share point o meet beyond it only when they fold back along one line.
+  const foldsBack = (a: Point2, o: Point2, b: Point2) =>
+    Math.abs(cross(o, a, b)) <= eps && dot(o, a, b) > 0
+  const crossing = (i: number, j: number) =>
+    `Segments ${i + 1}-${i + 2} and ${j + 1}-${j + 2} cross or touch; the profile must not cross itself.`
+  for (let i = 0; i < segments; i++) {
+    for (let j = i + 1; j < segments; j++) {
+      const [a, b, c, d] = [points[i], points[i + 1], points[j], points[j + 1]]
+      if (j === i + 1) {
+        if (foldsBack(a, b, d)) return crossing(i, j)
+      } else if (ring && i === 0 && j === segments - 1) {
+        if (foldsBack(b, a, c)) return crossing(i, j)
+      } else if (segmentsMeet(a, b, c, d, eps)) {
+        return crossing(i, j)
+      }
+    }
+  }
+  return null
+}
