@@ -86,6 +86,29 @@ describe('extrudeProblem (13.3)', () => {
     ).toMatch(/cross or touch/)
   })
 
+  it('refuses outlines that are only nearly degenerate: float32 would make zero-area triangles (r1)', () => {
+    // Point 2 is 1e-8 below the line through its neighbours.
+    expect(
+      extrudeProblem([
+        [1, 1],
+        [1.5, 0.99999999],
+        [2, 1],
+        [2, 2],
+        [1, 2]
+      ])
+    ).toMatch(/^Point 2 lies on a straight line/)
+    // Point 4 is 1e-8 above edge 1-2, outside its exact bounding box.
+    expect(
+      extrudeProblem([
+        [0, 1],
+        [2, 1],
+        [2, 3],
+        [1, 1.00000001],
+        [0, 3]
+      ])
+    ).toMatch(/cross or touch/)
+  })
+
   it('works the same at any size', () => {
     const tiny = square.map(([x, y]) => [x * 1e-4, y * 1e-4] as const)
     expect(extrudeProblem(tiny)).toBeNull()

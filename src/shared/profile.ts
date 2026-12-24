@@ -16,13 +16,22 @@ export function signedArea2(points: readonly Point2[]): number {
   return sum
 }
 
-/** Below this, a cross product counts as zero: scaled to the profile so units do not matter. */
+/**
+ * Below this, a cross or dot product counts as zero. Scaled to the profile and to its distance from
+ * the origin, and far above float32 rounding: the mesh stores positions as float32, where a point
+ * that is only nearly on a line still makes a zero-area triangle (review r1).
+ */
 function tolerance(points: readonly Point2[]): number {
   const xs = points.map((p) => p[0])
   const ys = points.map((p) => p[1])
   const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
-  return 1e-9 * size * size
+  const far = Math.max(...points.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))))
+  const m = Math.max(size, far)
+  return 1e-6 * m * m
 }
+
+const dot = (o: Point2, a: Point2, b: Point2) =>
+  (a[0] - o[0]) * (b[0] - o[0]) + (a[1] - o[1]) * (b[1] - o[1])
 
 /** Whether segments ab and cd cross or touch (collinear overlap included). */
 function segmentsMeet(a: Point2, b: Point2, c: Point2, d: Point2, eps: number): boolean {
@@ -33,11 +42,8 @@ function segmentsMeet(a: Point2, b: Point2, c: Point2, d: Point2, eps: number): 
   const side = (v: number) => (Math.abs(v) <= eps ? 0 : Math.sign(v))
   const [s1, s2, s3, s4] = [side(d1), side(d2), side(d3), side(d4)]
   if (s1 * s2 < 0 && s3 * s4 < 0) return true
-  const within = (p: Point2, q: Point2, r: Point2) =>
-    Math.min(p[0], q[0]) <= r[0] &&
-    r[0] <= Math.max(p[0], q[0]) &&
-    Math.min(p[1], q[1]) <= r[1] &&
-    r[1] <= Math.max(p[1], q[1])
+  // r, already on the line pq within tolerance, lies between p and q (with the same slack).
+  const within = (p: Point2, q: Point2, r: Point2) => dot(p, q, r) >= -eps && dot(q, p, r) >= -eps
   return (
     (s1 === 0 && within(a, b, c)) ||
     (s2 === 0 && within(a, b, d)) ||
