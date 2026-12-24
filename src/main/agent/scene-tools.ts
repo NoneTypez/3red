@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { DUPLICATE_MAX, duplicateObjects } from '../../shared/duplicate'
 import { booleanParts } from '../../shared/geometry'
 import type { AgentEvent } from '../../shared/ipc'
+import { extrudeProblem } from '../../shared/profile'
 import {
   applySceneAction,
   type BooleanOperation,
@@ -19,6 +20,7 @@ import {
   DEFAULT_ROUGHNESS,
   DEFAULT_SEGMENTS,
   emptyScene,
+  extrudeGeometrySchema,
   findObjectByName,
   type GroupObject,
   isGroup,
@@ -26,6 +28,7 @@ import {
   materialOf,
   meshObjectSchema,
   objectsNamed,
+  PROFILE_POINTS_MAX,
   type PrimitiveGeometry,
   planeGeometrySchema,
   primitiveKinds,
@@ -97,6 +100,21 @@ const toolGeometrySchema = z.discriminatedUnion('kind', [
   planeGeometrySchema.extend({
     width: planeGeometrySchema.shape.width.describe('Size along X, world units; lies flat'),
     depth: planeGeometrySchema.shape.depth.describe('Size along Z, world units')
+  }),
+  // Without the profile check: add_primitive runs it and tells the agent what is wrong.
+  z.strictObject({
+    kind: extrudeGeometrySchema.shape.kind,
+    // Without readonly: it becomes `readOnly: true` in JSON Schema (see position below).
+    points: z
+      .array(z.tuple([z.number().finite(), z.number().finite()]))
+      .min(3)
+      .max(PROFILE_POINTS_MAX)
+      .describe(
+        `Outline [x, y] in world units, 3-${PROFILE_POINTS_MAX} points of a simple polygon (the last joins the first); it must not cross itself, repeat a neighbouring point or have three neighbouring points on one line`
+      ),
+    depth: extrudeGeometrySchema.shape.depth.describe(
+      'Thickness along Z, world units; the shape is centred on its bounds'
+    )
   })
 ])
 
@@ -104,7 +122,8 @@ type ToolGeometry = z.infer<typeof toolGeometrySchema>
 
 /** The stored geometry: round shapes get the default segments when the agent gave none. */
 export function resolveGeometry(geometry: ToolGeometry): PrimitiveGeometry {
-  if (geometry.kind === 'box' || geometry.kind === 'plane') return geometry
+  if (geometry.kind === 'box' || geometry.kind === 'plane' || geometry.kind === 'extrude')
+    return geometry
   return { ...geometry, segments: geometry.segments ?? DEFAULT_SEGMENTS }
 }
 
@@ -266,6 +285,8 @@ export function createSceneTools({
     addPrimitiveShape,
     async (args, extra) => {
       const geometry = resolveGeometry(args.geometry)
+      const problem = geometry.kind === 'extrude' ? extrudeProblem(geometry.points) : null
+      if (problem) return failure(`${problem} Nothing added.`)
       const added: SceneObject = {
         id: newId(),
         name: args.name,

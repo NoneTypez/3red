@@ -78,7 +78,8 @@
         "cylinder": "add cylinder",
         "cone": "add cone",
         "torus": "add torus",
-        "plane": "add plane"
+        "plane": "add plane",
+        "extrude": "add extrusion"
       },
       "setMaterial": "set material",
       "transform": "transform",

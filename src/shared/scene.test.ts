@@ -290,11 +290,40 @@ describe('primitives', () => {
     [{ kind: 'cylinder', radius: 0.3, height: 2, segments: 6 }, 1],
     [{ kind: 'cone', radius: 1, height: 3, segments: 3 }, 1.5],
     [{ kind: 'torus', radius: 1, tube: 0.25, segments: 64 }, 1.25],
-    [{ kind: 'plane', width: 4, depth: 2 }, 0.01]
+    [{ kind: 'plane', width: 4, depth: 2 }, 0.01],
+    [
+      {
+        kind: 'extrude',
+        points: [
+          [0, -1],
+          [2, 0],
+          [0, 3]
+        ],
+        depth: 0.5
+      },
+      2
+    ]
   ] as const)('adds a %o and rests it on the grid', (geometry: PrimitiveGeometry, y) => {
     const next = applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
     expect((next.objects[0] as MeshObject | undefined)?.geometry).toEqual(geometry)
     expect(restingHeight(geometry)).toBeCloseTo(y)
+  })
+
+  it('refuses a profile that would make zero-area triangles, saved or added (13.3)', () => {
+    const geometry = {
+      kind: 'extrude',
+      points: [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [0, 1]
+      ],
+      depth: 1
+    } as const
+    expect(sceneDocumentSchema.safeParse({ objects: [box('a', { geometry })] }).success).toBe(false)
+    expect(() =>
+      applySceneAction(emptyScene, { type: 'add', object: box('a', { geometry }) })
+    ).toThrow(SceneActionError)
   })
 
   it('gives the second direction of a sphere or torus two thirds of the segments, at least 3', () => {

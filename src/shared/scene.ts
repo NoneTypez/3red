@@ -3,6 +3,7 @@
 // and agent tools produce SceneActions.
 
 import { z } from 'zod'
+import { extrudeProblem } from './profile'
 import { keepWorldUnder, matchesWorld } from './transform'
 
 const finite = z.number().finite()
@@ -64,13 +65,40 @@ export const planeGeometrySchema = z.strictObject({
   depth: positive
 })
 
+/** Most points of a profile (13.3). */
+export const PROFILE_POINTS_MAX = 64
+
+export const extrudeGeometrySchema = z
+  .strictObject({
+    kind: z.literal('extrude'),
+    /** The outline [x, y] as a closed polygon, at least 3 points; the last joins the first. */
+    points: z
+      .array(z.tuple([finite, finite]).readonly())
+      .min(3)
+      .max(PROFILE_POINTS_MAX)
+      .readonly(),
+    /** Thickness along Z. */
+    depth: positive
+  })
+  .check((ctx) => {
+    const problem = extrudeProblem(ctx.value.points)
+    if (problem)
+      ctx.issues.push({
+        code: 'custom',
+        message: problem,
+        input: ctx.value.points,
+        path: ['points']
+      })
+  })
+
 export const primitiveGeometrySchema = z.discriminatedUnion('kind', [
   boxGeometrySchema,
   sphereGeometrySchema,
   cylinderGeometrySchema,
   coneGeometrySchema,
   torusGeometrySchema,
-  planeGeometrySchema
+  planeGeometrySchema,
+  extrudeGeometrySchema
 ])
 
 export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
@@ -124,7 +152,15 @@ export const geometrySchema: z.ZodType<Geometry> = z.union([
 ])
 
 /** The primitive shapes, in the order the agent sees them. */
-export const primitiveKinds = ['box', 'sphere', 'cylinder', 'cone', 'torus', 'plane'] as const
+export const primitiveKinds = [
+  'box',
+  'sphere',
+  'cylinder',
+  'cone',
+  'torus',
+  'plane',
+  'extrude'
+] as const
 export type PrimitiveKind = (typeof primitiveKinds)[number]
 
 /** Segments of the second direction of a sphere or torus: two thirds, at least 3 (12 -> 8). */
@@ -149,6 +185,11 @@ export function restingHeight(geometry: PrimitiveGeometry): number {
       return geometry.radius + geometry.tube
     case 'plane':
       return 0.01
+    case 'extrude': {
+      // Centred on its bounds, so it rests at half its height along Y.
+      const ys = geometry.points.map(([, y]) => y)
+      return (Math.max(...ys) - Math.min(...ys)) / 2
+    }
   }
 }
 

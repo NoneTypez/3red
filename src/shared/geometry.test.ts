@@ -21,6 +21,48 @@ function recipe(...steps: BooleanStep[]): BooleanGeometry {
   return { kind: 'boolean', base: cube, steps }
 }
 
+describe('extrude geometry (13.3)', () => {
+  // A triangle with a notch: 5 points, not convex.
+  const points = [
+    [0, 0],
+    [4, 0],
+    [4, 2],
+    [2, 1],
+    [0, 2]
+  ] as const
+
+  it('extrudes the outline along Z, centred on its bounds, with flat caps and no bevel', () => {
+    const built = buildGeometry({ kind: 'extrude', points, depth: 0.5 })
+    // 2 caps of n - 2 triangles and n sides of 2.
+    expect(triangleCount(built)).toBe(2 * 3 + 2 * 5)
+    built.computeBoundingBox()
+    expect(built.boundingBox?.min.toArray()).toEqual([-2, -1, -0.25])
+    expect(built.boundingBox?.max.toArray()).toEqual([2, 1, 0.25])
+    // Area 8 - 2 (the notch) = 6, times the depth.
+    expect(volume(built)).toBeCloseTo(3, 6)
+    expect(built.groups).toEqual([])
+  })
+
+  it('faces outward for a clockwise outline too', () => {
+    const reversed = buildGeometry({ kind: 'extrude', points: [...points].reverse(), depth: 0.5 })
+    expect(volume(reversed)).toBeCloseTo(3, 6)
+  })
+
+  it('works as a boolean target and as its tool', () => {
+    const prism: Geometry = { kind: 'extrude', points, depth: 0.5 }
+    const cut = buildGeometry({ kind: 'boolean', base: prism, steps: [step('subtract')] })
+    expect(volume(cut)).toBeLessThan(3)
+    expect(volume(cut)).toBeGreaterThan(2)
+    const carved = buildGeometry({
+      kind: 'boolean',
+      base: cube,
+      steps: [step('subtract', { geometry: prism, scale: [0.1, 0.1, 4] })]
+    })
+    // The prism, scaled to 0.4 x 0.2 x 2, cuts through the cube: area 0.06, length 1.
+    expect(volume(carved)).toBeCloseTo(1 - 0.06, 3)
+  })
+})
+
 describe('boolean geometry (4.5)', () => {
   it('cuts a cylinder out of a box into a valid closed mesh', () => {
     const built = buildGeometry(recipe(step('subtract')))
