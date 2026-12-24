@@ -1,5 +1,5 @@
-// The prompt card (task 6.2): every chat request is formatted by byte-prompt (ADR-007) and waits for
-// the owner's confirm before the agent run starts. One request at a time, like the questions (5.4).
+// The prompt card (task 6.2): when the skill is installed (ADR-013), every chat request is formatted by
+// byte-prompt (ADR-007) and waits for the owner's confirm before the agent run starts. One request at a time, like the questions (5.4).
 
 import { randomUUID } from 'node:crypto'
 import type { PromptImage } from '../../shared/image'
