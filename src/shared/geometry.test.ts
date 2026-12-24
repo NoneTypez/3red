@@ -131,6 +131,14 @@ describe('lathe geometry (13.4)', () => {
   it('faces outward whichever way the profile runs', () => {
     const reversed = buildGeometry({ kind: 'lathe', points: [...can].reverse(), segments: 12 })
     expect(volume(reversed)).toBeCloseTo(6, 5)
+    const ring = [
+      [1, 0],
+      [1, 1],
+      [2, 1],
+      [2, 0],
+      [1, 0]
+    ] as const
+    expect(volume(buildGeometry({ kind: 'lathe', points: ring, segments: 12 }))).toBeCloseTo(9, 5)
   })
 
   it('builds an open profile as a shell without flat triangles', () => {

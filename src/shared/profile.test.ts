@@ -244,8 +244,16 @@ describe('latheOrder and latheClosed (13.4)', () => {
     expect(latheOrder([...can].reverse())).toEqual(can)
   })
 
-  it('is closed only when both ends sit on the axis', () => {
+  it('is closed when both ends sit on the axis or the profile is a ring', () => {
     expect(latheClosed(can)).toBe(true)
     expect(latheClosed(can.slice(1))).toBe(false)
+    const ring: Point2[] = [
+      [1, 0],
+      [2, 0],
+      [2, 1],
+      [1, 1],
+      [1, 0]
+    ]
+    expect(latheClosed(ring)).toBe(true)
   })
 })

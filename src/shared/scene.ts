@@ -452,7 +452,7 @@ function solid(object: SceneObject): MeshObject {
   }
   if (object.geometry.kind === 'lathe' && !latheClosed(object.geometry.points)) {
     throw new SceneActionError(
-      `"${object.name}" is an open lathe (its profile does not start and end on the axis) and has no volume to cut or join.`
+      `"${object.name}" is an open lathe (its profile neither starts and ends on the axis nor ends where it starts) and has no volume to cut or join.`
     )
   }
   return object

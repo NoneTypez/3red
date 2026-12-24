@@ -86,9 +86,13 @@ export function extrudeProblem(points: readonly Point2[]): string | null {
   return null
 }
 
-/** Whether a lathe profile [r, y] starts and ends on the axis, so the turned shape is closed. */
+/**
+ * Whether a lathe profile [r, y] turns into a closed solid: it starts and ends on the axis, or it
+ * is a ring (the last point repeats the first).
+ */
 export function latheClosed(points: readonly Point2[]): boolean {
-  return points[0][0] === 0 && (points.at(-1) as Point2)[0] === 0
+  const [first, last] = [points[0], points.at(-1) as Point2]
+  return (first[0] === 0 && last[0] === 0) || (first[0] === last[0] && first[1] === last[1])
 }
 
 /**

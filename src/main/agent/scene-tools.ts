@@ -125,8 +125,8 @@ const toolGeometrySchema = z.discriminatedUnion('kind', [
       .max(PROFILE_POINTS_MAX)
       .describe(
         `Profile [r, y] in world units, 2-${PROFILE_POINTS_MAX} points, turned about the Y axis (r = distance from the axis, >= 0). ` +
-          'Start and end on the axis (r = 0) for a closed solid that boolean can cut; open ends make a hollow shell like a vase. ' +
-          'It must not cross itself or repeat a neighbouring point; repeat the first point at the end for a ring'
+          'Start and end on the axis (r = 0), or repeat the first point at the end for a ring, to get a closed solid that boolean can cut; ' +
+          'other ends stay open, a thin shell like a lampshade. It must not cross itself or repeat a neighbouring point'
       ),
     segments: segmentsField
   })
