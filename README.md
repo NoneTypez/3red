@@ -17,7 +17,7 @@ spent or where it got stuck. 3red shows all of it:
 - **Every action is visible.** Each tool call changes the scene with a short animation and adds a row to the
   feed. Click a row to highlight its object.
 - **You stay in control.** Stop a run at any moment, answer the agent's questions in the chat, or undo the scene
-  back to any earlier step.
+  back to an earlier step.
 - **You see the cost.** The status card shows the run time, an estimated cost and your Claude subscription
   limit, with a warning before you hit it.
 
@@ -50,8 +50,8 @@ start its builder subagent. Files are written by the app itself, never by the ag
 - A Claude subscription, logged in through [Claude Code](https://code.claude.com/) on the same Mac. 3red uses
   that login; it does not ask for an API key. Runs count against your subscription limit.
 - The **byte-prompt** Claude Code skill in `~/.claude/skills/byte-prompt` (with `SKILL.md` and
-  `references/prompt-template.md`). It is not bundled with 3red. Without it, the prompt check fails and no run
-  starts.
+  `references/prompt-template.md`). It is not bundled with 3red and **not public yet**, so for now 3red cannot
+  run requests on anyone else's Mac: without the skill the prompt check fails and no run starts.
 
 ## Install
 
@@ -72,7 +72,7 @@ so do not pass the built `.app` to other people as is.
 1. Click **New chat** and describe an asset, for example `make a low-poly wooden chest`.
 2. Read the formatted prompt, then confirm it or edit it.
 3. Watch the scene and the feed. Answer the agent if it asks you something. Press **Stop** to end a run.
-4. Hover a feed step to undo the scene back to it.
+4. To undo, hover a feed step that changed the scene and click its undo button (not available during a run).
 5. Click **Export** in the 3D card and pick GLB, OBJ or STL.
 
 Your conversations live in `~/Library/Application Support/3red`.
