@@ -274,6 +274,8 @@ export type SceneAction =
   | { readonly type: 'add'; readonly object: SceneObject }
   /** Removes the object and everything inside it (owner, 4.4). */
   | { readonly type: 'remove'; readonly id: string }
+  /** A new name, free in the scene apart from the object itself (13.1). */
+  | { readonly type: 'rename'; readonly id: string; readonly name: string }
   /** A new parent (null = the scene root); the object stays where it is in the scene (owner, 4.4). */
   | { readonly type: 'parent'; readonly id: string; readonly parent: string | null }
   /**
@@ -320,14 +322,21 @@ function nameKey(name: string): string {
   return name.trim().toLowerCase()
 }
 
+/** Every object with that name, in scene order (= list_objects order). */
+export function objectsNamed(doc: SceneDocument, name: string): SceneObject[] {
+  return doc.objects.filter((o) => nameKey(o.name) === nameKey(name))
+}
+
 /**
  * The object with that name, or undefined. Throws SceneActionError when several share it: scenes
  * saved before names became unique (4.2) may hold duplicates, and guessing could edit the wrong one.
  */
 export function findObjectByName(doc: SceneDocument, name: string): SceneObject | undefined {
-  const matches = doc.objects.filter((o) => nameKey(o.name) === nameKey(name))
+  const matches = objectsNamed(doc, name)
   if (matches.length > 1) {
-    throw new SceneActionError(`Several objects are named "${name.trim()}"; cannot tell which one.`)
+    throw new SceneActionError(
+      `Several objects are named "${name.trim()}"; cannot tell which one. Rename them first with rename_object and nth.`
+    )
   }
   return matches[0]
 }
@@ -427,6 +436,18 @@ export function applySceneAction(doc: SceneDocument, action: SceneAction): Scene
           ...(action.flatShading !== undefined ? { flatShading: action.flatShading } : {})
         })
       )
+    }
+    case 'rename': {
+      const current = find(doc, action.id)
+      const taken = doc.objects.find(
+        (o) => o.id !== action.id && nameKey(o.name) === nameKey(action.name)
+      )
+      if (taken) {
+        throw new SceneActionError(
+          `An object named "${taken.name}" already exists; pick another name.`
+        )
+      }
+      return replace(doc, parseObject({ ...current, name: action.name }))
     }
     case 'remove': {
       find(doc, action.id)

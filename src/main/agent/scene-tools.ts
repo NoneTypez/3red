@@ -24,6 +24,7 @@ import {
   type MeshObject,
   materialOf,
   meshObjectSchema,
+  objectsNamed,
   type PrimitiveGeometry,
   planeGeometrySchema,
   primitiveKinds,
@@ -328,6 +329,47 @@ export function createSceneTools({
     }
   )
 
+  const renameObject = tool(
+    'rename_object',
+    'Rename an object or a group. The new name must not belong to another object. ' +
+      'In an older scene several objects can share a name: then nth picks one of them, counted from 1 in list_objects order.',
+    {
+      name: nameField,
+      newName: object.name.describe('The new name, short, readable and unique in the scene'),
+      nth: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe(
+          'Only when several objects share the name: which one, from 1, in list_objects order'
+        )
+    },
+    async (args, extra) => {
+      const matches = objectsNamed(doc, args.name)
+      if (matches.length === 0) {
+        return failure(`No object named "${args.name.trim()}". Call list_objects to see the scene.`)
+      }
+      if (matches.length > 1 && args.nth === undefined) {
+        return failure(
+          `${matches.length} objects are named "${args.name.trim()}"; give nth (1-${matches.length}, list_objects order).`
+        )
+      }
+      const nth = args.nth ?? 1
+      const target = matches[nth - 1]
+      if (!target) {
+        return failure(
+          matches.length === 1
+            ? `Only one object is named "${args.name.trim()}"; leave nth out.`
+            : `Only ${matches.length} objects are named "${args.name.trim()}"; nth must be 1-${matches.length}.`
+        )
+      }
+      const error = commit({ type: 'rename', id: target.id, name: args.newName }, extra)
+      if (error) return failure(error)
+      return text(`Renamed "${target.name}" to "${args.newName.trim()}".`)
+    }
+  )
+
   const listObjects = tool(
     'list_objects',
     'List the objects and groups in the 3D scene with their shape, size, position, rotation, scale, colour, texture and parent. ' +
@@ -619,6 +661,7 @@ export function createSceneTools({
     addPrimitive,
     transformObject,
     removeObject,
+    renameObject,
     listObjects,
     setMaterial,
     group,
@@ -632,6 +675,7 @@ export function createSceneTools({
     addPrimitive,
     transformObject,
     removeObject,
+    renameObject,
     listObjects,
     setMaterial,
     group,

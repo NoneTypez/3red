@@ -299,7 +299,10 @@ describe('transform_object', () => {
     const result = await tools.removeObject.handler({ name: 'Cube' }, undefined)
     expect(result.isError).toBe(true)
     expect(result.content).toEqual([
-      { type: 'text', text: 'Several objects are named "Cube"; cannot tell which one.' }
+      {
+        type: 'text',
+        text: 'Several objects are named "Cube"; cannot tell which one. Rename them first with rename_object and nth.'
+      }
     ])
     expect(tools.scene().objects).toHaveLength(2)
   })
@@ -328,6 +331,86 @@ describe('remove_object', () => {
     await tools.removeObject.handler({ name: 'Crate' }, undefined)
     const result = await tools.addPrimitive.handler(box, undefined)
     expect(result.isError).toBeUndefined()
+  })
+})
+
+describe('rename_object (13.1)', () => {
+  it('renames by name and emits the new scene', async () => {
+    const { tools, events } = await built()
+    const result = await tools.renameObject.handler(
+      { name: 'crate', newName: 'Chest', nth: undefined },
+      undefined
+    )
+    expect(result.content).toEqual([{ type: 'text', text: 'Renamed "Crate" to "Chest".' }])
+    expect(tools.scene().objects.map((o) => o.name)).toEqual(['Chest', 'Lid'])
+    expect(events).toEqual([{ type: 'scene', scene: tools.scene() }])
+  })
+
+  it("refuses another object's name and changes nothing", async () => {
+    const { tools, events } = await built()
+    const result = await tools.renameObject.handler(
+      { name: 'Crate', newName: 'lid', nth: undefined },
+      undefined
+    )
+    expect(result.isError).toBe(true)
+    expect(result.content).toEqual([
+      { type: 'text', text: 'An object named "Lid" already exists; pick another name.' }
+    ])
+    expect(events).toHaveLength(0)
+  })
+
+  it('refuses an unknown name, and nth on a name only one object has', async () => {
+    const { tools } = await built()
+    expect(
+      (await tools.renameObject.handler({ name: 'Box', newName: 'A', nth: undefined }, undefined))
+        .isError
+    ).toBe(true)
+    const nth = await tools.renameObject.handler({ name: 'Crate', newName: 'A', nth: 2 }, undefined)
+    expect(nth.content).toEqual([
+      { type: 'text', text: 'Only one object is named "Crate"; leave nth out.' }
+    ])
+    const first = await tools.renameObject.handler(
+      { name: 'Crate', newName: 'A', nth: 1 },
+      undefined
+    )
+    expect(first.isError).toBeUndefined()
+  })
+
+  it('makes an older scene with a shared name editable through nth', async () => {
+    const cube = {
+      name: 'Cube',
+      geometry: { kind: 'box', width: 1, height: 1, depth: 1 },
+      position: [0, 0.5, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      color: '#8a9a5b'
+    } as const
+    const tools = createSceneTools({
+      emit: () => {},
+      initial: {
+        objects: [
+          { ...cube, id: 'a' },
+          { ...cube, id: 'b' }
+        ]
+      }
+    })
+    const ask = await tools.renameObject.handler(
+      { name: 'Cube', newName: 'Left', nth: undefined },
+      undefined
+    )
+    expect(ask.content).toEqual([
+      { type: 'text', text: '2 objects are named "Cube"; give nth (1-2, list_objects order).' }
+    ])
+    const over = await tools.renameObject.handler({ name: 'Cube', newName: 'X', nth: 3 }, undefined)
+    expect(over.content).toEqual([
+      { type: 'text', text: 'Only 2 objects are named "Cube"; nth must be 1-2.' }
+    ])
+    await tools.renameObject.handler({ name: 'Cube', newName: 'Right', nth: 2 }, undefined)
+    expect(tools.scene().objects.map((o) => [o.id, o.name])).toEqual([
+      ['a', 'Cube'],
+      ['b', 'Right']
+    ])
+    expect((await tools.removeObject.handler({ name: 'Cube' }, undefined)).isError).toBeUndefined()
   })
 })
 
@@ -365,6 +448,7 @@ describe('the scene server', () => {
       tools.addPrimitive,
       tools.transformObject,
       tools.removeObject,
+      tools.renameObject,
       tools.listObjects,
       tools.setMaterial,
       tools.group,

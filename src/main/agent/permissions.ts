@@ -12,6 +12,7 @@ export const SCENE_TOOL_NAMES: readonly string[] = [
   'add_primitive',
   'transform_object',
   'remove_object',
+  'rename_object',
   'list_objects',
   'set_material',
   'group',
