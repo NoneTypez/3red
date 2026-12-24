@@ -220,8 +220,8 @@
     "overview": "The usual, done well: a dark AI chat app whose right half is a big live 3D view, read like claude.ai and finished like Linear and Raycast. It is the category standard chosen on purpose, with no invented metaphor and no quirks. The scene is the hero; everything around it is quiet, tonal and grey, so colour always means state.",
     "keyCharacteristics": [
       "Dark tonal layering, no shadows.",
-      "One indigo accent for what is live or current; amber and red only for status.",
-      "Rounded cards (12px), pill status, system SF faces, tabular figures for times and percentages.",
+      "One indigo accent for what is live or current (and the brand \"3\"); amber and red only for status.",
+      "Rounded cards (12px), pill status, system SF faces (Avenir Next for the brand), tabular figures for times and percentages.",
       "A fixed desktop window, not a responsive page."
     ],
     "rules": [

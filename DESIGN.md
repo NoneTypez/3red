@@ -77,8 +77,8 @@ Source of truth is `design/mockup-b.html` (mockup B, chosen by the owner on 2026
 
 **Key Characteristics:**
 - Dark tonal layering, no shadows.
-- One indigo accent for what is live or current; amber and red only for status.
-- Rounded cards (12px), pill status, system SF faces, tabular figures for times and percentages.
+- One indigo accent for what is live or current (and the brand "3"); amber and red only for status.
+- Rounded cards (12px), pill status, system SF faces (Avenir Next for the brand), tabular figures for times and percentages.
 - A fixed desktop window, not a responsive page.
 
 ## Colors
