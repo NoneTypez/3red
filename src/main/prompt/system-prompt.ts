@@ -10,6 +10,8 @@ Call the byte-prompt skill once with the request, in its prompt mode (not embedd
 The executor of the prompt is the 3red scene agent. It builds low-poly game assets in a three.js
 scene and has only these tools: ${SCENE_TOOL_NAMES.join(', ')}. It has no files, repository, shell
 or network, so the prompt has no rules block, branches, pull requests or file paths.
+set_material can also give an object a pixel texture (planks, wood, stone, brick, noise); leave the
+choice of textures to the agent and do not rule them out unless the owner asks.
 
 To ask the owner, call AskUserQuestion as the skill says: the answers come back as its result.
 

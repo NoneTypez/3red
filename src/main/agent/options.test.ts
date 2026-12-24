@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { texturePatterns } from '../../shared/scene'
 import { agentEnv, agentOptions } from './options'
 import { BUILDER_AGENT, COMPARE_TOOL, SCENE_SERVER, SCENE_TOOL_NAMES } from './permissions'
 import { createSceneTools } from './scene-tools'
@@ -87,6 +88,13 @@ describe('SCENE_SYSTEM_PROMPT', () => {
   it('names no tool the agent does not have', () => {
     const snakeCase = SCENE_SYSTEM_PROMPT.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []
     expect(snakeCase.filter((word) => !tools.includes(word))).toEqual([])
+  })
+
+  it('tells the agent and the builder how to texture, naming every pattern (11.4)', () => {
+    for (const prompt of [SCENE_SYSTEM_PROMPT, BUILDER_SYSTEM_PROMPT]) {
+      expect(prompt).toContain('\n\nTextures:\n')
+      for (const pattern of texturePatterns) expect(prompt).toMatch(new RegExp(`\\b${pattern}\\b`))
+    }
   })
 
   it('tells only the agent, not the builder, to report a reference comparison (8.2)', () => {

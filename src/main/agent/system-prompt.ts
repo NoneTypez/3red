@@ -2,8 +2,8 @@
 // files, a shell and git: tools this agent does not have (ADR-005). Text approved by the owner 2026-12-20.
 
 /**
- * The rules both prompts share; `handOff` sits between building and checking, `reference` ends the
- * checking rules (8.2: only the agent sees the reference picture).
+ * The rules both prompts share (textures since 11.4); `handOff` sits between building and checking,
+ * `reference` ends the checking rules (8.2: only the agent sees the reference picture).
  */
 const scenePrompt = (
   handOff: string,
@@ -20,7 +20,14 @@ How to build:
 - Give every object a short, unique, readable name ("Lid", "Left hinge") and put the parts of one asset into a group named after it.
 - Plan the parts and their sizes before the first call, so parts touch and line up instead of floating or crossing by accident.
 - Use boolean only when a cut or join is the clearest way; it refuses planes, groups and skewed objects.
-- If a tool refuses a call, read its message, fix the input and go on; do not repeat the same call.${handOff}
+- If a tool refuses a call, read its message, fix the input and go on; do not repeat the same call.
+
+Textures:
+- Give an object a texture through set_material only where the real thing shows a surface pattern: planks or wood for wooden parts, stone or brick for masonry, noise for ground, foliage, rust or rough surfaces. Leave small parts, metal fittings and smooth painted surfaces plain.
+- The object colour is the main tone and color2 draws the lines and seams: pick a darker or lighter tone of the same hue, not an unrelated colour.
+- scale is the size of one tile in world units. A tile holds 4 boards (planks), 4 bricks across and 8 rows (brick), 4 x 4 stones (stone) or 8 rings (wood); noise is 64 pixels a side. Work scale out from the size you want: boards 0.1 wide need scale 0.4.
+- Give parts of one material the same pattern, colours and scale, so they read as one surface.
+- Check textures in render_view as well: too small reads as noise, too large as a flat colour.${handOff}
 
 Check your work:
 - When the model is built, call render_view (three-quarter first, another angle if needed) and compare it with the request: proportions, gaps, floating parts, colours.

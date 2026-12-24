@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { texturePatterns } from '../../shared/scene'
 import { SCENE_TOOL_NAMES } from '../agent/permissions'
 import { ensurePlugin, formatPrompt, PROMPT_SKILL, type PromptQuery, promptOptions } from './format'
 import { promptSystemPrompt } from './system-prompt'
@@ -110,6 +111,12 @@ describe('promptSystemPrompt', () => {
     const text = promptSystemPrompt('T')
     expect(text).toContain('byte-prompt')
     for (const name of SCENE_TOOL_NAMES) expect(text).toContain(name)
+  })
+
+  it('names every texture pattern and leaves textures to the agent (11.4)', () => {
+    const text = promptSystemPrompt('T')
+    for (const pattern of texturePatterns) expect(text).toContain(pattern)
+    expect(text).toContain('do not rule them out')
   })
 })
 
