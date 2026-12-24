@@ -939,7 +939,12 @@ function ToolText({ t, row }: { t: TFunction; row: Extract<FeedRow, { kind: 'too
   return (
     <>
       {/* A tool without a dictionary action shows its SDK name: data, not a UI text. */}
-      {row.action === null ? row.name : t(`feed.tools.${row.action}`)}
+      {row.action === null
+        ? row.name
+        : t(
+            `feed.tools.${row.action}`,
+            row.action === 'duplicate' ? { count: row.count ?? 1 } : {}
+          )}
       {target !== undefined && (
         <>
           {' '}

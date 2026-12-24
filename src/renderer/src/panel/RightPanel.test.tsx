@@ -346,6 +346,22 @@ describe('right panel', () => {
   })
 })
 
+describe('duplicate rows (13.2)', () => {
+  it('say how many copies were made, with the plural the count needs', () => {
+    const html = card(
+      panel({
+        lines: [
+          { id: 0, kind: 'tool', text: 'mcp__scene__duplicate', target: 'Leg', count: 3 },
+          { id: 1, kind: 'tool', text: 'mcp__scene__duplicate', target: 'Lid', count: 1 }
+        ]
+      }),
+      'feed'
+    )
+    expect(html).toMatch(/3 copies of <b[^>]*>Leg<\/b>/)
+    expect(html).toMatch(/1 copy of <b[^>]*>Lid<\/b>/)
+  })
+})
+
 describe('subagents tab (5.3)', () => {
   const lines = [
     { id: 0, kind: 'tool' as const, text: 'Agent', target: 'Lid builder', toolUseId: 'toolu_a' },

@@ -101,6 +101,8 @@ export interface FeedLine {
   restorable?: boolean
   /** `tool`: the render_view angle (4.6). */
   angle?: ViewAngle
+  /** `tool`: how many copies a duplicate call makes (13.2). */
+  count?: number
   /** `tool`: compare_reference's verdict and notes (8.2). */
   verdict?: CompareVerdict
   notes?: string
@@ -255,6 +257,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
         operation?: BooleanOperation
         toolUseId?: string
         angle?: ViewAngle
+        count?: number
         verdict?: CompareVerdict
         notes?: string
         snapshot?: string
@@ -276,6 +279,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
             ...(extra.operation === undefined ? {} : { operation: extra.operation }),
             ...(extra.toolUseId === undefined ? {} : { toolUseId: extra.toolUseId }),
             ...(extra.angle === undefined ? {} : { angle: extra.angle }),
+            ...(extra.count === undefined ? {} : { count: extra.count }),
             ...(extra.verdict === undefined ? {} : { verdict: extra.verdict }),
             ...(extra.notes === undefined ? {} : { notes: extra.notes }),
             ...(extra.snapshot === undefined ? {} : { snapshot: extra.snapshot }),
@@ -484,6 +488,7 @@ export function createAgentStore({ now = Date.now }: { now?: () => number } = {}
               operation: event.operation,
               toolUseId: event.toolUseId,
               angle: event.angle,
+              count: event.count,
               verdict: event.verdict,
               notes: event.notes,
               snapshot: early,

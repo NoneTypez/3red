@@ -11,6 +11,7 @@ import {
   SRGBColorSpace
 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
+import { buildGeometry } from '../../../shared/geometry'
 import {
   emptyScene,
   type Geometry,
@@ -19,6 +20,12 @@ import {
   type SceneDocument
 } from '../../../shared/scene'
 import { syncScene } from './sync'
+
+// Spied, not replaced: counts how often a geometry is built (13.2).
+vi.mock('../../../shared/geometry', async (actual) => {
+  const real = await actual<typeof import('../../../shared/geometry')>()
+  return { ...real, buildGeometry: vi.fn(real.buildGeometry) }
+})
 
 type BoxMesh = Mesh<BoxGeometry, MeshStandardMaterial>
 
@@ -266,6 +273,35 @@ describe('syncScene', () => {
     const same = mesh.geometry
     syncScene(root, { objects: [group([1, 1, 1]), a({ parent: 'g', position: [5, 0, 0] })] })
     expect(mesh.geometry).toBe(same)
+  })
+
+  it('builds a shared geometry once per sync and gives every copy its own clone (13.2)', () => {
+    const cut: Geometry = {
+      kind: 'boolean',
+      base: { kind: 'box', width: 2, height: 2, depth: 2 },
+      steps: [
+        {
+          operation: 'subtract',
+          geometry: { kind: 'box', width: 1, height: 1, depth: 1 },
+          position: [1, 1, 1],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1]
+        }
+      ]
+    }
+    const build = vi.mocked(buildGeometry)
+    build.mockClear()
+    const root = new Group()
+    syncScene(root, { objects: ['a', 'b', 'c'].map((id) => box(id, { geometry: cut })) })
+    expect(build).toHaveBeenCalledTimes(1)
+    const [a, b] = meshes(root)
+    expect(a.geometry).not.toBe(b.geometry)
+    // clone() shares userData by reference; each mesh keeps its own geometry key.
+    expect(a.geometry.userData).not.toBe(b.geometry.userData)
+    expect(a.geometry.getAttribute('position').count).toBe(
+      b.geometry.getAttribute('position').count
+    )
+    expect(a.geometry.getAttribute('position').count).toBeGreaterThan(0)
   })
 
   it('builds groups as empty nodes and nests objects under their parents (4.4)', () => {

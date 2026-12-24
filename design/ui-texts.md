@@ -76,6 +76,7 @@ the agent's answer options, object and subagent names, step details (", wood bro
 | `feed.tools.transform` | Action in a feed row (`transform_object` since 4.2) | all but idle | 279 |
 | `feed.tools.remove` | Action in a feed row (`remove_object`; approved in 4.2, no mockup icon) | all but idle | — |
 | `feed.tools.rename` | Action in a feed row (`rename_object`; target = the new name; approved in 13.1, no mockup icon) | all but idle | — |
+| `feed.tools.duplicate_*` | Action in a feed row (`duplicate`, plural by the copy count; target = the copied object; 13.2, no mockup icon) | all but idle | — |
 | `feed.tools.list` | Action in a feed row (`list_objects`; approved in 4.2, no mockup icon) | all but idle | — |
 | `feed.tools.group` | Action in a feed row (`group`; approved in 4.4, no mockup icon) | all but idle | — |
 | `feed.tools.ungroup` | Action in a feed row (`ungroup`; approved in 4.4, no mockup icon) | all but idle | — |

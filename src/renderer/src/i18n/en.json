@@ -84,6 +84,8 @@
       "transform": "transform",
       "remove": "remove",
       "rename": "rename",
+      "duplicate_one": "{{count}} copy of",
+      "duplicate_other": "{{count}} copies of",
       "list": "list objects",
       "group": "group",
       "ungroup": "ungroup",

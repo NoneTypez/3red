@@ -49,15 +49,28 @@ function meshGeometryKey(object: MeshObject, doc: SceneDocument): string {
   return `${key} uv ${scale.join(' ')}`
 }
 
-function meshGeometry(object: MeshObject, doc: SceneDocument): BufferGeometry {
+/**
+ * Plain geometries built during one sync, by geometry key: copies of a boolean shape (13.2) run CSG
+ * once, each mesh gets a clone.
+ */
+type Built = Map<string, BufferGeometry>
+
+function meshGeometry(object: MeshObject, doc: SceneDocument, built: Built): BufferGeometry {
   const key = meshGeometryKey(object, doc)
-  let geometry = buildGeometry(object.geometry)
+  const plainKey = geometryKey(object.geometry)
+  let shared = built.get(plainKey)
+  if (!shared) {
+    shared = buildGeometry(object.geometry)
+    built.set(plainKey, shared)
+  }
+  let geometry = shared.clone()
   if (object.texture) {
     const plain = geometry
     geometry = boxUv(plain, axisScale(worldMatrix(doc.objects, object.id)))
     plain.dispose()
   }
-  geometry.userData.geometryKey = key
+  // clone() shares userData by reference: each mesh needs its own key.
+  geometry.userData = { geometryKey: key }
   return geometry
 }
 
@@ -84,10 +97,10 @@ function updateTexture(mesh: SceneMesh, object: MeshObject): void {
   material.map?.repeat.setScalar(1 / (texture?.scale ?? 1))
 }
 
-function updateMesh(mesh: SceneMesh, object: MeshObject, doc: SceneDocument): void {
+function updateMesh(mesh: SceneMesh, object: MeshObject, doc: SceneDocument, built: Built): void {
   if (mesh.geometry.userData.geometryKey !== meshGeometryKey(object, doc)) {
     mesh.geometry.dispose()
-    mesh.geometry = meshGeometry(object, doc)
+    mesh.geometry = meshGeometry(object, doc, built)
   }
   // A plane has one face; it stays visible from below.
   const side = object.geometry.kind === 'plane' ? DoubleSide : FrontSide
@@ -151,6 +164,7 @@ export function syncScene(
     }
   }
 
+  const built: Built = new Map()
   for (const object of doc.objects) {
     let node = existing.get(object.id)
     if (!node) {
@@ -159,18 +173,19 @@ export function syncScene(
         : // Fog fades only the floor grid; the model keeps its true colours (task 3.8). No emissive
           // light until the live glow lights it (4.7).
           new Mesh(
-            meshGeometry(object, doc),
+            meshGeometry(object, doc, built),
             new MeshStandardMaterial({ fog: false, emissiveIntensity: 0 })
           )
       node.userData.sceneId = object.id
       existing.set(object.id, node)
     }
-    if (!isGroup(object)) updateMesh(node as SceneMesh, object, doc)
+    if (!isGroup(object)) updateMesh(node as SceneMesh, object, doc, built)
     node.name = object.name
     node.position.set(...object.position)
     node.rotation.set(...object.rotation)
     node.scale.set(...object.scale)
   }
+  for (const geometry of built.values()) geometry.dispose()
 
   for (const object of doc.objects) {
     const node = existing.get(object.id) as Object3D

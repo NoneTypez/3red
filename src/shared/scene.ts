@@ -318,7 +318,7 @@ export class SceneActionError extends Error {
 }
 
 /** Names compare without case and outer spaces: the agent refers to objects by name (4.2). */
-function nameKey(name: string): string {
+export function nameKey(name: string): string {
   return name.trim().toLowerCase()
 }
 
