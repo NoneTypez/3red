@@ -296,6 +296,8 @@ describe('syncScene', () => {
     expect(build).toHaveBeenCalledTimes(1)
     const [a, b] = meshes(root)
     expect(a.geometry).not.toBe(b.geometry)
+    // clone() shares userData by reference; each mesh keeps its own geometry key.
+    expect(a.geometry.userData).not.toBe(b.geometry.userData)
     expect(a.geometry.getAttribute('position').count).toBe(
       b.geometry.getAttribute('position').count
     )

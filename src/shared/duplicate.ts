@@ -2,7 +2,13 @@
 // duplicate tool commits the copies as one batch of adds.
 
 import { Matrix4 } from 'three'
-import { SceneActionError, type SceneDocument, type SceneObject, subtreeIds } from './scene'
+import {
+  nameKey as key,
+  SceneActionError,
+  type SceneDocument,
+  type SceneObject,
+  subtreeIds
+} from './scene'
 import { decompose, localMatrix, vec } from './transform'
 
 type Vec3 = readonly [number, number, number]
@@ -19,9 +25,6 @@ export interface DuplicateOptions {
   /** [x, z] of that axis in the parent's space; default the parent origin. */
   readonly center?: readonly [number, number]
 }
-
-/** Names compare like the name lookup: without case and outer spaces (4.2). */
-const key = (name: string) => name.trim().toLowerCase()
 
 const TRAILING_NUMBER = /^(.*\S)\s+\d+$/
 

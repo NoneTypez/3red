@@ -69,7 +69,8 @@ function meshGeometry(object: MeshObject, doc: SceneDocument, built: Built): Buf
     geometry = boxUv(plain, axisScale(worldMatrix(doc.objects, object.id)))
     plain.dispose()
   }
-  geometry.userData.geometryKey = key
+  // clone() shares userData by reference: each mesh needs its own key.
+  geometry.userData = { geometryKey: key }
   return geometry
 }
 
