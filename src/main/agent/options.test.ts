@@ -97,6 +97,14 @@ describe('SCENE_SYSTEM_PROMPT', () => {
     }
   })
 
+  it('tells the agent and the builder when to extrude, lathe, duplicate and rename (13.5)', () => {
+    for (const prompt of [SCENE_SYSTEM_PROMPT, BUILDER_SYSTEM_PROMPT]) {
+      expect(prompt).toContain('\n\nShapes and copies:\n')
+      for (const word of ['extrude', 'lathe', 'duplicate', 'rename_object', 'r = 0', 'nth'])
+        expect(prompt).toContain(word)
+    }
+  })
+
   it('tells only the agent, not the builder, to report a reference comparison (8.2)', () => {
     expect(SCENE_SYSTEM_PROMPT).toMatch(/\bcompare_reference\b/)
     expect(BUILDER_SYSTEM_PROMPT).not.toMatch(/compare_reference|reference picture/)

@@ -12,6 +12,7 @@ scene and has only these tools: ${SCENE_TOOL_NAMES.join(', ')}. It has no files,
 or network, so the prompt has no rules block, branches, pull requests or file paths.
 set_material can also give an object a pixel texture (planks, wood, stone, brick, noise); leave the
 choice of textures to the agent and do not rule them out unless the owner asks.
+add_primitive can also extrude a 2D outline and turn a profile (lathe), and duplicate copies parts in a row or a ring; leave the choice of shapes to the agent and do not rule them out unless the owner asks.
 
 To ask the owner, call AskUserQuestion as the skill says: the answers come back as its result.
 
