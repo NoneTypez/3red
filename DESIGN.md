@@ -21,7 +21,7 @@ colors:
   red-card: "#352c2d"
 typography:
   empty-title: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "17px", fontWeight: 600 }
-  brand: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "16px", fontWeight: 600 }
+  brand: { fontFamily: "\"Avenir Next\", -apple-system, BlinkMacSystemFont, system-ui, sans-serif", fontSize: "18px", fontWeight: 900, letterSpacing: "-0.04em" }
   title: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "15px", fontWeight: 600 }
   body: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "14px", fontWeight: 400, lineHeight: 1.45 }
   body-small: { fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif", fontSize: "13px", fontWeight: 400 }
@@ -108,7 +108,7 @@ A muted graphite palette with one cool accent and two warm status hues.
 
 ### Hierarchy
 - **Empty title** (600, 17px): the empty-chat headline only.
-- **Brand** (600, 16px): the app name in the sidebar.
+- **Brand** (Avenir Next Heavy 900, 18px, -0.04em): the app name in the sidebar, its "3" in Indigo (owner, 2026-12-24).
 - **Title** (600, 15px): the conversation title in the chat header.
 - **Body** (400, 14px, line-height 1.45): chat messages, buttons, sidebar items.
 - **Body small** (400, 13px): status card, feed, tabs, plan steps, system lines.
